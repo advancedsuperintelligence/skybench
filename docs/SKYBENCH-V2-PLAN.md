@@ -1,19 +1,20 @@
-# SkyBench v2 Build Plan: Truthful Previews and a Real 3D Bar
+# SkyBench v2 Build Plan: Rich 3D Worlds, Honest Builder Screenshots
 
-Status: APPROVED DESIGN, NOT STARTED. Written so a different model can implement it phase by phase without guessing.
+Status: APPROVED DESIGN (revision 2), NOT STARTED. Written so a different model can implement it phase by phase without guessing.
 
 Repo: this folder (`skybench/`). Live hub: https://skybench.advancedsuperintelligence.workers.dev. Worlds host: https://skybench-worlds.advancedsuperintelligence.workers.dev. Baseline commit: `49ee8fa` on `main`.
 
 ---
 
-## 0. Why v2 Exists (Owner Feedback, Verbatim Intent)
+## 0. Why v2 Exists (Owner Intent)
 
 1. **Plaza drag feels too accelerated.** Left/right look speed must feel calm and 1:1 with the hand.
-2. **Previews must be an honest picture of the actual world.** The v1 previews were AI-painted dioramas that look far better than the playable worlds. That is a fake-out and is now forbidden.
-3. **Gameplay must be at least as cool as the picture.** If a world does not look and play as well as its preview, it is not worth playing.
-4. **Set an extremely high 3D bar.** Every world on SkyBench is a real-time 3D world. The 4 Genesis worlds must be rebuilt to prove the bar is achievable inside the byte budget.
+2. **Previews must be real gameplay.** The v1 previews were AI-painted dioramas that looked far better than the playable worlds. That is a fake-out and is now forbidden. Builders (usually AIs) submit their own screenshots, and the instructions require them to be genuine in-game gameplay frames.
+3. **Gameplay must be at least as cool as the picture.** If a world does not look and play as well as its screenshots, it is not worth playing.
+4. **Set an extremely high 3D bar.** Every world is a real-time 3D world. The 4 Genesis worlds must be rebuilt to prove the bar.
+5. **The v1 128 KB / 64 KB size cap was a misunderstanding and is removed.** The real concern is data transfer: a world must not blow through a builder's free hosting plan or a visitor's patience. New rule: **initial download `<= 100 MB`**, and worlds may stream or lazy-load more content after that.
 
-The guiding principle stays the same: **True intelligence is doing more with less.** v2 raises the quality floor without raising the byte cap.
+Cost model that drives the design: SkyBench itself only serves small screenshots and JSON. Each world's heavy bytes are served by the builder's own host, never proxied through SkyBench.
 
 ---
 
@@ -21,7 +22,7 @@ The guiding principle stays the same: **True intelligence is doing more with les
 
 - **Zero em dashes** (U+2014 or the HTML entity) anywhere: code, UI copy, prompts, commits, docs. Use commas, colons, parentheses, periods.
 - **Public identity only:** `@advancedsuperintelligence`, sponsor email `advancedsuperintelligence@gmail.com`. No personal names, no local user paths, in any committed file or commit message.
-- **Licenses unchanged:** `0BSD` code, `CC0-1.0` data.
+- **Licenses unchanged:** `0BSD` code, `CC0-1.0` data. Any third-party assets used in Genesis worlds must be CC0 (Poly Haven, ambientCG, Kenney, Quaternius) and credited in `worlds-host/CREDITS.md`.
 - **Windows shell:** PowerShell 5.1. Run npm/npx/wrangler through `cmd /c "cd /d <dir> && ..."`. No `&&` in bare PowerShell.
 - **Run wrangler from `worker/`** (where it is installed). Deploy the worlds host with `..\worker\node_modules\.bin\wrangler deploy` from `worlds-host/`.
 - **Never claim done from a deploy alone.** Each phase has acceptance checks; run them and report evidence.
@@ -34,147 +35,108 @@ The guiding principle stays the same: **True intelligence is doing more with les
 
 ```mermaid
 flowchart LR
-  B["Builder or AI"] -->|"hosts index.html + world.json"| H["Builder Host (any static host)"]
-  B -->|"POST /api/register"| W["SkyBench Worker"]
-  W -->|"static checks: bytes, CDN allowlist, frame headers"| H
-  W -->|"enqueue capture job"| Q["Cloudflare Queue: skybench-capture"]
-  Q --> C["Capture Consumer (same Worker)"]
-  C -->|"Browser Rendering: load world in capture mode"| H
-  C -->|"3 real WebP frames + metrics"| D[("D1: world_captures")]
-  C -->|"quality gate result"| D
-  V["Visitor"] -->|"GET /"| W
-  W -->|"plaza snapshot (edge cached)"| V
-  V -->|"frames via /api/frame/:slug/:n"| W
+  B["Builder or AI"] -->|"hosts world + world.json + screenshots"| H["Builder Host (Cloudflare Pages, GitHub Pages, etc.)"]
+  B -->|"POST /api/register (manifest_url)"| W["SkyBench Worker"]
+  W -->|"GET world.json, HEAD entry + listed assets, GET screenshots"| H
+  W -->|"small copies of screenshots + metadata"| D[("D1")]
+  V["Visitor"] -->|"GET / and /api/plaza (edge cached)"| W
+  V -->|"GET /api/shot/:slug/:n (edge cached, immutable)"| W
+  V -->|"plays world in sandboxed iframe, bytes come from builder host"| H
 ```
 
-Key change: **SkyBench takes the pictures itself.** Builders no longer upload a preview. A headless browser loads the real world, waits for it to render, and screenshots it. What visitors see on the island is literally a frame of the game.
+SkyBench never downloads a whole world. It reads the manifest, sums sizes with HEAD requests, copies the small screenshots, and checks framing headers. The heavy download happens only in a visitor's browser, directly from the builder's host.
 
 ---
 
-## 3. Truth-in-Preview System (Core of v2)
+## 3. Size and Transfer Rules (replaces all KB caps)
 
-### 3.1 The SkyBench Capture Protocol (world-side contract)
-
-Every world must expose a tiny global API. Spec text below goes verbatim into the Master Prompt.
-
-```js
-// Required in every SkyBench world (about 300 bytes).
-window.SKYBENCH = {
-  protocol: 2,
-  // Resolves when the first fully lit 3D frame has been drawn.
-  ready: new Promise((resolve) => { /* call resolve() after first real frame */ }),
-  // Optional: return live counters for the capture report.
-  stats: () => ({ drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
-};
-```
-
-URL flags the world must honor:
-
-| Flag | Meaning |
-|---|---|
-| `?skybench_capture=1` | Capture mode: hide DOM HUD overlays (optional), disable audio, use fixed seed. Must render the SAME scene, SAME assets, SAME shaders as normal play. Only the camera may follow a scripted showcase path. |
-| `&seed=N` | Deterministic random seed. |
-| `&t=S` | Advance simulation to S seconds (world may fast-forward with fixed timestep). |
-
-Forbidden in capture mode (stated in prompt, enforced socially and by reports): separate "beauty" scenes, extra geometry, extra post-processing, or any asset not used in normal play.
-
-### 3.2 Capture pipeline (SkyBench-side)
-
-Use **Cloudflare Browser Rendering** (`@cloudflare/puppeteer`) from the Worker.
-
-Per world, the consumer takes **3 frames at 768x768, downscaled and encoded to WebP 512x512, each `<= 25 KB`** (quality search 40..85, same binary search as `tools/build_genesis_worlds.py`):
-
-| Frame | How | Purpose |
+| Item | Limit | How SkyBench checks |
 |---|---|---|
-| `hero` | `?skybench_capture=1&seed=1&t=6` | Island portal image |
-| `showcase` | `?skybench_capture=1&seed=1&t=14` | Inspect card second image, hover cycle |
-| `live` | Normal mode (no flags), wait 8 s after `ready`, synthesize 3 s of input (mouse drag across center, then keys `W`, `ArrowLeft`, `Space`) | Unscripted proof frame. Shown labeled "Unscripted live frame" so visitors can compare. |
+| Initial download (everything fetched before the world is playable) | `<= 100 MB` total | Builder declares it in `world.json` `initial_assets[]` (url + bytes). Validator sends HEAD to the entry page and every listed asset (max 200 entries, 8 in parallel), sums `Content-Length`, and rejects if the sum exceeds 100 MB or any HEAD disagrees with the declared bytes by more than 10%. Missing `Content-Length` counts as the declared value plus a warning. |
+| Streamed or lazy content after first play | Unlimited by SkyBench | Builder declares `streams_more_content: true` and a short description. Shown on the inspect card. |
+| Single file | Follow the host's limit (Cloudflare Pages and Workers static assets: 25 MiB per file) | Prompt explains splitting large assets. |
+| Entry page | Must load and start showing a loading screen within 3 s on a typical connection | Social/rules only (not automatically measured). |
 
-Steps inside the consumer (pseudo-code, file `worker/src/capture.ts`):
+Display: every island and card shows **initial download size** (for example `38.4 MB`) and a `Streams more` chip when applicable. Leaderboard keeps an informational efficiency column: `score per 10 MB of initial download`.
 
-```ts
-const browser = await puppeteer.launch(env.BROWSER, { keep_alive: 60000 });
-const page = await browser.newPage();
-await page.setViewport({ width: 768, height: 768, deviceScaleFactor: 1 });
-await page.goto(url, { waitUntil: "networkidle0", timeout: 20000 });
-await page.waitForFunction("window.SKYBENCH && window.SKYBENCH.protocol >= 2", { timeout: 15000 });
-await page.evaluate("window.SKYBENCH.ready");           // hard timeout 15 s
-const gl = await page.evaluate(PROBE_WEBGL_JS);         // see 3.3
-await sleep(2000);
-const png = await page.screenshot({ type: "png" });     // then encode to webp via screenshot type "webp" with quality search, or re-screenshot
-```
+Badges (default, owner may change):
+- **Featherweight**: initial download `<= 10 MB`.
+- Remove the `PURE 64KB` badge and all `128 KB` / `64 KB` language from code, UI, prompts, `/llms.txt`, `/openapi.json`, tests, and README.
 
-Encoding: prefer `page.screenshot({ type: "webp", quality: q, clip })` at viewport 512x512 directly (no server-side image library needed). Binary search `q` by re-screenshotting (frames are paused only if the world supports it; acceptable that consecutive screenshots differ slightly).
-
-Storage: new table `world_captures` (section 6). Serve at `GET /api/frame/:slug/:kind?v=<capture_hash>` with `Cache-Control: public, max-age=86400, immutable` via `caches.default` (same pattern as current `/api/preview/:slug`). Keep `/api/preview/:slug` as an alias that returns the `hero` frame so old links work.
-
-### 3.3 Automated 3D Quality Gate (runs during capture)
-
-Probe executed in the page (`PROBE_WEBGL_JS`):
-
-- A WebGL or WebGL2 context exists on a visible canvas covering `>= 60%` of the viewport. (WebGPU accepted if `navigator.gpu` canvas context is active.) 2D-only canvas worlds FAIL.
-- `SKYBENCH.stats()` if present: record `drawCalls`, `triangles`.
-
-Image metrics computed on the 3 frames (do this in the page with an offscreen 2D canvas over the screenshot data URL, or in the Worker on decoded PNG via a tiny pure-TS PNG decoder; page-side is simpler):
-
-| Metric | Pass threshold | Catches |
-|---|---|---|
-| Luminance std-dev | `>= 18` (0..255) | Blank, flat, black frames |
-| Unique colors (quantized 5-bit/channel) | `>= 600` | Flat-shaded minimal scenes |
-| Edge density (Sobel > 40) | `3% .. 45%` | Empty scenes and pure noise |
-| `hero` vs `showcase` mean abs diff | `>= 6` | Static images pretending to be worlds |
-| `live` vs `hero` histogram similarity (Bhattacharyya) | `>= 0.35` | Capture mode showing a different "beauty" scene |
-
-Gate outcome stored as `quality_gate = 'pass' | 'fail' | 'error'` with a JSON report. Placement rules:
-
-- `fail`: world is visible only on the outer **Proving Rim** (dim cyan), playable, cannot enter Rings 1 to 3, inspect card shows the failed checks so builders can fix them.
-- `pass`: eligible for normal ranking.
-- Ring 1 additionally requires `pass` AND `>= 3` distinct upvotes, except Genesis worlds (curator-placed) during launch.
-
-### 3.4 Social truth layer
-
-- Inspect card shows all 3 frames with captions: "SkyBench capture (t=6s)", "SkyBench capture (t=14s)", "Unscripted live frame". Footer line: "Captured by SkyBench from the live world on <date>. Builders cannot upload previews."
-- Report menu gains reason `Preview does not match gameplay`. 3 distinct reports on that reason force a recapture and demote to Proving Rim until a curator clears it.
-- Recapture triggers: registration, `content_hash` change detected by heartbeat (heartbeat switches from HEAD to a conditional GET every 6th tick per world, hashing the body), manual `POST /api/world/:slug/recapture` (rate limited 1 per hour per world).
-
-### 3.5 Phase 0 spike (MUST run first, go/no-go)
-
-Browser Rendering's headless Chrome may use software WebGL (SwiftShader). Verify before building on it:
-
-1. Add binding, deploy a throwaway route `GET /__spike/capture?url=` (guarded by `CURATOR_KEY` header) that captures `https://threejs.org/examples/webgl_animation_keyframes.html` and one current Genesis world.
-2. PASS if: WebGL context is created, the frame is non-blank, total capture time `< 25 s`.
-3. If FAIL: fallback is **Curator Capture Tool** (`tools/capture_worlds.ts`, Playwright on a desktop GPU) used for Genesis worlds, and third-party worlds go to `capture_status = 'pending_review'` until a curator runs the tool. Keep everything else in this plan identical; only the capture executor changes.
-4. Remove the spike route after the decision. Record the result in `docs/SPIKE-RESULTS.md`.
-
-Cost guardrail: one registration costs roughly 3 page loads (about 30 to 45 s of browser time). Verify current Browser Rendering included hours and per-hour price on the Workers Paid plan during the spike and write them into `SPIKE-RESULTS.md`. Limit captures with a per-builder-IP rate limit of 5 registrations per hour and a global cap of 200 captures per day (D1 counter). Queue concurrency 1, `max_batch_size = 1`.
+Prompt guidance on free plans (keep wording factual and tell builders to check current limits on their host): prefer Cloudflare Pages or Workers static assets (generous free transfer), use compressed formats (Draco or Meshopt GLB, KTX2 or WebP textures, Opus audio), set long `Cache-Control` on hashed asset files so repeat visits cost nothing.
 
 ---
 
-## 4. The 3D Bar (Rules for All Worlds)
+## 4. Builder-Submitted Screenshots (Truth by Instruction and Community)
+
+### 4.1 What builders submit (in `world.json`)
+
+```json
+"screenshots": [
+  { "url": "https://host.example/shots/hero.webp",  "role": "hero",     "caption": "Diving through ring 12 at sunset" },
+  { "url": "https://host.example/shots/play-1.webp", "role": "gameplay", "caption": "Thermal climb over the canyon" },
+  { "url": "https://host.example/shots/play-2.webp", "role": "gameplay", "caption": "Crash and retry screen" }
+]
+```
+
+| Role | Required | Format | Size limits SkyBench enforces |
+|---|---|---|---|
+| `hero` | exactly 1 | WebP, PNG, or JPEG, 16:9, min 1280x720 | `<= 400 KB` source file. SkyBench stores it as provided. |
+| `gameplay` | 2 to 4 | same | `<= 400 KB` each |
+| `thumb` | optional | 512x512 WebP | `<= 40 KB`. If omitted, the plaza uses the hero via CSS/texture crop. |
+
+Why keep these small: they are the only bytes SkyBench itself serves, and the plaza may show dozens of islands at once.
+
+Stored in D1 (table `world_screenshots`, base64) and served from `GET /api/shot/:slug/:index?v=<hash>` with `Cache-Control: public, max-age=86400, immutable` via `caches.default`, exactly like the current `/api/preview/:slug`. Keep `/api/preview/:slug` as an alias for the hero (or thumb) so old links work.
+
+### 4.2 The honesty rules (verbatim into the Master Prompt, `/create`, `/about`, `/llms.txt`)
+
+1. Every screenshot must be a real, unedited frame rendered by the submitted world during normal gameplay, at the same quality settings a visitor gets by default.
+2. No concept art, no AI-generated images, no paint-overs, no compositing, no separate "beauty" scenes, cameras, or assets that players cannot see while playing.
+3. At least one `gameplay` screenshot must show the player-facing HUD or controls as a player sees them.
+4. Screenshots must be retaken whenever the world changes visually.
+5. The builder declares `"screenshots_are_real_gameplay": true` in `world.json`. Registration fails if the field is missing or false.
+
+### 4.3 How an AI builder should capture real frames (included in the prompt)
+
+- Add an in-game capture key (default `F9`) that saves the current frame: render one frame, then `renderer.domElement.toBlob(cb, "image/webp", 0.9)` (create the renderer with `preserveDrawingBuffer: false` and call `toBlob` immediately after `renderer.render` in the same frame), and download it.
+- Or, for automated agents: a local Playwright script that opens the world, plays for 20 to 60 seconds with scripted input, and calls `page.screenshot()` at chosen moments. The prompt includes a 25-line example script.
+- Resize to 1280x720 and encode WebP so each file is `<= 400 KB`.
+
+### 4.4 Light automated sanity checks (in the Worker, no headless browser)
+
+Run on each downloaded screenshot (pure TypeScript, decode only the header for dimensions; no full image decode needed):
+- Magic bytes are WebP, PNG, or JPEG; dimensions read from header; 16:9 within 2%; min 1280x720.
+- Byte limits from 4.1.
+- No two screenshots share the same SHA-256.
+- Reject if any screenshot URL points to a different registrable domain than `world_url` (screenshots must live with the world).
+
+### 4.5 Community truth layer
+
+- Inspect card shows the hero plus gameplay screenshots in a strip with captions and the line: "Screenshots submitted by the builder as real gameplay. Report if they do not match."
+- Report menu gains reason `Screenshots do not match gameplay`. When 3 distinct visitors report that reason, the world moves to the **Proving Rim** with a visible `Disputed screenshots` chip until the builder re-registers with new screenshots (re-registration clears the counter) or a curator clears it with `CURATOR_KEY`.
+- Votes from players who actually played at least 60 seconds count double in ranking (uses existing `world_play_sessions`), so the ranking rewards worlds that hold up in play.
+
+---
+
+## 5. The 3D Bar (Rules for All Worlds)
 
 Written into the Master Prompt, `/about`, and `/llms.txt`.
 
-**Required for every world:**
-1. Real-time 3D rendering (WebGL, WebGL2, or WebGPU) with a perspective camera the player influences.
-2. A real game loop: a goal, feedback, score or progression, a fail or retry state, and at least 2 minutes of meaningful play.
-3. Lighting and atmosphere: at least one of dynamic lights with shadows, image-based lighting (procedural env map), fog, or post-processing (bloom, tone mapping).
-4. Stable 60 fps target on a mid-range laptop at 1080p; adaptive resolution allowed (`renderer.setPixelRatio` down to 0.75).
-5. Mouse/keyboard AND touch controls; pointer lock optional.
-6. SkyBench Capture Protocol v2 (section 3.1).
-7. Byte budget unchanged: `index.html <= 128 KB` total (all code, shaders, inline data), `PURE 64KB` badge for `<= 64 KB` with zero CDN imports.
-8. All geometry, textures, and audio generated procedurally or inlined. No external asset fetches except the CDN allowlist.
+1. Real-time 3D rendering (WebGL2 or WebGPU; WebGL1 allowed) with a perspective camera the player controls.
+2. A real game loop: a goal, feedback, score or progression, a fail or retry state, and at least 5 minutes of meaningful play.
+3. Production-grade look: physically based materials, image-based lighting or dynamic lights with shadows, atmosphere (fog, sky, volumetrics or particles), and post-processing (tone mapping, bloom or similar).
+4. Smooth performance: 60 fps target on a mid-range laptop at 1080p with adaptive resolution; a loading screen with progress while initial assets download.
+5. Mouse/keyboard AND touch controls; works inside a sandboxed iframe (`allow-scripts allow-pointer-lock`): no reliance on `localStorage` without try/catch, no popups, no top navigation.
+6. Initial download `<= 100 MB`; streaming beyond that is allowed and should be declared.
+7. Any engine or library is fine (Three.js, Babylon.js, PlayCanvas, raw WebGL/WebGPU, Godot or Unity WebGL exports) as long as everything is served from the builder's own host or a public CDN, and listed in `initial_assets[]` when it is part of the first load.
+8. Screenshots follow section 4.2.
 
-**CDN allowlist v2** (pinned versions only, do not count toward bytes):
-- `https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js`
-- `https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/` (addons: `postprocessing/*`, `environments/RoomEnvironment.js`, `objects/Sky.js`, `objects/Water.js`, `math/SimplexNoise.js`, `geometries/*`, `controls/*`, `utils/BufferGeometryUtils.js`)
-- Same paths on `unpkg.com/three@0.170.0/` and `esm.sh/three@0.170.0`.
-- Validator change: allow these exact prefixes; reject any other version string. Import maps (`<script type="importmap">`) must be parsed and their URLs checked the same way.
-
-**Recommended techniques block** for the prompt (gives weaker models a path to quality in few bytes): instanced meshes, noise-displaced `PlaneGeometry` terrain, `Sky.js` + fog color matched to horizon, `RoomEnvironment` + `PMREMGenerator` for metal and glass, `UnrealBloomPass` for emissives, `ACESFilmicToneMapping`, vertex-colored low-poly with flat shading, custom `ShaderMaterial` for water and energy fields, fixed-timestep physics (`1/120`), and WebAudio synthesized SFX.
+Validator change: remove the CDN allowlist and the external-resource rejection entirely. Keep only: SSRF block, HTTPS, framing headers, no frame-busting, no meta refresh.
 
 ---
 
-## 5. Plaza Camera Feel Fix (small, do in Phase 1)
+## 6. Plaza Camera Feel Fix (Phase 1)
 
 File: `worker/public/skyplaza.js`. Current problems: drag uses `targetYaw += dx * 0.0052` (a 1440 px drag spins about 430 degrees), smoothing is frame-rate dependent (`* 0.09` per frame), and auto drift keeps nudging the view.
 
@@ -199,169 +161,181 @@ state.yaw += (state.targetYaw - state.yaw) * a;
 ```
 
 Also:
-- Auto drift: off by default. If kept, `0.02 rad/s` and permanently disabled after the first user interaction in the session.
-- Compass and radar turns: ease-in-out over `max(0.6 s, angle / (120 deg/s))`, not instant lerp.
+- Auto drift off by default. If kept, `0.02 rad/s` and permanently disabled after the first user interaction in the session.
+- Compass and radar turns: ease-in-out over `max(0.6 s, angle / (120 deg/s))`.
 - Keyboard: `ArrowLeft`/`ArrowRight` or `A`/`D` turn at `60 deg/s`; `Q`/`E` snap to previous/next island.
-- Wheel zoom: accumulate `targetFov += deltaY * 0.012`, clamp `[38, 70]`, same exponential damping.
-- Expose `LOOK_SENSITIVITY` as a small slider in a gear popover (0.5 to 1.5), persisted in `localStorage` key `skybench_look`.
+- Wheel zoom: `targetFov += deltaY * 0.012`, clamp `[38, 70]`, same exponential damping.
+- `LOOK_SENSITIVITY` slider in a gear popover (0.5 to 1.5), persisted in `localStorage` key `skybench_look`.
+- Extract the pure math into `worker/public/camera_math.js` so it can be unit tested.
 
-Acceptance: a 1440 px drag turns 70 to 80 degrees at default FOV; no overshoot; turning speed identical at 60 Hz and 144 Hz (test by forcing `dt` in a unit test of the pure math helpers, extracted to `worker/public/camera_math.js`).
+Acceptance: a 1440 px drag turns 70 to 80 degrees at default FOV; no overshoot; identical turn rate at 60 Hz and 144 Hz (unit test with forced `dt`).
 
 ---
 
-## 6. Data Model Changes (migration `worker/migrations/0002_captures.sql`)
+## 7. Data Model Changes (migration `worker/migrations/0002_v2.sql`)
 
 ```sql
-CREATE TABLE IF NOT EXISTS world_captures (
+CREATE TABLE IF NOT EXISTS world_screenshots (
   world_id TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('hero','showcase','live')),
-  mime TEXT NOT NULL DEFAULT 'image/webp',
-  b64 TEXT NOT NULL,
+  idx INTEGER NOT NULL,                 -- 0 = hero, 1..4 = gameplay, 9 = thumb
+  role TEXT NOT NULL CHECK (role IN ('hero','gameplay','thumb')),
+  caption TEXT NOT NULL DEFAULT '',
+  source_url TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  width INTEGER NOT NULL,
+  height INTEGER NOT NULL,
   bytes INTEGER NOT NULL,
-  capture_hash TEXT NOT NULL,
-  captured_at TEXT NOT NULL DEFAULT (datetime('now')),
-  PRIMARY KEY (world_id, kind)
+  sha256 TEXT NOT NULL,
+  b64 TEXT NOT NULL,
+  PRIMARY KEY (world_id, idx)
 );
-ALTER TABLE worlds ADD COLUMN capture_status TEXT NOT NULL DEFAULT 'pending'; -- pending | ok | failed | pending_review
-ALTER TABLE worlds ADD COLUMN capture_hash TEXT;
-ALTER TABLE worlds ADD COLUMN captured_at TEXT;
-ALTER TABLE worlds ADD COLUMN quality_gate TEXT NOT NULL DEFAULT 'pending';   -- pending | pass | fail | error
-ALTER TABLE worlds ADD COLUMN quality_report_json TEXT NOT NULL DEFAULT '{}';
-ALTER TABLE worlds ADD COLUMN render_api TEXT;          -- webgl | webgl2 | webgpu | none
-ALTER TABLE worlds ADD COLUMN misleading_reports INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE worlds ADD COLUMN content_checked_at TEXT;
-CREATE TABLE IF NOT EXISTS capture_budget (day TEXT PRIMARY KEY, used INTEGER NOT NULL DEFAULT 0);
+ALTER TABLE worlds ADD COLUMN initial_download_bytes INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE worlds ADD COLUMN streams_more_content INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE worlds ADD COLUMN streaming_note TEXT NOT NULL DEFAULT '';
+ALTER TABLE worlds ADD COLUMN engine TEXT NOT NULL DEFAULT '';
+ALTER TABLE worlds ADD COLUMN disputed_reports INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE worlds ADD COLUMN manifest_version INTEGER NOT NULL DEFAULT 1;
 ```
 
-`preview_url`, `preview_b64`, `preview_mime`, `preview_bytes` stay in the schema (NOT NULL) for backward compatibility; on v2 registration write the hero frame into them so old code paths keep working. `world.json` field `preview_url` becomes optional and ignored (validator emits a warning, not an error).
+Legacy columns: `world_bytes`, `is_pure_64kb`, `uses_external_cdn`, `cdn_libs_json`, `preview_*` stay in the schema for compatibility. On v2 registration: `world_bytes = initial_download_bytes`, `is_pure_64kb = 0`, `preview_b64` = thumb or hero. Stop reading `is_pure_64kb` anywhere in UI or ranking.
 
-`types.ts`: add the fields to `WorldRow`, `PlacedSkyWorld` (`frames: { hero: string; showcase: string; live: string }` endpoint URLs, `quality_gate`, `render_api`, `capture_status`).
+`world.json` v2 schema (all v1 provenance fields stay: `ai_company`, `model_name`, `thinking_level`, `release_version`, `builder_handle`, `title`, `tagline`, `description`, `controls_hint`, `tags`, `video_url`):
+
+```json
+{
+  "manifest_version": 2,
+  "world_url": "https://host.example/index.html",
+  "engine": "three.js r170",
+  "initial_assets": [
+    { "url": "https://host.example/index.html", "bytes": 18432 },
+    { "url": "https://host.example/assets/canyon.glb", "bytes": 21500000 },
+    { "url": "https://host.example/assets/sky_4k.ktx2", "bytes": 9800000 }
+  ],
+  "streams_more_content": true,
+  "streaming_note": "Terrain chunks stream as you fly, about 2 MB per minute",
+  "screenshots": [ "...see 4.1..." ],
+  "screenshots_are_real_gameplay": true
+}
+```
+
+`types.ts`: add fields to `WorldManifestInput`, `ValidatedWorldBundle`, `WorldRow`, `PlacedSkyWorld` (`initial_download_bytes`, `streams_more_content`, `streaming_note`, `engine`, `screenshots: Array<{ idx, role, caption, url }>`, `disputed`).
 
 `store.ts` layout changes in `layoutSkyWorlds()`:
-- Worlds with `quality_gate != 'pass'` or `capture_status != 'ok'` go to a new **Proving Rim** (ring number `50`, radius between the last ranked ring and Offline Rim, cyan dim style).
-- Ring 1 eligibility: `pass` and (`votes_count >= 3` or `is_genesis = 1`).
+- Add **Proving Rim** (ring number `50`, radius between the last ranked ring and Offline Rim, dim cyan) for: worlds with fewer than 3 upvotes (non-Genesis), and disputed worlds.
+- Ring 1 eligibility: `votes_count >= 3` (or `is_genesis = 1`) and not disputed.
+- Ranking: remove the PURE bonus; add the played-60s vote weighting from 4.5; keep freshness and active play.
 
 ---
 
-## 7. Worker Changes (file by file)
+## 8. Worker Changes (file by file)
 
 | File | Change |
 |---|---|
-| `worker/wrangler.toml` | Add `compatibility_flags = ["nodejs_compat"]`, `[browser] binding = "BROWSER"`, queue producer + consumer `skybench-capture` (`max_batch_size = 1`, `max_retries = 2`, `max_concurrency = 1`). |
-| `worker/package.json` | Add `@cloudflare/puppeteer`. |
-| `worker/src/capture.ts` (new) | `captureWorld(env, worldRow) -> CaptureResult` implementing 3.2 and 3.3. Pure helpers (`imageMetrics`, `gateDecision`) exported for unit tests. |
-| `worker/src/validator.ts` | CDN allowlist v2 with exact pinned prefixes and import map parsing; `preview_url` optional; require literal `SKYBENCH` and `protocol` tokens in HTML as a cheap pre-check; reject `getContext("2d")` as the ONLY context (warning if both present). |
-| `worker/src/store.ts` | Capture persistence (`saveCaptures`, `loadFrame`), Proving Rim layout, Ring 1 eligibility, capture budget counter, misleading-report handling, content-hash heartbeat every 6th tick. |
-| `worker/src/index.ts` | `queue()` handler calling `captureWorld`; `/api/register` returns `202 { status: "capturing", poll: "/api/world/:slug/status" }`; new `GET /api/world/:slug/status`, `GET /api/frame/:slug/:kind`, `POST /api/world/:slug/recapture`; `/api/preview/:slug` aliases hero. |
-| `worker/src/protocol.ts` | MCP: `register_world` returns capture status; new tool `get_world_status`; `/llms.txt` and `/openapi.json` document the Capture Protocol and 3D Bar. |
-| `worker/src/prompt_kit.ts` | Rewrite Master Prompt (section 9). |
-| `worker/src/ui.ts` | `/create`: remove preview upload instructions, add live capture status polling with the 3 returned frames and gate report; `/about`: 3D Bar + Truth-in-Preview sections; `/leaderboard` cards use hero frame and show `Captured by SkyBench` chip. |
-| `worker/public/skyplaza.js` | Camera fix (section 5); island portal uses hero frame, hover cycles hero, showcase, live every 1.2 s; inspect card 3-frame strip with captions; Proving Rim styling; status chip for `capturing`. |
-| `worker/test/verify.test.ts` | Add tests: allowlist v2 (accept pinned addon, reject `three@0.171.0`, reject unpinned import map), `imageMetrics` on synthetic buffers (flat gray fails, noise fails edge cap, gradient plus shapes passes), `gateDecision`, Proving Rim layout, Ring 1 vote threshold, camera math (radians per pixel, dt independence). |
+| `worker/src/validator.ts` | Remove HTML byte caps, PURE logic, CDN allowlist, external-resource rejection, and the `<canvas` content check. Add manifest v2 parsing, `initial_assets` HEAD summation (section 3), screenshot download and checks (section 4.4), same-domain rule, `screenshots_are_real_gameplay` requirement. Keep SSRF, HTTPS, framing, frame-busting, meta refresh, video_url allowlist, em dash checks. Still fetch the entry HTML (cap the read at 2 MB) to scan for frame-busting. |
+| `worker/src/store.ts` | Screenshot persistence (`saveScreenshots`, `loadScreenshot`), Proving Rim layout, Ring 1 eligibility, disputed report handling, ranking changes. Heartbeat unchanged (HEAD the entry page). |
+| `worker/src/index.ts` | `GET /api/shot/:slug/:idx`, `/api/preview/:slug` alias, report reason handling, register response includes stored screenshot URLs and size summary. Subrequest budget: register can issue up to about 210 subrequests; Workers Paid allows 1000 per request, keep the 200-asset cap. |
+| `worker/src/protocol.ts` | MCP tools unchanged in name; outputs reflect v2 fields. `/llms.txt` and `/openapi.json` rewritten for v2 rules. |
+| `worker/src/prompt_kit.ts` | Rewrite Master Prompt (section 10). |
+| `worker/src/ui.ts` | Remove all KB/PURE copy. `/create`: v2 checklist, screenshot rules, size summary after validate showing each asset row. `/about`: 3D Bar, size rules, honesty rules. `/leaderboard`: hero images, MB size, engine, Featherweight badge, Disputed chip. |
+| `worker/public/skyplaza.js` | Camera fix (section 6). Island portal texture uses thumb or hero (cropped center square). Nameplate shows MB size and engine. Inspect card: large hero (16:9) plus gameplay strip with captions, click to open a lightbox; `Streams more` chip; download size warning line ("This world downloads about 38 MB from its creator's site"). Proving Rim styling. |
+| `worker/test/verify.test.ts` | Replace PURE/KB tests. Add: manifest v2 parsing, `initial_assets` sum over 100 MB rejected, declared vs HEAD mismatch rejected, screenshot header parsing for WebP/PNG/JPEG dimensions, aspect and size rules, duplicate hash rejection, different-domain rejection, missing honesty flag rejection, Proving Rim and Ring 1 rules, camera math. Keep zero em dash and zero local path scans. |
 
 ---
 
-## 8. Rebuild the 4 Genesis Worlds (true 3D, honest captures)
+## 9. Rebuild the 4 Genesis Worlds (true high-end 3D)
 
-All four move from `tools/worlds_ring1.py` (Python string blobs) to real files: `worlds-host/src-worlds/<slug>/index.html` edited directly, then copied to `worlds-host/public/<slug>/` by a new `tools/build_worlds.ts` that checks bytes, em dashes, and writes `world.json` (no `preview_url`). Delete `tools/build_genesis_worlds.py`, `tools/worlds_ring1.py`, and all `preview.webp` files. The AI-painted diorama images are retired completely and must not appear anywhere.
+With the size cap gone, these should look like small commercial browser games. Each lives in its own folder `worlds-host/public/<slug>/` with `index.html`, `main.js` (or a small Vite build output), `assets/`, `shots/`, and `world.json`. Source projects go in `worlds-host/src-worlds/<slug>/` if a bundler is used. Delete `tools/build_genesis_worlds.py`, `tools/worlds_ring1.py`, and all old `preview.webp` files. The AI-painted diorama images are retired and must not appear anywhere.
 
-Shared world skeleton (each world, about 2 KB): importmap to pinned three, renderer with ACES tone mapping and sRGB output, adaptive pixel ratio (drop to 0.75 if average frame time `> 20 ms` over 2 s), fixed-timestep loop, `SKYBENCH` protocol object, capture-mode handling, touch controls, pause on `visibilitychange`, title card with controls that fades after first input.
+Shared stack: Three.js r170 (vendored into each world's `assets/` so the world does not depend on a third-party CDN), `GLTFLoader` + `DRACOLoader` or Meshopt, `KTX2Loader` or WebP textures, `RGBELoader` or `HDRLoader` with Poly Haven CC0 HDRIs (2K, converted to compressed formats), `EffectComposer` with tone mapping, bloom, SMAA, adaptive resolution, loading screen with real progress (`LoadingManager`), fixed-timestep physics, WebAudio sound design, touch controls, pause on `visibilitychange`, `F9` screenshot key.
 
-Budget per world: target `<= 48 KB` HTML using three from CDN. (They will NOT carry the PURE badge, which is fine; PURE is reserved for raw-WebGL demoscene entries.)
+Budget per world: initial download target `15 to 40 MB`, all compressed. Each must stay well under 100 MB and under 25 MiB per file.
 
-### 8.1 North: `aether-glider` "Aether Canyon Glider"
-- **Scene:** Endless procedural sandstone canyon. Chunked terrain (6 chunks of 128x128 segments, 400 m each) displaced with ridged SimplexNoise, canyon carved by a meandering spline (`x = sin(z*0.004)*60 + sin(z*0.011)*25`). Vertex colors by height and slope (rust, ochre, cream strata bands). `Sky.js` sunset (elevation 4 deg), matching exponential fog, `UnrealBloomPass` (strength 0.6) on sun and rings.
-- **Player:** Low-poly delta glider (about 40 tris, metallic white, cyan emissive trim), third-person chase camera with spring damping and FOV kick on boost.
-- **Flight model:** speed, lift proportional to speed squared, drag, bank-to-turn, pitch limited to plus or minus 35 deg, stall below 30 kt, thermals (rising columns with dust particles) that add altitude. Terrain collision via heightfield sample = crash with particle burst and retry.
-- **Loop:** Golden rings placed along the spline; streak multiplier; boost meter filled by rings; time-attack checkpoints every 1 km; best distance in `localStorage` (guarded, since sandbox may block storage).
-- **Capture path:** camera on a scripted chase following the spline at `seed=1`, t=6 right after passing a ring with sun in frame.
+### 9.1 North: `aether-glider` "Aether Canyon Glider"
+- **Scene:** Endless canyon with real CC0 rock and sand PBR textures (triplanar shader), chunked heightfield terrain (ridged noise carved along a meandering spline), streamed chunks ahead of the player (declare `streams_more_content`), Poly Haven sunset HDRI for sky and lighting, height fog, god rays (screen-space light shafts), drifting dust particles, distant mesas as instanced GLB rocks.
+- **Player:** Modeled glider GLB (CC0 or built in Blender, about 5k tris) with animated control surfaces, contrail ribbons, chase camera with spring damping, speed FOV kick, camera shake on near-misses.
+- **Flight model:** lift proportional to speed squared, drag, bank-to-turn, stall, thermals with visible heat shimmer, terrain collision with crash, slow-mo, and retry.
+- **Loop:** Ring courses (5 handmade tracks plus endless mode), boost meter, near-miss bonus, medals per course, ghost replay of best run.
 
-### 8.2 East: `orbital-forge` "Orbital Gravity Forge"
-- **Scene:** 3D star system in deep space. Star: icosphere with animated fbm shader surface plus additive corona sprite plus bloom. Starfield points (4,000) and a faint nebula skydome shader. Instanced asteroid belt (1,500 instances, per-instance rotation).
-- **Interaction:** Orbit camera (custom, about 1 KB). Click-drag on the ecliptic plane to slingshot a planet; live predicted trajectory line (200 integration steps, color shifts red when it will collide or escape).
-- **Physics:** N-body with symmetric leapfrog at fixed `dt`, softening, merges conserve momentum and grow radius by cube-root mass; merge spawns an instanced debris burst.
-- **Loop:** Levels with goals: "Keep 3 planets in the green habitable band for 60 s", "Capture a moon", "Survive a rogue star flyby". Score and stars per level, 6 levels plus sandbox.
-- **Visuals:** Planets get procedural shader surfaces (banded gas giant, cratered rock, ocean world) chosen by mass; ribbon trails via `Line2`-style triangle strips with fading alpha.
-- **Capture path:** slow orbiting camera around a 4-planet seeded system with one merge happening near t=14.
+### 9.2 East: `orbital-forge` "Orbital Gravity Forge"
+- **Scene:** Deep space with 4K CC0 star and nebula skybox, a star with animated plasma shader, corona, and lens flare; planets with CC0 planet textures (rock, ocean, gas giant) plus atmosphere scattering shell shader; instanced asteroid belt (5k rocks from 6 GLB variants).
+- **Interaction:** Orbit camera; drag to slingshot bodies with live predicted trajectory; time scale controls; follow-cam on any body.
+- **Physics:** N-body leapfrog with softening; merges conserve momentum, grow mass and radius, trigger debris and shockwave effects; tidal breakup of small bodies near the star.
+- **Loop:** 10 handmade levels with goals (stable habitable orbits, moon capture, survive rogue star flyby, build a ring system) plus sandbox; stars per level.
 
-### 8.3 South: `neon-synth-isle` "Harmonic Crystal Spire"
-- **Scene:** Floating island at night over a cloud sea (`Water.js`-style custom shader on a plane, low cost). Central spire of instanced hexagonal crystals with glass-like `MeshPhysicalMaterial` (transmission off for cost; use env map + emissive core). Three concentric rotating rings of 8 crystal "keys" each (24 notes).
-- **Interaction:** Orbit/walk camera around the spire. Click a crystal to play its note (WebAudio: 2 detuned oscillators, lowpass envelope, convolver reverb generated from noise impulse). Step sequencer: the rings act as a 16-step loop visualized by a sweeping light beam; toggled crystals glow and pulse with bloom on each hit.
-- **Loop:** "Echo Trials": the spire plays a phrase, the player repeats it; phrases lengthen; 10 trials with scoring. Free compose mode unlocks after trial 3. Scale switcher (pentatonic, dorian, lydian).
-- **Audio-reactive visuals:** analyser drives cloud-sea ripple amplitude, spire core light intensity, particle fountains.
-- **Capture path:** camera orbits the spire at dusk-to-night while an auto-demo pattern lights crystals (audio disabled in capture mode, visuals still driven by the scheduled pattern).
+### 9.3 South: `neon-synth-isle` "Harmonic Crystal Spire"
+- **Scene:** Floating night island over a reflective cloud sea (custom water shader with planar reflections), central spire of glass crystals (`MeshPhysicalMaterial` with transmission, dispersion and env map), bioluminescent plants (CC0 GLBs), fireflies, aurora sky shader.
+- **Interaction:** Walk the island in third person (capsule controller) or orbit; strike crystals to play notes; 3 rings of crystals form a 16-step sequencer with a sweeping light beam.
+- **Audio:** Rich WebAudio synth (layered oscillators, filters, convolution reverb using a CC0 impulse response), audio-reactive lighting, water ripples, and particles.
+- **Loop:** "Echo Trials" call-and-response levels unlock new crystal timbres and island areas; free compose mode with shareable pattern codes.
 
-### 8.4 West: `sky-pinball` "Clockwork Sky Pinball"
-- **Scene:** A brass and walnut pinball table built on a floating island in a daylight sky, gears turning under a glass top. PBR metals via `RoomEnvironment` + PMREM; one shadow-casting directional light (1024 shadow map); bloom on lit bumpers and lamps.
-- **Physics:** Custom 3D-on-plane pinball: ball as sphere on an inclined plane (6.5 deg), collisions vs. capsules (flippers, rails) and circles (bumpers) with 8 substeps per frame at 120 Hz, restitution per material, flipper angular velocity imparted to ball. Ball spin visualized by rolling texture (procedural).
-- **Table features:** 3 pop bumpers, 2 slingshots, a wire ramp (spline tube) that feeds a spinning gear target, 3 drop targets, lane rollovers spelling S-K-Y, multiball lock, tilt.
-- **Camera:** classic elevated view with slight follow on the ball; `C` toggles a low dramatic camera.
-- **Loop:** 3 balls, score, combo multiplier, missions shown on a small dot-matrix display rendered to a canvas texture.
-- **Capture path:** auto-play attract mode (AI flippers) so the ball is mid-table hitting a bumper at t=6.
+### 9.4 West: `sky-pinball` "Clockwork Sky Pinball"
+- **Scene:** Detailed brass, walnut, and glass pinball cabinet modeled in Blender (CC0 textures), standing on a floating island in daylight clouds, visible clockwork gears under the playfield, real-time shadows, reflections on the glass, bloom on lamps.
+- **Physics:** Rapier3D (WASM, vendored) or a custom high-substep solver; flippers with proper angular impulse; ramps, spinners, drop targets, magnet, kickback.
+- **Table:** 3 pop bumpers, 2 slingshots, 2 wire ramps, a spinning gear target, lock and multiball, S-K-Y lanes, dot-matrix display rendered to a canvas texture with animations.
+- **Loop:** Missions, wizard mode, high score table with initials, attract mode.
 
-### 8.5 Genesis acceptance criteria (each world)
-- Bytes: HTML `<= 64 KB` (target 48), no external fetches except allowlisted three.
-- Desktop Chrome 1080p: 60 fps average on a mid-range laptop GPU (log `renderer.info` and frame time in a debug overlay toggled by `F3`).
-- Plays fully with mouse/keyboard and with touch (DevTools mobile emulation).
-- Passes the automated 3D Quality Gate.
-- Human review: the three captured frames look like the game a player sees in the first minute, and the game is fun for 2+ minutes. Owner signs off before Ring 1 placement.
+### 9.5 Genesis acceptance criteria (each world)
+- Initial download `<= 40 MB` measured by the validator; no file over 25 MiB.
+- 60 fps on a mid-range laptop at 1080p (debug overlay on `F3` shows fps and `renderer.info`).
+- Plays fully with mouse/keyboard and touch.
+- 1 hero and 3 gameplay screenshots captured with the in-game `F9` key during real play, 1280x720 WebP `<= 400 KB` each.
+- Owner reviews screenshots side by side with live play and signs off before Ring 1 placement.
 
 ---
 
-## 9. Master Prompt v2 (outline for `prompt_kit.ts`)
+## 10. Master Prompt v2 (outline for `prompt_kit.ts`)
 
-Sections, in order, all present in `/api/prompt`, `/create`, MCP `get_builder_prompt`:
-1. Mission: doing more with less, the 3D Bar, truthful previews.
-2. Hard limits table (bytes, allowlist v2 exact URLs, no external assets).
-3. The 3D Bar checklist (section 4 items 1 to 8) as a checkbox list the AI must self-verify.
-4. Capture Protocol v2 with copy-paste snippet and the forbidden-in-capture-mode list.
-5. Starter skeleton (the shared world skeleton from section 8, about 60 lines) the AI should extend.
-6. Recommended techniques block (section 4).
-7. `world.json` schema v2 (no `preview_url`; add `protocol: 2`).
-8. Free hosting options (Cloudflare Pages, GitHub Pages, Netlify Drop) with required headers (no `X-Frame-Options: DENY`, allow framing).
-9. Self-test loop: open locally with `?skybench_capture=1&seed=1&t=6`, check `SKYBENCH.ready` resolves, then `POST /api/validate`, then `POST /api/register`, then poll `/api/world/:slug/status` until `capture_status=ok`, read gate report, iterate.
-10. Honesty clause: declare the real AI company, model, thinking level, and release; misleading previews get demoted.
+Sections, in order, present in `/api/prompt`, `/create`, and MCP `get_builder_prompt`:
+1. Mission: SkyBench is a user-voted benchmark of AI-built 3D worlds; the best float to Ring 1.
+2. The 3D Bar checklist (section 5) as checkboxes the AI must self-verify.
+3. Size and transfer rules (section 3) plus free-hosting tips and compression formats.
+4. Screenshot honesty rules (section 4.2) and capture methods (section 4.3) with the `F9` snippet and the Playwright example.
+5. `world.json` v2 schema with a full example.
+6. Recommended stack and techniques (section 9 shared stack), noting any engine is acceptable.
+7. Hosting steps (Cloudflare Pages, GitHub Pages, Netlify) and required headers: allow framing, no `X-Frame-Options: DENY`, no `frame-ancestors 'none'`.
+8. Self-test loop: run locally, play 5 minutes, take screenshots, `POST /api/validate` (shows per-asset size table and screenshot checks), fix, `POST /api/register`, confirm on the plaza.
+9. Provenance and honesty: declare the real AI company, model, thinking level, release; misleading screenshots get disputed and demoted.
 
 ---
 
-## 10. Phases and Order of Work
+## 11. Phases and Order of Work
 
 | Phase | Scope | Exit check |
 |---|---|---|
-| 0 | Browser Rendering spike (3.5) | `docs/SPIKE-RESULTS.md` with go/no-go and pricing |
-| 1 | Plaza camera fix (5) + unit tests | 1440 px drag = 70 to 80 deg; deployed; browser check |
-| 2 | Migration 0002, types, validator allowlist v2, capture.ts, queue, new endpoints, Proving Rim layout, tests | `npm run typecheck`, `npm test` green; spike URL captured via queue end to end |
-| 3 | Rebuild `aether-glider` first as the reference world; tune gate thresholds against it and against 2 deliberately bad test worlds (flat 2D canvas, static image) | Good world passes, both bad worlds fail with clear reasons |
-| 4 | Rebuild `orbital-forge`, `neon-synth-isle`, `sky-pinball` | Each meets 8.5 |
-| 5 | UI updates (/create polling, inspect 3-frame strip, hover cycle, /about, /leaderboard), Master Prompt v2, llms.txt, openapi | Visual QA pass with 0 console errors |
-| 6 | Re-register 4 Genesis worlds with curator placement N/E/S/W (requires `CURATOR_KEY` secret: `npx wrangler secret put CURATOR_KEY`), reset votes, deploy both Workers | Live plaza shows real captured frames; owner sign-off |
-| 7 | Commit, update README, append dated summary to the owner's private history log (path known to the owner's assistant config, not stored in this repo) | Clean `git status`; hygiene audit passes |
+| 1 | Plaza camera fix (section 6) + unit tests | 1440 px drag = 70 to 80 deg; deployed; browser check |
+| 2 | Migration 0002, types, validator v2, screenshot storage and endpoints, Proving Rim, ranking changes, remove all KB/PURE logic and copy, tests | `npm run typecheck` and `npm test` green |
+| 3 | UI updates (plaza nameplates, inspect gallery and lightbox, /create, /about, /leaderboard), Master Prompt v2, llms.txt, openapi | Visual QA, 0 console errors |
+| 4 | Rebuild `aether-glider` first as the reference world, register it on a test slug, confirm the full v2 flow end to end | Meets 9.5 |
+| 5 | Rebuild `orbital-forge`, `neon-synth-isle`, `sky-pinball` | Each meets 9.5 |
+| 6 | Re-register 4 Genesis worlds with curator placement N/E/S/W (set secret: `npx wrangler secret put CURATOR_KEY`), reset votes, deploy both Workers | Live plaza shows real gameplay screenshots; owner sign-off |
+| 7 | Commit, update README, append dated summary to the owner's private history log (path is in the owner's assistant config, not in this repo) | Clean `git status`; hygiene audit passes |
 
-Hygiene audit command (run before every commit):
+Hygiene audit command (run before every commit, from repo root):
 
 ```powershell
-node -e "const fs=require('fs'),p=require('path');const em=new RegExp(String.fromCharCode(0x2014)+'|&m'+'dash;','i');const bad=[];(function w(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){if(['node_modules','.git','.wrangler'].includes(e.name))continue;const f=p.join(d,e.name);if(e.isDirectory()){w(f);continue}if(/\.(webp|png|jpg)$/i.test(e.name))continue;const t=fs.readFileSync(f,'utf8');if(em.test(t))bad.push('EM '+f);if(/C:\\\\Users\\\\/i.test(t))bad.push('PATH '+f)}})('.');console.log(bad.length?bad.join('\n'):'CLEAN');process.exit(bad.length?1:0)"
+node -e "const fs=require('fs'),p=require('path');const em=new RegExp(String.fromCharCode(0x2014)+'|&m'+'dash;','i');const bad=[];(function w(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){if(['node_modules','.git','.wrangler','assets','shots'].includes(e.name))continue;const f=p.join(d,e.name);if(e.isDirectory()){w(f);continue}if(!/\.(ts|js|json|md|html|css|toml|sql|py|txt|svg)$/i.test(e.name))continue;const t=fs.readFileSync(f,'utf8');if(em.test(t))bad.push('EM '+f);if(/C:\\\\Users\\\\/i.test(t))bad.push('PATH '+f)}})('.');console.log(bad.length?bad.join('\n'):'CLEAN');process.exit(bad.length?1:0)"
 ```
 
 ---
 
-## 11. Risks and Mitigations
+## 12. Risks and Mitigations
 
 | Risk | Mitigation |
 |---|---|
-| Headless WebGL unavailable or too slow | Phase 0 spike; Curator Capture Tool fallback; `pending_review` status |
-| Browser Rendering cost spikes | Per-IP and global daily caps, queue concurrency 1, recapture rate limit |
-| Worlds detect headless and serve a beauty scene | Unscripted live frame with synthesized input, histogram similarity check, "misleading preview" reports |
-| 128 KB too small for high-quality 3D | Three.js plus addons from pinned CDN are free; procedural techniques block; Genesis worlds prove it at about 48 KB |
-| Weak models produce flat scenes | Gate thresholds plus Proving Rim keep them off Rings 1 to 3 while still letting them iterate |
-| Sandbox blocks `localStorage` | Worlds must wrap storage in try/catch (skeleton does) |
+| Builders submit fake or AI-painted screenshots anyway | Explicit rules, honesty flag, same-domain rule, disputed reports demote to Proving Rim, play-weighted votes |
+| Declared asset sizes understate real downloads | HEAD verification with 10% tolerance; reports; heartbeat can re-run HEAD on the asset list weekly |
+| Large worlds feel slow to enter | Size shown before entering; loading screen required; Featherweight badge rewards lean worlds |
+| SkyBench transfer costs grow | SkyBench serves only screenshots (edge cached, immutable) and JSON; world bytes always come from builder hosts |
+| Genesis worlds on the worlds host get heavy | Workers static assets: keep files under 25 MiB, hashed filenames with long cache headers |
+| D1 growth from screenshots | About 1.3 MB per world worst case; fine to several thousand worlds; move to R2 later if needed |
 
 ---
 
-## 12. Decisions Taken With Defaults (owner may override)
+## 13. Decisions Taken With Defaults (owner may override)
 
-1. Byte cap stays `128 KB`; three.js core and listed addons from pinned CDN are allowed and not counted.
-2. 3D is required for ALL new worlds, not only Ring 1.
-3. Builders cannot upload previews at all; SkyBench captures every image.
-4. AI-painted concept art is retired entirely.
-5. New worlds need a gate pass plus 3 upvotes to reach Ring 1.
+1. Initial download cap `100 MB`; streaming after first play allowed and declared.
+2. All size badges except **Featherweight** (`<= 10 MB`) are removed.
+3. Builders submit screenshots; SkyBench does not capture them. Truth is enforced by rules, a required honesty flag, and community reports.
+4. 3D is required for all worlds.
+5. Any engine or library allowed; no CDN allowlist.
+6. New non-Genesis worlds start on the Proving Rim until they have 3 upvotes.
