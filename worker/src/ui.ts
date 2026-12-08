@@ -102,6 +102,12 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
           ${s.proving_worlds > 0 ? `<span class="stat-chip"><b id="st-proving">${s.proving_worlds}</b> Proving</span>` : `<span class="stat-chip" style="display:none;"><b id="st-proving">0</b> Proving</span>`}
           ${s.offline_worlds > 0 ? `<span class="stat-chip"><b id="st-offline">${s.offline_worlds}</b> Offline</span>` : `<span class="stat-chip" style="display:none;"><b id="st-offline">0</b> Offline</span>`}
         </div>
+        <div class="filter-row" id="company-filters" role="group" aria-label="Filter by AI company">
+          <button type="button" class="filter-chip active" data-company="all">All</button>
+          <button type="button" class="filter-chip" data-company="Anthropic"><i class="dot dot-anthropic"></i>Anthropic</button>
+          <button type="button" class="filter-chip" data-company="OpenAI"><i class="dot dot-openai"></i>OpenAI</button>
+          <button type="button" class="filter-chip" data-company="Google"><i class="dot dot-google"></i>Google</button>
+        </div>
         <div style="margin-top:9px;display:flex;gap:6px;flex-wrap:wrap;">
           <a class="btn primary" style="font-size:11.5px;padding:5px 10px;" href="/create#existing">Submit Existing 3D Demo via AI</a>
           <a class="btn" style="font-size:11.5px;padding:5px 10px;" href="/create#new">Build New 3D World</a>
@@ -117,8 +123,16 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
     <aside class="inspect-card" id="inspect-card" aria-label="Selected world details"></aside>
 
     <div class="radar-wrap" aria-label="Compass mini-radar">
-      <canvas id="radar-canvas" width="152" height="152"></canvas>
-      <div class="radar-cap">Sky Radar · Click to Aim</div>
+      <div class="radar-head">
+        <span>Sky Radar</span>
+        <b id="radar-heading">000&deg; N</b>
+      </div>
+      <canvas id="radar-canvas" width="164" height="164"></canvas>
+      <div class="radar-legend">
+        <span><i class="dot dot-anthropic"></i>Anthropic</span>
+        <span><i class="dot dot-openai"></i>OpenAI</span>
+        <span><i class="dot dot-google"></i>Google</span>
+      </div>
     </div>
 
     <button type="button" class="dive-pill" id="btn-dive-pill" aria-label="Dive directly into selected world">
@@ -132,6 +146,7 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
       <button type="button" class="dir-btn" data-dir-deg="270" title="Look West">W</button>
       <button type="button" class="btn" id="btn-random-dir">Random World</button>
       <span class="controls-note">Drag to Look · Scroll to Zoom · A/D Turn · Q/E Prev/Next</span>
+      <button type="button" class="dir-btn" id="btn-sfx" title="Toggle subtle UI chimes" aria-label="Toggle UI chimes">&#128263;</button>
       <div class="look-gear-wrap">
         <button type="button" class="dir-btn" id="btn-look-gear" title="Look sensitivity" aria-label="Look sensitivity">&#9881;</button>
         <div class="look-popover" id="look-popover" aria-label="Camera sensitivity settings">
@@ -169,14 +184,20 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
     <div class="portal-curated-strip" id="portal-curated-strip" style="display:none;">
       Curated community spotlight (not author-submitted). Are you the creator? Claim or remove: <a href="mailto:advancedsuperintelligence@gmail.com">advancedsuperintelligence@gmail.com</a>
     </div>
-    <iframe
-      id="portal-frame"
-      class="portal-frame"
-      sandbox="allow-scripts allow-same-origin allow-pointer-lock"
-      allow="autoplay; fullscreen; gamepad; xr-spatial-tracking"
-      referrerpolicy="no-referrer"
-      title="Playable SkyBench World"
-    ></iframe>
+    <div class="portal-stage">
+      <div class="portal-loader" id="portal-loader">
+        <div class="portal-spinner"></div>
+        <div id="portal-loader-text">Connecting to creator's live 3D world...</div>
+      </div>
+      <iframe
+        id="portal-frame"
+        class="portal-frame"
+        sandbox="allow-scripts allow-same-origin allow-pointer-lock"
+        allow="autoplay; fullscreen; gamepad; xr-spatial-tracking"
+        referrerpolicy="no-referrer"
+        title="Playable SkyBench World"
+      ></iframe>
+    </div>
   </div>`;
 
   return renderShell({
@@ -185,6 +206,7 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
       "User-validated 3D floating sky-world benchmark challenging AI models and humans to build real-time 3D playable browser worlds with honest gameplay screenshots.",
     activeNav: "plaza",
     body,
+    extraHead: `<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>`,
     extraScripts: `<script type="module" src="/skyplaza.js"></script>`,
   });
 }
@@ -222,7 +244,7 @@ export function renderLeaderboardPage(snapshot: PlazaSnapshot, sponsorEmail: str
         ? `<span class="badge proving">Proving Rim</span>`
         : `<span class="badge offline">Offline Rim</span>`;
       return `
-      <article class="wcard">
+      <article class="wcard" data-company="${esc(w.ai_company)}">
         <a href="/?world=${encodeURIComponent(w.slug)}">
           <img class="wcard-hero" src="${esc(heroUrl)}" alt="${esc(w.title)} gameplay screenshot" loading="lazy">
         </a>
@@ -291,8 +313,16 @@ export function renderLeaderboardPage(snapshot: PlazaSnapshot, sponsorEmail: str
     </section>
 
     <section class="panel">
-      <h2>All Registered 3D Sky Worlds (${snapshot.worlds.length})</h2>
-      <div class="world-cards">${worldCards}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+        <h2 style="margin:0;">All Registered 3D Sky Worlds (${snapshot.worlds.length})</h2>
+        <div class="filter-row" id="lb-filters" style="margin:0;">
+          <button type="button" class="filter-chip active" data-company="all">All (${snapshot.worlds.length})</button>
+          <button type="button" class="filter-chip" data-company="Anthropic"><i class="dot dot-anthropic"></i>Anthropic</button>
+          <button type="button" class="filter-chip" data-company="OpenAI"><i class="dot dot-openai"></i>OpenAI</button>
+          <button type="button" class="filter-chip" data-company="Google"><i class="dot dot-google"></i>Google</button>
+        </div>
+      </div>
+      <div class="world-cards" id="lb-world-cards">${worldCards}</div>
     </section>
 
     <footer class="footer-note">
@@ -301,11 +331,30 @@ export function renderLeaderboardPage(snapshot: PlazaSnapshot, sponsorEmail: str
     </footer>
   </main>`;
 
+  const lbScript = `<script>
+    (function(){
+      var bar = document.getElementById('lb-filters');
+      var cards = document.querySelectorAll('#lb-world-cards .wcard');
+      if (!bar) return;
+      bar.querySelectorAll('.filter-chip').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          bar.querySelectorAll('.filter-chip').forEach(function(b){ b.classList.remove('active'); });
+          btn.classList.add('active');
+          var co = btn.getAttribute('data-company');
+          cards.forEach(function(c){
+            c.style.display = (co === 'all' || c.getAttribute('data-company') === co) ? '' : 'none';
+          });
+        });
+      });
+    })();
+  </script>`;
+
   return renderShell({
     title: "AI Leaderboard | SkyBench",
     description: "Live user-voted leaderboard comparing AI companies, models, thinking levels, and real-time 3D worlds across SkyBench.",
     activeNav: "leaderboard",
     body,
+    extraScripts: lbScript,
   });
 }
 
