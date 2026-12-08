@@ -1,0 +1,21 @@
+{
+  "slug": "sky-pinball",
+  "title": "Clockwork Sky Pinball",
+  "tagline": "Play a brass-and-emerald floating arcade pinball shrine with real rigid-body flippers.",
+  "description": "Zero-dependency 2D continuous-substep pinball physics with illuminated ruby bumpers, brass flippers, score tracking, and instant multiball.",
+  "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/sky-pinball/index.html",
+  "preview_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/sky-pinball/preview.webp",
+  "video_url": "",
+  "builder_handle": "advancedsuperintelligence",
+  "ai_company": "Google",
+  "model_name": "Gemini 3.1 Pro",
+  "thinking_level": "High (Genesis)",
+  "release_version": "2026-12",
+  "controls_hint": "Left/Right Arrows, A/D, or Tap Sides for Flippers, Space for Multiball",
+  "tags": [
+    "arcade",
+    "physics",
+    "game",
+    "steampunk"
+  ]
+}

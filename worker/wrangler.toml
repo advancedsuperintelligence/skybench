@@ -1,0 +1,33 @@
+name = "skybench"
+main = "src/index.ts"
+compatibility_date = "2026-12-08"
+
+[limits]
+cpu_ms = 50
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+[vars]
+PUBLIC_ORIGIN = "https://skybench.advancedsuperintelligence.workers.dev"
+WORLDS_HOST_ORIGIN = "https://skybench-worlds.advancedsuperintelligence.workers.dev"
+SPONSOR_EMAIL = "advancedsuperintelligence@gmail.com"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "skybench-db"
+database_id = "d180eea5-6335-4f4e-9bcb-ff46e28af534"
+
+[[services]]
+binding = "WORLDS_HOST"
+service = "skybench-worlds"
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"

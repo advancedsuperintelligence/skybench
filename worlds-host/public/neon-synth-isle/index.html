@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Harmonic Crystal Spire</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#07081a;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#eef4ff;user-select:none}
+canvas{display:block;width:100%;height:100%;cursor:pointer}
+.bar{position:fixed;top:14px;left:14px;right:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;pointer-events:none}
+.grp{display:flex;gap:8px;flex-wrap:wrap;pointer-events:auto}
+button,select{background:rgba(15,20,48,.78);color:#d7e8ff;border:1px solid rgba(102,226,255,.38);padding:7px 12px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;backdrop-filter:blur(8px)}
+button.on{background:rgba(90,240,255,.22);border-color:#68f3ff;color:#fff}
+.hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(10,14,34,.75);border:1px solid rgba(255,255,255,.16);padding:7px 14px;border-radius:999px;font-size:12px;color:#b8cbef;pointer-events:none;text-align:center}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="bar">
+  <div class="grp">
+    <button id="playBtn" class="on">Start Audio Synth</button>
+    <select id="scaleSel">
+      <option value="pent">Pentatonic Sky</option>
+      <option value="lydian">Lydian Crystal</option>
+      <option value="minor">Midnight Minor</option>
+    </select>
+    <button id="bpmBtn">112 BPM</button>
+    <button id="randBtn">Randomize Pattern</button>
+    <button id="clrBtn">Clear</button>
+  </div>
+</div>
+<div class="hint">Click Crystal Nodes on the 3 Orbiting Rings to Compose Polyphonic Sky Arpeggios · Audio unlocks on click</div>
+<script>
+const C = document.getElementById('c'), ctx = C.getContext('2d');
+let W = 0, H = 0, DPR = Math.min(2, devicePixelRatio || 1);
+function resize(){ W = innerWidth; H = innerHeight; C.width = W * DPR; C.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+resize(); addEventListener('resize', resize);
+
+const SCALES = {
+  pent: [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25],
+  lydian: [261.63, 293.66, 329.63, 369.99, 392.00, 440.00, 493.88, 523.25],
+  minor: [220.00, 246.94, 261.63, 293.66, 329.63, 349.23, 392.00, 440.00]
+};
+const STEPS = 16, RINGS = 3;
+const grid = Array.from({ length: RINGS }, () => Array(STEPS).fill(false));
+// Seed a lush musical default pattern
+[0, 3, 6, 10, 12].forEach(i => grid[0][i] = true);
+[0, 4, 8, 12, 14].forEach(i => grid[1][i] = true);
+[2, 7, 11, 15].forEach(i => grid[2][i] = true);
+
+let actx = null, playing = false, bpm = 112, step = 0, lastTick = 0, scaleKey = 'pent';
+const pulses = [];
+
+function ensureAudio() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') actx.resume();
+}
+function triggerNote(ring, st) {
+  if (!actx) return;
+  const sc = SCALES[scaleKey];
+  const noteIdx = (st + ring * 2) % sc.length;
+  const mult = ring === 0 ? 0.5 : ring === 1 ? 1 : 2;
+  const freq = sc[noteIdx] * mult;
+  const now = actx.currentTime;
+  const osc = actx.createOscillator(), osc2 = actx.createOscillator(), g = actx.createGain(), f = actx.createBiquadFilter();
+  osc.type = ring === 0 ? 'sawtooth' : ring === 1 ? 'triangle' : 'sine';
+  osc2.type = 'sine';
+  osc.frequency.setValueAtTime(freq, now);
+  osc2.frequency.setValueAtTime(freq * 1.003, now);
+  f.type = 'lowpass'; f.frequency.setValueAtTime(ring === 0 ? 700 : 2400, now);
+  f.frequency.exponentialRampToValueAtTime(280, now + 0.45);
+  g.gain.setValueAtTime(0.001, now);
+  g.gain.linearRampToValueAtTime(ring === 0 ? 0.14 : 0.09, now + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0008, now + 0.55);
+  osc.connect(f); osc2.connect(f); f.connect(g); g.connect(actx.destination);
+  osc.start(now); osc2.start(now); osc.stop(now + 0.58); osc2.stop(now + 0.58);
+}
+
+const playBtn = document.getElementById('playBtn');
+playBtn.onclick = () => {
+  ensureAudio();
+  playing = !playing;
+  playBtn.textContent = playing ? 'Pause Synth' : 'Resume Synth';
+  playBtn.classList.toggle('on', playing);
+};
+document.getElementById('scaleSel').onchange = e => scaleKey = e.target.value;
+document.getElementById('bpmBtn').onclick = function() {
+  bpm = bpm === 112 ? 132 : bpm === 132 ? 88 : 112;
+  this.textContent = bpm + ' BPM';
+};
+document.getElementById('randBtn').onclick = () => {
+  for (let r = 0; r < RINGS; r++) for (let s = 0; s < STEPS; s++) grid[r][s] = Math.random() < (r === 0 ? 0.34 : 0.28);
+};
+document.getElementById('clrBtn').onclick = () => {
+  for (let r = 0; r < RINGS; r++) grid[r].fill(false);
+};
+
+function nodePos(r, s) {
+  const rad = Math.min(W, H) * (0.17 + r * 0.115);
+  const a = (s / STEPS) * Math.PI * 2 - Math.PI / 2;
+  return { x: W * 0.5 + Math.cos(a) * rad, y: H * 0.52 + Math.sin(a) * rad * 0.82, rad, a };
+}
+
+C.addEventListener('pointerdown', e => {
+  ensureAudio();
+  if (!playing) { playing = true; playBtn.textContent = 'Pause Synth'; playBtn.classList.add('on'); }
+  let best = null, bestD = 32;
+  for (let r = 0; r < RINGS; r++) {
+    for (let s = 0; s < STEPS; s++) {
+      const p = nodePos(r, s);
+      const d = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+      if (d < bestD) { bestD = d; best = { r, s, p }; }
+    }
+  }
+  if (best) {
+    grid[best.r][best.s] = !grid[best.r][best.s];
+    if (grid[best.r][best.s]) {
+      triggerNote(best.r, best.s);
+      pulses.push({ x: best.p.x, y: best.p.y, r: 8, a: 1, col: ['#5ef2ff','#d67aff','#ffd17a'][best.r] });
+    }
+  }
+});
+
+const RING_COLORS = ['#5ef2ff', '#d67aff', '#ffd17a'];
+function loop(now) {
+  requestAnimationFrame(loop);
+  const stepMs = (60000 / bpm) / 4;
+  if (playing && now - lastTick >= stepMs) {
+    lastTick = now;
+    step = (step + 1) % STEPS;
+    for (let r = 0; r < RINGS; r++) {
+      if (grid[r][step]) {
+        triggerNote(r, step);
+        const p = nodePos(r, step);
+        pulses.push({ x: p.x, y: p.y, r: 10, a: 1, col: RING_COLORS[r] });
+      }
+    }
+  }
+
+  const bg = ctx.createRadialGradient(W * 0.5, H * 0.5, 20, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+  bg.addColorStop(0, '#161b48'); bg.addColorStop(0.55, '#090b24'); bg.addColorStop(1, '#040511');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+  // Center floating obsidian crystal spire
+  const cx = W * 0.5, cy = H * 0.52, bob = Math.sin(now * 0.0022) * 7;
+  const cg = ctx.createLinearGradient(cx, cy - 68 + bob, cx, cy + 56 + bob);
+  cg.addColorStop(0, '#72f6ff'); cg.addColorStop(0.45, '#5942d6'); cg.addColorStop(1, '#120d2e');
+  ctx.fillStyle = cg;
+  ctx.beginPath(); ctx.moveTo(cx, cy - 68 + bob); ctx.lineTo(cx + 30, cy - 4 + bob); ctx.lineTo(cx, cy + 56 + bob); ctx.lineTo(cx - 30, cy - 4 + bob); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(180,250,255,0.65)'; ctx.lineWidth = 1.5; ctx.stroke();
+
+  // Orbit rings & sweeping scanner beam
+  const sweepA = (step / STEPS) * Math.PI * 2 - Math.PI / 2;
+  const maxR = Math.min(W, H) * 0.44;
+  ctx.strokeStyle = 'rgba(120,245,255,0.35)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(sweepA) * maxR, cy + Math.sin(sweepA) * maxR * 0.82); ctx.stroke();
+
+  for (let r = 0; r < RINGS; r++) {
+    const rad = Math.min(W, H) * (0.17 + r * 0.115);
+    ctx.strokeStyle = 'rgba(155,190,255,0.18)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(cx, cy, rad, rad * 0.82, 0, 0, 6.28); ctx.stroke();
+
+    for (let s = 0; s < STEPS; s++) {
+      const p = nodePos(r, s);
+      const active = grid[r][s], isCur = s === step;
+      ctx.beginPath(); ctx.arc(p.x, p.y, active ? (isCur ? 13 : 9.5) : 5.5, 0, 6.28);
+      if (active) {
+        ctx.fillStyle = isCur ? '#ffffff' : RING_COLORS[r];
+        ctx.shadowColor = RING_COLORS[r]; ctx.shadowBlur = isCur ? 22 : 11;
+        ctx.fill(); ctx.shadowBlur = 0;
+      } else {
+        ctx.fillStyle = isCur ? 'rgba(255,255,255,0.45)' : 'rgba(140,170,235,0.28)';
+        ctx.fill();
+      }
+    }
+  }
+
+  for (let i = pulses.length - 1; i >= 0; i--) {
+    const p = pulses[i];
+    p.r += 2.2; p.a -= 0.032;
+    if (p.a <= 0) { pulses.splice(i, 1); continue; }
+    ctx.strokeStyle = p.col; ctx.globalAlpha = p.a; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+}
+requestAnimationFrame(loop);
+</script></body></html>

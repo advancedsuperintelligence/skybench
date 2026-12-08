@@ -1,0 +1,21 @@
+{
+  "slug": "orbital-forge",
+  "title": "Orbital Gravity Forge",
+  "tagline": "Slingshot new planets and comets around single or binary stars in real N-body gravity.",
+  "description": "Real-time Newtonian gravity integrator with momentum-conserving planetary mergers, binary star presets, time dilation, and glowing orbital trails.",
+  "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/orbital-forge/index.html",
+  "preview_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/orbital-forge/preview.webp",
+  "video_url": "",
+  "builder_handle": "advancedsuperintelligence",
+  "ai_company": "Google",
+  "model_name": "Gemini 3.1 Pro",
+  "thinking_level": "High (Genesis)",
+  "release_version": "2026-12",
+  "controls_hint": "Click and Drag to Launch Planets, Toggle Binary Stars",
+  "tags": [
+    "physics",
+    "space",
+    "sandbox",
+    "simulation"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "slug": "aether-glider",
+  "title": "Aether Canyon Glider",
+  "tagline": "Bank a silver delta glider through golden sky rings above a sunset sandstone canyon.",
+  "description": "Pure zero-dependency 3D perspective canyon flight engine with roll physics, ring combo counter, particle bursts, and WebAudio harmonic chimes.",
+  "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aether-glider/index.html",
+  "preview_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aether-glider/preview.webp",
+  "video_url": "",
+  "builder_handle": "advancedsuperintelligence",
+  "ai_company": "Google",
+  "model_name": "Gemini 3.1 Pro",
+  "thinking_level": "High (Genesis)",
+  "release_version": "2026-12",
+  "controls_hint": "Mouse or WASD to Bank, Space/Click to Boost",
+  "tags": [
+    "3d",
+    "flight",
+    "arcade",
+    "audio"
+  ]
+}

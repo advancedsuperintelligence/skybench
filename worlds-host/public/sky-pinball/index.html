@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clockwork Sky Pinball</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#081414;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#f7eed6;user-select:none}
+canvas{display:block;width:100%;height:100%}
+.hud{position:fixed;top:14px;left:14px;display:flex;gap:10px;z-index:2;pointer-events:none}
+.pill{background:rgba(10,24,22,.8);border:1px solid rgba(242,198,109,.45);padding:7px 13px;border-radius:999px;font-size:13px;font-weight:800}
+.pill b{color:#ffd275}
+.hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(9,20,18,.82);border:1px solid rgba(242,198,109,.3);padding:7px 14px;border-radius:999px;font-size:12px;color:#d6e5dc;pointer-events:none;text-align:center}
+.btn{position:fixed;top:14px;right:14px;background:rgba(242,198,109,.18);color:#ffd275;border:1px solid rgba(242,198,109,.55);padding:7px 13px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;z-index:3}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="hud">
+  <div class="pill">SCORE <b id="sc">0</b></div>
+  <div class="pill">BEST <b id="hi">0</b></div>
+</div>
+<button class="btn" id="multiBtn">+ Launch Ball</button>
+<div class="hint">Left / Right Arrows (or A / D, or Tap Left / Right Side of Screen) for Brass Flippers · Space for Multiball</div>
+<script>
+const C = document.getElementById('c'), ctx = C.getContext('2d');
+let W = 0, H = 0, DPR = Math.min(2, devicePixelRatio || 1);
+const TW = 440, TH = 680;
+let scx = 1, ox = 0, oy = 0;
+function resize(){
+  W = innerWidth; H = innerHeight; C.width = W * DPR; C.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  scx = Math.min((W - 30) / TW, (H - 80) / TH);
+  ox = (W - TW * scx) * 0.5; oy = (H - TH * scx) * 0.5;
+}
+resize(); addEventListener('resize', resize);
+
+let score = 0, best = 0, leftDown = false, rightDown = false;
+let lAng = 0.42, rAng = Math.PI - 0.42;
+const bumpers = [
+  { x: 145, y: 185, r: 28, glow: 0, pts: 150, col: '#ff5277' },
+  { x: 295, y: 185, r: 28, glow: 0, pts: 150, col: '#ff5277' },
+  { x: 220, y: 265, r: 32, glow: 0, pts: 250, col: '#3ef2c6' },
+  { x: 120, y: 345, r: 22, glow: 0, pts: 100, col: '#ffd275' },
+  { x: 320, y: 345, r: 22, glow: 0, pts: 100, col: '#ffd275' },
+];
+const walls = [
+  [35, 480, 130, 565], [405, 480, 310, 565],
+  [35, 110, 35, 480], [405, 110, 405, 480],
+  [35, 110, 120, 35], [120, 35, 320, 35], [320, 35, 405, 110]
+];
+const balls = [];
+function spawnBall() {
+  if (balls.length >= 5) return;
+  balls.push({ x: 365, y: 125, vx: -5 - Math.random() * 4, vy: -3 - Math.random() * 4, r: 11, trail: [] });
+}
+spawnBall();
+document.getElementById('multiBtn').onclick = spawnBall;
+
+addEventListener('keydown', e => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') leftDown = true;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') rightDown = true;
+  if (e.code === 'Space') spawnBall();
+});
+addEventListener('keyup', e => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') leftDown = false;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') rightDown = false;
+});
+C.addEventListener('pointerdown', e => { if (e.clientX < W * 0.5) leftDown = true; else rightDown = true; });
+addEventListener('pointerup', () => { leftDown = false; rightDown = false; });
+
+function collideSeg(b, x1, y1, x2, y2, boost = 0) {
+  const dx = x2 - x1, dy = y2 - y1, len2 = dx * dx + dy * dy;
+  let u = ((b.x - x1) * dx + (b.y - y1) * dy) / len2;
+  u = Math.max(0, Math.min(1, u));
+  const cx = x1 + u * dx, cy = y1 + u * dy;
+  const dist = Math.hypot(b.x - cx, b.y - cy);
+  if (dist < b.r + 4 && dist > 0.001) {
+    const nx = (b.x - cx) / dist, ny = (b.y - cy) / dist;
+    b.x = cx + nx * (b.r + 4.2); b.y = cy + ny * (b.r + 4.2);
+    const vn = b.vx * nx + b.vy * ny;
+    if (vn < 0) {
+      b.vx -= 1.82 * vn * nx; b.vy -= 1.82 * vn * ny;
+    }
+    if (boost > 0) { b.vy -= boost; b.vx += nx * boost * 0.35; }
+  }
+}
+
+function step() {
+  const prevL = lAng, prevR = rAng;
+  lAng += ((leftDown ? -0.55 : 0.42) - lAng) * 0.38;
+  rAng += ((rightDown ? Math.PI + 0.55 : Math.PI - 0.42) - rAng) * 0.38;
+  const lVel = Math.max(0, prevL - lAng) * 28, rVel = Math.max(0, rAng - prevR) * 28;
+  const lx1 = 130, ly1 = 565, lx2 = lx1 + Math.cos(lAng) * 76, ly2 = ly1 + Math.sin(lAng) * 76;
+  const rx1 = 310, ry1 = 565, rx2 = rx1 + Math.cos(rAng) * 76, ry2 = ry1 + Math.sin(rAng) * 76;
+
+  for (let i = balls.length - 1; i >= 0; i--) {
+    const b = balls[i];
+    b.vy += 0.27; b.x += b.vx; b.y += b.vy;
+    b.vx *= 0.998; b.vy *= 0.998;
+    for (const w of walls) collideSeg(b, w[0], w[1], w[2], w[3]);
+    collideSeg(b, lx1, ly1, lx2, ly2, lVel);
+    collideSeg(b, rx1, ry1, rx2, ry2, rVel);
+    for (const m of bumpers) {
+      const dx = b.x - m.x, dy = b.y - m.y, d = Math.hypot(dx, dy);
+      if (d < b.r + m.r && d > 0.001) {
+        const nx = dx / d, ny = dy / d;
+        b.x = m.x + nx * (b.r + m.r + 1); b.y = m.y + ny * (b.r + m.r + 1);
+        b.vx = nx * 11.5; b.vy = ny * 11.5;
+        m.glow = 1; score += m.pts; best = Math.max(best, score);
+      }
+    }
+    b.trail.push([b.x, b.y]); if (b.trail.length > 14) b.trail.shift();
+    if (b.y > TH + 30) {
+      balls.splice(i, 1);
+      if (balls.length === 0) { score = 0; spawnBall(); }
+    }
+  }
+  for (const m of bumpers) m.glow = Math.max(0, m.glow - 0.06);
+}
+
+function loop() {
+  requestAnimationFrame(loop);
+  step(); step();
+
+  ctx.fillStyle = '#071414'; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(ox, oy); ctx.scale(scx, scx);
+
+  // Brass & emerald cabinet board
+  const bg = ctx.createLinearGradient(0, 0, 0, TH);
+  bg.addColorStop(0, '#0f2b29'); bg.addColorStop(1, '#081718');
+  ctx.fillStyle = bg;
+  ctx.beginPath(); ctx.moveTo(35, 110); ctx.lineTo(120, 35); ctx.lineTo(320, 35); ctx.lineTo(405, 110); ctx.lineTo(405, 480); ctx.lineTo(310, 565); ctx.lineTo(310, 650); ctx.lineTo(130, 650); ctx.lineTo(130, 565); ctx.lineTo(35, 480); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#d9ae59'; ctx.lineWidth = 5; ctx.stroke();
+
+  // Bumpers
+  for (const m of bumpers) {
+    if (m.glow > 0) {
+      ctx.fillStyle = m.col; ctx.globalAlpha = m.glow * 0.45;
+      ctx.beginPath(); ctx.arc(m.x, m.y, m.r + 14 * m.glow, 0, 6.28); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = m.col; ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, 6.28); ctx.fill();
+    ctx.strokeStyle = '#ffd275'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '700 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(m.pts, m.x, m.y + 4);
+  }
+
+  // Flippers
+  const lx1 = 130, ly1 = 565, lx2 = lx1 + Math.cos(lAng) * 76, ly2 = ly1 + Math.sin(lAng) * 76;
+  const rx1 = 310, ry1 = 565, rx2 = rx1 + Math.cos(rAng) * 76, ry2 = ry1 + Math.sin(rAng) * 76;
+  ctx.strokeStyle = '#f2c66d'; ctx.lineWidth = 14; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(lx1, ly1); ctx.lineTo(lx2, ly2); ctx.moveTo(rx1, ry1); ctx.lineTo(rx2, ry2); ctx.stroke();
+
+  // Balls
+  for (const b of balls) {
+    ctx.strokeStyle = 'rgba(255,220,130,0.45)'; ctx.lineWidth = 5;
+    ctx.beginPath();
+    b.trail.forEach((pt, i) => i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]));
+    ctx.stroke();
+    const bg2 = ctx.createRadialGradient(b.x - 3, b.y - 3, 2, b.x, b.y, b.r);
+    bg2.addColorStop(0, '#ffffff'); bg2.addColorStop(1, '#98b4c9');
+    ctx.fillStyle = bg2; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.28); ctx.fill();
+  }
+  ctx.restore();
+  document.getElementById('sc').textContent = score;
+  document.getElementById('hi').textContent = best;
+}
+requestAnimationFrame(loop);
+</script></body></html>

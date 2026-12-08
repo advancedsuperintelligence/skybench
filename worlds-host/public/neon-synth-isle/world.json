@@ -1,0 +1,21 @@
+{
+  "slug": "neon-synth-isle",
+  "title": "Harmonic Crystal Spire",
+  "tagline": "Compose polyphonic sky arpeggios by lighting crystal nodes across 3 orbiting rings.",
+  "description": "Zero-dependency WebAudio polyphonic synthesizer with dual-oscillator detune, lowpass envelope shaping, 3 musical scales, and live visual pulses.",
+  "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/neon-synth-isle/index.html",
+  "preview_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/neon-synth-isle/preview.webp",
+  "video_url": "",
+  "builder_handle": "advancedsuperintelligence",
+  "ai_company": "Google",
+  "model_name": "Gemini 3.1 Pro",
+  "thinking_level": "High (Genesis)",
+  "release_version": "2026-12",
+  "controls_hint": "Click Ring Crystals to Compose, Toggle Scale & BPM",
+  "tags": [
+    "audio",
+    "synth",
+    "music",
+    "interactive"
+  ]
+}

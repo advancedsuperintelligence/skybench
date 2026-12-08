@@ -1,0 +1,321 @@
+import { buildMasterLocalAiPrompt } from "./prompt_kit";
+import { buildLlmsTxt, buildOpenApiJson, handleMcpRequest } from "./protocol";
+import {
+  loadPlazaSnapshot,
+  loadPreviewBlob,
+  pingSingleWorld,
+  recordPlayHeartbeat,
+  recordWorldReport,
+  recordWorldVote,
+  runStaggeredHeartbeatBatch,
+  upsertValidatedWorld,
+} from "./store";
+import type { Env, WorldManifestInput, WorldStatus } from "./types";
+import { renderAboutPage, renderCreatePage, renderLeaderboardPage, renderPlazaPage } from "./ui";
+import { createWorldFetcher, fetchAndValidateLiveWorld, sha256Hex } from "./validator";
+
+const PLAZA_CACHE_TTL_SEC = 60;
+
+function corsHeaders(extra: Record<string, string> = {}): Headers {
+  const h = new Headers(extra);
+  h.set("Access-Control-Allow-Origin", "*");
+  h.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  h.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Curator-Key");
+  return h;
+}
+
+function jsonResp(data: unknown, status = 200, extra: Record<string, string> = {}): Response {
+  const h = corsHeaders({ "Content-Type": "application/json; charset=utf-8", ...extra });
+  return new Response(JSON.stringify(data), { status, headers: h });
+}
+
+function htmlResp(html: string, status = 200, extra: Record<string, string> = {}): Response {
+  const h = new Headers({
+    "Content-Type": "text/html; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    ...extra,
+  });
+  return new Response(html, { status, headers: h });
+}
+
+function getOrigin(request: Request, env: Env): string {
+  const reqOrigin = new URL(request.url).origin;
+  return env.PUBLIC_ORIGIN && !reqOrigin.includes("localhost") && !reqOrigin.includes("127.0.0.1")
+    ? env.PUBLIC_ORIGIN.replace(/\/+$/, "")
+    : reqOrigin;
+}
+
+function getSponsorEmail(env: Env): string {
+  return (env.SPONSOR_EMAIL || "advancedsuperintelligence@gmail.com").trim();
+}
+
+async function clientHash(request: Request, salt: string): Promise<string> {
+  const ip = request.headers.get("CF-Connecting-IP") || request.headers.get("X-Forwarded-For") || "anon";
+  const ua = (request.headers.get("User-Agent") || "").slice(0, 80);
+  return (await sha256Hex(`${salt}|${ip}|${ua}`)).slice(0, 24);
+}
+
+function getDefaultCache(): Cache {
+  return (caches as unknown as { default: Cache }).default;
+}
+
+function plazaCacheKey(origin: string): Request {
+  return new Request(`${origin}/__cache/api/plaza/v1`, { method: "GET" });
+}
+
+async function getCachedPlazaSnapshot(env: Env, origin: string) {
+  const cache = getDefaultCache();
+  const key = plazaCacheKey(origin);
+  const hit = await cache.match(key);
+  if (hit) {
+    return (await hit.json()) as Awaited<ReturnType<typeof loadPlazaSnapshot>>;
+  }
+  const fresh = await loadPlazaSnapshot(env.DB);
+  await cache.put(
+    key,
+    new Response(JSON.stringify(fresh), {
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": `public, max-age=${PLAZA_CACHE_TTL_SEC}`,
+      },
+    })
+  );
+  return fresh;
+}
+
+async function purgePlazaCache(origin: string): Promise<void> {
+  try {
+    await getDefaultCache().delete(plazaCacheKey(origin));
+  } catch {
+    // Ignore cache delete errors in dev/test
+  }
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const method = request.method.toUpperCase();
+    const origin = getOrigin(request, env);
+    const sponsorEmail = getSponsorEmail(env);
+
+    if (method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders() });
+    }
+
+    // Static assets (favicon.svg, styles.css, skyplaza.js)
+    if (
+      method === "GET" &&
+      (path === "/favicon.svg" || path === "/styles.css" || path === "/skyplaza.js" || path === "/robots.txt")
+    ) {
+      return env.ASSETS.fetch(request);
+    }
+
+    // Agent & Protocol Discovery
+    if (method === "GET" && path === "/llms.txt") {
+      return new Response(buildLlmsTxt(origin, sponsorEmail), {
+        headers: corsHeaders({ "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=300" }),
+      });
+    }
+    if (method === "GET" && path === "/openapi.json") {
+      return jsonResp(buildOpenApiJson(origin), 200, { "Cache-Control": "public, max-age=300" });
+    }
+    if (method === "POST" && path === "/mcp") {
+      return handleMcpRequest(request, env, origin, () => purgePlazaCache(origin));
+    }
+
+    // Health
+    if (method === "GET" && path === "/api/health") {
+      const snap = await getCachedPlazaSnapshot(env, origin);
+      return jsonResp({ ok: true, service: "skybench", stats: snap.stats });
+    }
+
+    // Plain-text Master Local-AI Prompt
+    if (method === "GET" && path === "/api/prompt") {
+      return new Response(buildMasterLocalAiPrompt(origin), {
+        headers: corsHeaders({ "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=300" }),
+      });
+    }
+
+    // Edge-cached Plaza Snapshot & Leaderboard APIs
+    if (method === "GET" && path === "/api/plaza") {
+      const snap = await getCachedPlazaSnapshot(env, origin);
+      return jsonResp(snap, 200, { "Cache-Control": `public, max-age=${PLAZA_CACHE_TTL_SEC}` });
+    }
+    if (method === "GET" && path === "/api/leaderboard") {
+      const snap = await getCachedPlazaSnapshot(env, origin);
+      return jsonResp(
+        { generated_at: snap.generated_at, stats: snap.stats, model_leaderboard: snap.model_leaderboard },
+        200,
+        { "Cache-Control": `public, max-age=${PLAZA_CACHE_TTL_SEC}` }
+      );
+    }
+
+    // Cached Tiny Preview Image Proxy (<= 25 KB WebP stored in D1 + edge-cached for 24h)
+    const prevMatch = path.match(/^\/api\/preview\/([a-z0-9-]+)$/i);
+    if (method === "GET" && prevMatch) {
+      const slug = prevMatch[1].toLowerCase();
+      const cache = getDefaultCache();
+      const cacheHit = await cache.match(request);
+      if (cacheHit) return cacheHit;
+
+      const blob = await loadPreviewBlob(env.DB, slug);
+      if (!blob) return jsonResp({ ok: false, error: "Preview not found." }, 404);
+      const res = new Response(blob.bytes.slice().buffer, {
+        status: 200,
+        headers: corsHeaders({
+          "Content-Type": blob.mime,
+          "Cache-Control": "public, max-age=86400, immutable",
+          ETag: `"${blob.hash}"`,
+        }),
+      });
+      await cache.put(request, res.clone());
+      return res;
+    }
+
+    // POST /api/validate (Dry-run deterministic validator for builders & local AIs)
+    if (method === "POST" && path === "/api/validate") {
+      let body: Record<string, unknown>;
+      try {
+        body = (await request.json()) as Record<string, unknown>;
+      } catch {
+        return jsonResp({ ok: false, errors: ["Request body must be valid JSON."] }, 400);
+      }
+      const checked = await fetchAndValidateLiveWorld({
+        manifest_url: typeof body.manifest_url === "string" ? body.manifest_url : undefined,
+        manifest: body.manifest as WorldManifestInput | undefined,
+        fetcher: createWorldFetcher(env),
+      });
+      if (!checked.ok) return jsonResp({ ok: false, errors: checked.errors }, 400);
+      const { preview_b64: _omit, ...summary } = checked.bundle;
+      return jsonResp({ ok: true, dry_run: true, validated: summary }, 200);
+    }
+
+    // POST /api/register (Validate live host and upsert into SkyBench)
+    if (method === "POST" && path === "/api/register") {
+      let body: Record<string, unknown>;
+      try {
+        body = (await request.json()) as Record<string, unknown>;
+      } catch {
+        return jsonResp({ ok: false, errors: ["Request body must be valid JSON."] }, 400);
+      }
+      const checked = await fetchAndValidateLiveWorld({
+        manifest_url: typeof body.manifest_url === "string" ? body.manifest_url : undefined,
+        manifest: body.manifest as WorldManifestInput | undefined,
+        fetcher: createWorldFetcher(env),
+      });
+      if (!checked.ok) return jsonResp({ ok: false, errors: checked.errors }, 400);
+
+      // Genesis placement hints are honored ONLY when accompanied by valid curator key
+      let meta: { is_genesis?: boolean; genesis_ring?: number | null; genesis_slot?: number | null } | undefined;
+      const key = request.headers.get("X-Curator-Key") || "";
+      if (env.CURATOR_KEY && key === env.CURATOR_KEY && body.genesis_ring) {
+        meta = {
+          is_genesis: true,
+          genesis_ring: Number(body.genesis_ring) || null,
+          genesis_slot: body.genesis_slot !== undefined ? Number(body.genesis_slot) : null,
+        };
+      }
+
+      const saved = await upsertValidatedWorld(env.DB, checked.bundle, meta);
+      await purgePlazaCache(origin);
+      const { preview_b64: _omit, ...summary } = checked.bundle;
+      return jsonResp(
+        { ok: true, ...saved, world: summary, plaza_url: `${origin}/?world=${encodeURIComponent(saved.slug)}` },
+        201
+      );
+    }
+
+    // POST /api/world/:slug/vote
+    const voteMatch = path.match(/^\/api\/world\/([a-z0-9-]+)\/vote$/i);
+    if (method === "POST" && voteMatch) {
+      const slug = voteMatch[1].toLowerCase();
+      const voterHash = await clientHash(request, "vote-v1");
+      const res = await recordWorldVote(env.DB, slug, voterHash);
+      if (!res.ok) return jsonResp(res, 400);
+      await purgePlazaCache(origin);
+      return jsonResp(res, 200);
+    }
+
+    // POST /api/world/:slug/play
+    const playMatch = path.match(/^\/api\/world\/([a-z0-9-]+)\/play$/i);
+    if (method === "POST" && playMatch) {
+      const slug = playMatch[1].toLowerCase();
+      let delta = 5;
+      try {
+        const body = (await request.json()) as { seconds?: number };
+        if (typeof body.seconds === "number") delta = body.seconds;
+      } catch {
+        // Default 5s
+      }
+      const sessionHash = await clientHash(request, `play-${new Date().toISOString().slice(0, 10)}`);
+      const res = await recordPlayHeartbeat(env.DB, slug, sessionHash, delta);
+      if (!res.ok) return jsonResp(res, 400);
+      return jsonResp(res, 200);
+    }
+
+    // POST /api/world/:slug/ping (Live on-demand liveness check)
+    const pingMatch = path.match(/^\/api\/world\/([a-z0-9-]+)\/ping$/i);
+    if (method === "POST" && pingMatch) {
+      const slug = pingMatch[1].toLowerCase();
+      const row = await env.DB.prepare(
+        `SELECT id, slug, world_url, consecutive_misses, status FROM worlds WHERE slug = ? LIMIT 1`
+      )
+        .bind(slug)
+        .first<{ id: string; slug: string; world_url: string; consecutive_misses: number; status: WorldStatus }>();
+      if (!row) return jsonResp({ ok: false, error: "World not found." }, 404);
+      const hb = await pingSingleWorld(env.DB, row, createWorldFetcher(env));
+      await purgePlazaCache(origin);
+      return jsonResp({ ok: true, heartbeat: hb }, 200);
+    }
+
+    // POST /api/world/:slug/report
+    const repMatch = path.match(/^\/api\/world\/([a-z0-9-]+)\/report$/i);
+    if (method === "POST" && repMatch) {
+      const slug = repMatch[1].toLowerCase();
+      let reason = "";
+      try {
+        const body = (await request.json()) as { reason?: string };
+        reason = String(body.reason || "");
+      } catch {
+        reason = "User report";
+      }
+      const reporterHash = await clientHash(request, "report-v1");
+      const res = await recordWorldReport(env.DB, slug, reporterHash, reason);
+      if (!res.ok) return jsonResp(res, 400);
+      await purgePlazaCache(origin);
+      return jsonResp(res, 200);
+    }
+
+    // Web Pages
+    if (method === "GET" && path === "/") {
+      const snap = await getCachedPlazaSnapshot(env, origin);
+      return htmlResp(renderPlazaPage(snap, sponsorEmail), 200, { "Cache-Control": "public, max-age=30" });
+    }
+    if (method === "GET" && path === "/leaderboard") {
+      const snap = await getCachedPlazaSnapshot(env, origin);
+      return htmlResp(renderLeaderboardPage(snap, sponsorEmail), 200, { "Cache-Control": "public, max-age=30" });
+    }
+    if (method === "GET" && path === "/create") {
+      return htmlResp(renderCreatePage(origin, sponsorEmail), 200, { "Cache-Control": "public, max-age=300" });
+    }
+    if (method === "GET" && path === "/about") {
+      return htmlResp(renderAboutPage(origin, sponsorEmail), 200, { "Cache-Control": "public, max-age=300" });
+    }
+
+    return jsonResp({ ok: false, error: "Not found." }, 404);
+  },
+
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(
+      (async () => {
+        const res = await runStaggeredHeartbeatBatch(env.DB, undefined, createWorldFetcher(env));
+        console.log(JSON.stringify({ event: "skybench_heartbeat", ...res }));
+        if (env.PUBLIC_ORIGIN) {
+          await purgePlazaCache(env.PUBLIC_ORIGIN.replace(/\/+$/, ""));
+        }
+      })()
+    );
+  },
+};

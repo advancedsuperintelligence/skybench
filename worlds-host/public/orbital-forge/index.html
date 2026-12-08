@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orbital Gravity Forge</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#050715;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#eef3ff;user-select:none}
+canvas{display:block;width:100%;height:100%;cursor:crosshair}
+.bar{position:fixed;top:14px;left:14px;display:flex;gap:8px;flex-wrap:wrap;z-index:2}
+button{background:rgba(12,17,40,.78);color:#e4edff;border:1px solid rgba(255,204,112,.36);padding:7px 12px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px)}
+button:hover{background:rgba(255,204,112,.2)}
+.pill{background:rgba(12,17,40,.75);border:1px solid rgba(255,255,255,.16);padding:7px 12px;border-radius:999px;font-size:12px;font-weight:700}
+.hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(10,14,32,.78);border:1px solid rgba(255,255,255,.15);padding:7px 14px;border-radius:999px;font-size:12px;color:#c2d2f2;pointer-events:none;text-align:center}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="bar">
+  <div class="pill">BODIES <b id="cnt">0</b></div>
+  <button id="presetBtn">Binary Stars</button>
+  <button id="slowBtn">Time: 1x</button>
+  <button id="rstBtn">Reset Solar System</button>
+</div>
+<div class="hint">Click and Drag Anywhere to Slingshot New Planets & Comets into Orbit · Larger Drag = Faster Velocity</div>
+<script>
+const C = document.getElementById('c'), ctx = C.getContext('2d');
+let W = 0, H = 0, DPR = Math.min(2, devicePixelRatio || 1);
+function resize(){ W = innerWidth; H = innerHeight; C.width = W * DPR; C.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+resize(); addEventListener('resize', resize);
+
+const G = 460;
+let bodies = [], speedMul = 1, drag = null, mode = 0;
+const stars = Array.from({ length: 160 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.4 + 0.3 }));
+
+function seedSolar() {
+  bodies = [
+    { x: W * 0.5, y: H * 0.5, vx: 0, vy: 0, m: 320, r: 22, col: '#ffd27a', star: true, trail: [] },
+    { x: W * 0.5 + 115, y: H * 0.5, vx: 0, vy: Math.sqrt(G * 320 / 115), m: 4, r: 6, col: '#69e7ff', trail: [] },
+    { x: W * 0.5 - 190, y: H * 0.5, vx: 0, vy: -Math.sqrt(G * 320 / 190), m: 9, r: 9, col: '#ff8a65', trail: [] },
+    { x: W * 0.5, y: H * 0.5 - 275, vx: Math.sqrt(G * 320 / 275), vy: 0, m: 14, r: 11, col: '#b58cff', trail: [] },
+  ];
+}
+function seedBinary() {
+  const d = 88, v = Math.sqrt(G * 200 / (4 * d));
+  bodies = [
+    { x: W * 0.5 - d, y: H * 0.5, vx: 0, vy: v, m: 200, r: 17, col: '#ffd27a', star: true, trail: [] },
+    { x: W * 0.5 + d, y: H * 0.5, vx: 0, vy: -v, m: 200, r: 17, col: '#7ce8ff', star: true, trail: [] },
+    { x: W * 0.5, y: H * 0.5 - 250, vx: Math.sqrt(G * 400 / 250), vy: 0, m: 6, r: 8, col: '#ff7eb6', trail: [] },
+  ];
+}
+seedSolar();
+
+document.getElementById('rstBtn').onclick = () => { mode = 0; seedSolar(); };
+document.getElementById('presetBtn').onclick = function() {
+  mode = 1 - mode;
+  if (mode) { seedBinary(); this.textContent = 'Single Star'; }
+  else { seedSolar(); this.textContent = 'Binary Stars'; }
+};
+document.getElementById('slowBtn').onclick = function() {
+  speedMul = speedMul === 1 ? 0.35 : speedMul === 0.35 ? 2 : 1;
+  this.textContent = 'Time: ' + speedMul + 'x';
+};
+
+C.addEventListener('pointerdown', e => { drag = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY }; });
+addEventListener('pointermove', e => { if (drag) { drag.x1 = e.clientX; drag.y1 = e.clientY; } });
+addEventListener('pointerup', () => {
+  if (!drag) return;
+  const vx = (drag.x0 - drag.x1) * 0.32, vy = (drag.y0 - drag.y1) * 0.32;
+  const palette = ['#68f3ff', '#ffd17a', '#ff85a2', '#7dffb3', '#b89cff', '#ffaa64'];
+  bodies.push({
+    x: drag.x0, y: drag.y0, vx, vy,
+    m: 3 + Math.random() * 10, r: 5 + Math.random() * 5,
+    col: palette[bodies.length % palette.length], trail: []
+  });
+  drag = null;
+});
+
+function stepPhysics(dt) {
+  for (let i = 0; i < bodies.length; i++) {
+    for (let j = i + 1; j < bodies.length; j++) {
+      const a = bodies[i], b = bodies[j];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const d2 = dx * dx + dy * dy + 65;
+      const d = Math.sqrt(d2);
+      const f = (G * a.m * b.m) / d2;
+      const fx = f * dx / d, fy = f * dy / d;
+      a.vx += (fx / a.m) * dt; a.vy += (fy / a.m) * dt;
+      b.vx -= (fx / b.m) * dt; b.vy -= (fy / b.m) * dt;
+    }
+  }
+  for (let i = bodies.length - 1; i >= 0; i--) {
+    const b = bodies[i];
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    b.trail.push([b.x, b.y]);
+    if (b.trail.length > 75) b.trail.shift();
+    // Merge on direct collision
+    for (let j = i - 1; j >= 0; j--) {
+      const o = bodies[j];
+      if (Math.hypot(b.x - o.x, b.y - o.y) < (b.r + o.r) * 0.78) {
+        const big = b.m >= o.m ? b : o, small = b.m >= o.m ? o : b;
+        const tot = big.m + small.m;
+        big.vx = (big.vx * big.m + small.vx * small.m) / tot;
+        big.vy = (big.vy * big.m + small.vy * small.m) / tot;
+        big.m = tot; big.r = Math.min(34, Math.cbrt(big.r ** 3 + small.r ** 3));
+        bodies.splice(bodies.indexOf(small), 1);
+        break;
+      }
+    }
+  }
+}
+
+function loop() {
+  requestAnimationFrame(loop);
+  stepPhysics(0.016 * speedMul);
+  stepPhysics(0.016 * speedMul);
+
+  ctx.fillStyle = '#050715'; ctx.fillRect(0, 0, W, H);
+  for (const s of stars) {
+    ctx.fillStyle = 'rgba(220,235,255,0.45)';
+    ctx.fillRect(s.x * W, s.y * H, s.r, s.r);
+  }
+
+  for (const b of bodies) {
+    if (b.trail.length > 1) {
+      ctx.beginPath(); ctx.moveTo(b.trail[0][0], b.trail[0][1]);
+      for (let i = 1; i < b.trail.length; i++) ctx.lineTo(b.trail[i][0], b.trail[i][1]);
+      ctx.strokeStyle = b.col; ctx.globalAlpha = 0.35; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    if (b.star) {
+      const g = ctx.createRadialGradient(b.x, b.y, b.r * 0.2, b.x, b.y, b.r * 3.4);
+      g.addColorStop(0, b.col); g.addColorStop(1, 'rgba(255,200,90,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 3.4, 0, 6.28); ctx.fill();
+    }
+    ctx.fillStyle = b.col;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.28); ctx.fill();
+  }
+
+  if (drag) {
+    ctx.strokeStyle = '#ffd17a'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(drag.x0, drag.y0); ctx.lineTo(drag.x0 + (drag.x0 - drag.x1), drag.y0 + (drag.y0 - drag.y1)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(drag.x0, drag.y0, 6, 0, 6.28); ctx.fill();
+  }
+  document.getElementById('cnt').textContent = bodies.length;
+}
+requestAnimationFrame(loop);
+</script></body></html>
