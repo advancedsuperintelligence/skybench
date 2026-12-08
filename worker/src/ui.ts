@@ -121,6 +121,10 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
       <div class="radar-cap">Sky Radar · Click to Aim</div>
     </div>
 
+    <button type="button" class="dive-pill" id="btn-dive-pill" aria-label="Dive directly into selected world">
+      &#9654; Dive Into World
+    </button>
+
     <div class="compass-dock" role="toolbar" aria-label="Compass navigation">
       <button type="button" class="dir-btn" data-dir-deg="0" title="Look North">N</button>
       <button type="button" class="dir-btn" data-dir-deg="90" title="Look East">E</button>

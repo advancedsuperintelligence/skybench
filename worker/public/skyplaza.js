@@ -6,6 +6,7 @@ const radarCanvas = document.getElementById("radar-canvas");
 const radarCtx = radarCanvas ? radarCanvas.getContext("2d") : null;
 const hoverTip = document.getElementById("hover-tip");
 const inspectCard = document.getElementById("inspect-card");
+const divePill = document.getElementById("btn-dive-pill");
 const portalOverlay = document.getElementById("portal-overlay");
 const portalFrame = document.getElementById("portal-frame");
 
@@ -458,10 +459,28 @@ function lookAtAngleDeg(deg) {
   state.targetPitch = -0.02;
 }
 
+function syncDivePill(w) {
+  if (!divePill) return;
+  if (!w) {
+    divePill.classList.remove("open");
+    return;
+  }
+  divePill.disabled = !w.playable;
+  divePill.textContent = w.playable ? `\u25B6 Dive Into ${w.title}` : `${w.title} (Host Offline)`;
+  divePill.classList.add("open");
+}
+
+if (divePill) {
+  divePill.onclick = () => {
+    if (selectedWorld && selectedWorld.playable) openPortalOverlay(selectedWorld);
+  };
+}
+
 function focusWorld(world, openCard = true) {
   selectedWorld = world;
   lookAtAngleDeg(world.angle_deg);
   state.targetFov = world.ring === 1 ? 50 : 44;
+  syncDivePill(world);
   if (openCard) renderInspectCard(world);
 }
 
@@ -549,6 +568,12 @@ function renderInspectCard(w) {
       ${curatedBadge}${rankBadge}${sizeBadge}${licenseBadge}${w.streams_more_content ? `<span class="badge">Streams More</span>` : ""}${statusBadge}
     </div>
     <img class="inspect-img" id="ic-hero-img" src="${escapeHtml(heroShot.url)}" alt="${escapeHtml(heroShot.caption || w.title)}" title="Click to enlarge">
+    <div class="inspect-actions" style="margin:6px 0 8px;">
+      <button class="btn primary" id="btn-enter" ${w.playable ? "" : "disabled"}>
+        ${w.playable ? "&#9654; Dive Into Playable World" : "Host Offline (Unplayable)"}
+      </button>
+      <button class="btn" id="btn-vote" ${w.playable ? "" : "disabled"}>&#9650; Upvote (${w.votes_count})</button>
+    </div>
     ${stripHtml}
     <div class="shot-note">${shotNoteText} <a href="#" id="ic-report-mismatch">Report if they do not match</a>.</div>
     <p style="font-size:12.5px;color:var(--text);margin-bottom:6px;">${escapeHtml(w.tagline)}</p>
@@ -566,12 +591,6 @@ function renderInspectCard(w) {
     </div>
     <div class="dl-note">This world downloads about <b>${sizeStr}</b> from its creator's site.${w.streams_more_content && w.streaming_note ? ` ${escapeHtml(w.streaming_note)}` : ""}</div>
     <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;"><b>Controls:</b> ${escapeHtml(w.controls_hint)}</div>
-    <div class="inspect-actions">
-      <button class="btn primary" id="btn-enter" ${w.playable ? "" : "disabled"}>
-        ${w.playable ? "Enter Playable World" : "Host Offline (Unplayable)"}
-      </button>
-      <button class="btn" id="btn-vote" ${w.playable ? "" : "disabled"}>&#9650; Upvote (${w.votes_count})</button>
-    </div>
     <div class="inspect-actions">
       ${w.is_curated ? `<a class="btn primary" href="${escapeHtml(w.world_url)}" target="_blank" rel="noopener noreferrer">&#8599; Open Original Site</a>` : `<a class="btn" href="${escapeHtml(w.world_url)}" target="_blank" rel="noopener noreferrer">&#8599; Host URL</a>`}
       ${w.source_repo_url ? `<a class="btn" href="${escapeHtml(w.source_repo_url)}" target="_blank" rel="noopener noreferrer">Source / Repo &#8599;</a>` : ""}
@@ -606,6 +625,7 @@ function renderInspectCard(w) {
 
   document.getElementById("close-inspect").onclick = () => {
     inspectCard.classList.remove("open");
+    syncDivePill(null);
     state.targetFov = 54;
   };
   document.getElementById("btn-enter").onclick = () => {
@@ -839,7 +859,7 @@ window.addEventListener("pointermove", (e) => {
   const hovered = hitTest(e.clientX, e.clientY);
   if (hovered) {
     canvas.style.cursor = "pointer";
-    hoverTip.innerHTML = `<strong>${escapeHtml(hovered.title)}</strong>${fmtSize(hovered.initial_download_bytes || hovered.world_bytes || 0)} · ${escapeHtml(hovered.ai_company)} ${escapeHtml(hovered.model_name)} · Click to inspect`;
+    hoverTip.innerHTML = `<strong>${escapeHtml(hovered.title)}</strong>${fmtSize(hovered.initial_download_bytes || hovered.world_bytes || 0)} · ${escapeHtml(hovered.ai_company)} ${escapeHtml(hovered.model_name)} · Click to inspect · Double-click to dive in`;
     hoverTip.style.left = Math.min(window.innerWidth - 260, e.clientX + 14) + "px";
     hoverTip.style.top = Math.max(66, e.clientY - 12) + "px";
     hoverTip.style.display = "block";
@@ -856,6 +876,14 @@ window.addEventListener("pointerup", (e) => {
   if (!state.moved && e.target === canvas) {
     const w = hitTest(e.clientX, e.clientY);
     if (w) focusWorld(w, true);
+  }
+});
+
+canvas.addEventListener("dblclick", (e) => {
+  const w = hitTest(e.clientX, e.clientY);
+  if (w && w.playable) {
+    focusWorld(w, false);
+    openPortalOverlay(w);
   }
 });
 

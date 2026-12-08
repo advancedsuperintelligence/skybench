@@ -195,6 +195,21 @@ html[data-theme="light"] .prov-grid { background: rgba(17, 32, 68, 0.04); }
 #radar-canvas { display: block; width: 152px; height: 152px; cursor: pointer; border-radius: 12px; }
 .radar-cap { font-size: 10.5px; color: var(--muted); margin-top: 4px; font-weight: 700; }
 
+/* Instant Dive-In Floating CTA right below the centered 3D island */
+.dive-pill {
+  position: absolute; bottom: 72px; left: 50%; transform: translateX(-50%); z-index: 14;
+  display: none; align-items: center; gap: 8px;
+  padding: 10px 22px; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(135deg, #ffd47a, #6ef4ff);
+  color: #071022; font-weight: 900; font-size: 13.5px; letter-spacing: 0.3px;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 22px rgba(110, 244, 255, 0.45);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.dive-pill.open { display: inline-flex; }
+.dive-pill:hover { transform: translateX(-50%) translateY(-2px) scale(1.03); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6), 0 0 28px rgba(255, 212, 122, 0.65); }
+.dive-pill:disabled { opacity: 0.5; cursor: not-allowed; background: var(--slate); color: #eef3ff; }
+
 /* Bottom Center Compass & Controls Dock */
 .compass-dock {
   position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 12;
