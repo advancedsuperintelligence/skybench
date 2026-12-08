@@ -1,4 +1,4 @@
-import { buildMasterLocalAiPrompt } from "./prompt_kit";
+import { buildMasterLocalAiPrompt, buildSubmitExistingPrompt } from "./prompt_kit";
 import type { PlazaSnapshot } from "./types";
 
 function esc(s: unknown): string {
@@ -101,6 +101,10 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
           <span class="stat-chip"><b id="st-votes">${s.total_votes}</b> <span id="st-votes-label">${s.total_votes === 1 ? "Vote" : "Votes"}</span></span>
           ${s.proving_worlds > 0 ? `<span class="stat-chip"><b id="st-proving">${s.proving_worlds}</b> Proving</span>` : `<span class="stat-chip" style="display:none;"><b id="st-proving">0</b> Proving</span>`}
           ${s.offline_worlds > 0 ? `<span class="stat-chip"><b id="st-offline">${s.offline_worlds}</b> Offline</span>` : `<span class="stat-chip" style="display:none;"><b id="st-offline">0</b> Offline</span>`}
+        </div>
+        <div style="margin-top:9px;display:flex;gap:6px;flex-wrap:wrap;">
+          <a class="btn primary" style="font-size:11.5px;padding:5px 10px;" href="/create#existing">Submit Existing 3D Demo via AI</a>
+          <a class="btn" style="font-size:11.5px;padding:5px 10px;" href="/create#new">Build New 3D World</a>
         </div>
         <div style="margin-top:8px;font-size:11px;color:var(--muted);">
           Sponsor inquiries: <a href="mailto:${esc(sponsorEmail)}">${esc(sponsorEmail)}</a>
@@ -302,18 +306,45 @@ export function renderLeaderboardPage(snapshot: PlazaSnapshot, sponsorEmail: str
 }
 
 export function renderCreatePage(origin: string, sponsorEmail: string): string {
+  const existingPromptText = buildSubmitExistingPrompt(origin);
   const promptText = buildMasterLocalAiPrompt(origin);
   const body = `
   <main class="page">
     <section class="hero-box">
-      <div class="hud-kicker">High 3D Bar · Honest Gameplay Screenshots</div>
-      <h1>Build, Host &amp; Register Your Own 3D SkyBench World</h1>
-      <p>SkyBench does not host user worlds. You host a real-time 3D playable world on your own free website (Cloudflare Pages, GitHub Pages, or Netlify) with an initial download under <b>100 MB</b> (streaming more content is welcome) and register your v2 <code>world.json</code> manifest with real gameplay screenshots.</p>
+      <div class="hud-kicker">Let Your AI Handle Everything · 60 Seconds to Submit</div>
+      <h1>Submit an Existing 3D Demo, or Have Your AI Build One</h1>
+      <p>SkyBench does not host your game files. Keep your 3D world on your own free host (GitHub Pages, Cloudflare Pages, or Netlify, initial download &lt;= 100 MB, streaming allowed) and let your coding AI (Claude Code, Codex, Cursor, Antigravity, or ChatGPT) capture real gameplay screenshots, generate <code>world.json</code>, validate, and register it automatically.</p>
     </section>
 
+    <div class="grid-2">
+      <section class="panel" id="existing" style="border-color:var(--border-strong);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;">Option A: Already Have a 3D Project?</h2>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn primary" id="btn-copy-existing">Copy AI Submit Prompt</button>
+            <a class="btn" href="/api/submit-existing-prompt" target="_blank">Raw .txt</a>
+          </div>
+        </div>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:10px;">Paste this into Claude Code, Codex, Cursor, or Antigravity inside your existing 3D repo. Your AI will enable hosting if needed, capture 3 real 1280x720 gameplay shots, write <code>world.json</code>, validate, and register your island automatically.</p>
+        <pre class="prompt-box" id="existing-prompt" style="max-height:320px;">${esc(existingPromptText)}</pre>
+      </section>
+
+      <section class="panel" id="new">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;">Option B: Build a New 3D World From Scratch</h2>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn primary" id="btn-copy-prompt">Copy Full Master Prompt</button>
+            <a class="btn" href="/api/prompt" target="_blank">Raw .txt</a>
+          </div>
+        </div>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:10px;">Paste this into any coding AI to build a brand-new real-time 3D world meeting the SkyBench 3D Bar, capture real gameplay screenshots, deploy for free, dry-run validate, and register live.</p>
+        <pre class="prompt-box" id="master-prompt" style="max-height:320px;">${esc(promptText)}</pre>
+      </section>
+    </div>
+
     <section class="panel">
-      <h2>1. Test &amp; Register a Live Hosted World Right Here</h2>
-      <p style="font-size:13.5px;color:var(--muted);">Paste the public HTTPS URL to your hosted v2 <code>world.json</code>. Run <b>Validate (Dry Run)</b> first to inspect verified per-asset HEAD sizes (&lt;= 100 MB total), 16:9 gameplay screenshots (&lt;= 400 KB each), same-domain checks, and framing headers.</p>
+      <h2>Test &amp; Register a Live Hosted World Right Here</h2>
+      <p style="font-size:13.5px;color:var(--muted);">Already have a hosted v2 <code>world.json</code>? Paste its public HTTPS URL below to run <b>Validate (Dry Run)</b> or <b>Register Live World</b> directly.</p>
       <div class="form-row">
         <input class="inp" id="manifest-url" type="url" placeholder="https://your-world.pages.dev/world.json" autocomplete="off">
         <button type="button" class="btn" id="btn-validate">Validate (Dry Run)</button>
@@ -321,18 +352,6 @@ export function renderCreatePage(origin: string, sponsorEmail: string): string {
       </div>
       <div class="status-box" id="reg-status"></div>
       <div id="asset-table-wrap" style="margin-top:12px;overflow-x:auto;"></div>
-    </section>
-
-    <section class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
-        <h2 style="margin:0;">2. Copy-Paste Master Prompt for Your Local AI (v2)</h2>
-        <div style="display:flex;gap:8px;">
-          <button type="button" class="btn primary" id="btn-copy-prompt">Copy Full Master Prompt</button>
-          <a class="btn" href="/api/prompt" target="_blank">Raw .txt</a>
-        </div>
-      </div>
-      <p style="font-size:13px;color:var(--muted);margin-bottom:10px;">Give this prompt to Claude Code, Codex CLI, Gemini, Antigravity, ChatGPT, or a local model. It specifies the 3D quality bar, 100 MB initial download rule, real gameplay screenshot capture snippets (F9 and Playwright), v2 manifest schema, hosting headers, and self-validation loop.</p>
-      <pre class="prompt-box" id="master-prompt">${esc(promptText)}</pre>
     </section>
 
     <div class="grid-2">
@@ -366,6 +385,16 @@ export function renderCreatePage(origin: string, sponsorEmail: string): string {
 
   const script = `<script>
     (function(){
+      var copyExBtn = document.getElementById('btn-copy-existing');
+      var exEl = document.getElementById('existing-prompt');
+      if (copyExBtn && exEl) {
+        copyExBtn.onclick = function() {
+          navigator.clipboard.writeText(exEl.textContent || '').then(function() {
+            copyExBtn.textContent = 'Copied Submit Prompt!';
+            setTimeout(function(){ copyExBtn.textContent = 'Copy AI Submit Prompt'; }, 2200);
+          });
+        };
+      }
       var copyBtn = document.getElementById('btn-copy-prompt');
       var promptEl = document.getElementById('master-prompt');
       if (copyBtn && promptEl) {

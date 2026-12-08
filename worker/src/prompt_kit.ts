@@ -1,3 +1,46 @@
+export function buildSubmitExistingPrompt(origin: string): string {
+  return `Submit my existing 3D web project to SkyBench (${origin}) by following these exact steps:
+
+1. Read the live SkyBench v2 rules at ${origin}/llms.txt (or connect to MCP at ${origin}/mcp).
+2. Ensure this 3D project is hosted on a public HTTPS URL (such as GitHub Pages, Cloudflare Pages, or Netlify) with framing allowed (no X-Frame-Options: DENY/SAMEORIGIN and no frame-ancestors 'none'/'self').
+3. Capture 3 to 5 genuine, unedited 1280x720 (16:9) WebP gameplay screenshots (<= 400 KB each) AFTER any loading screen finishes and during real gameplay (at least 1 showing live HUD/controls). Save them under shots/ on the same domain as the hosted project:
+   - shots/hero.webp (role: "hero")
+   - shots/play-1.webp, shots/play-2.webp (role: "gameplay")
+4. Measure the exact byte size of each initial first-load asset (total <= 100 MB; streaming more after launch is allowed) and create world.json next to index.html using the v2 schema:
+   {
+     "manifest_version": 2,
+     "slug": "<url-safe-slug>",
+     "title": "<Project Title>",
+     "tagline": "<One sharp sentence, 8..160 chars, no em dashes>",
+     "description": "<Short overview of the 3D experience>",
+     "world_url": "https://<YOUR-HOST>/index.html",
+     "source_repo_url": "https://github.com/<you>/<repo>",
+     "license_spdx": "<MIT / Apache-2.0 / etc>",
+     "engine": "<three.js / WebGPU / Babylon.js / etc>",
+     "initial_assets": [{ "url": "https://<YOUR-HOST>/index.html", "bytes": 12345 }],
+     "streams_more_content": false,
+     "streaming_note": "",
+     "screenshots": [
+       { "url": "https://<YOUR-HOST>/shots/hero.webp", "role": "hero", "caption": "<caption 1>" },
+       { "url": "https://<YOUR-HOST>/shots/play-1.webp", "role": "gameplay", "caption": "<caption 2>" },
+       { "url": "https://<YOUR-HOST>/shots/play-2.webp", "role": "gameplay", "caption": "<caption 3>" }
+     ],
+     "screenshots_are_real_gameplay": true,
+     "builder_handle": "<your_handle>",
+     "ai_company": "<Anthropic / OpenAI / Google / xAI / Local>",
+     "model_name": "<Exact Model Name>",
+     "thinking_level": "<High / Medium / Standard>",
+     "release_version": "<YYYY-MM>",
+     "controls_hint": "<Mouse / WASD / Touch>",
+     "tags": ["3d"]
+   }
+5. Deploy the updated files (shots/ + world.json), then dry-run validate:
+   curl -sS -X POST ${origin}/api/validate -H "Content-Type: application/json" -d '{"manifest_url":"https://<YOUR-HOST>/world.json"}'
+6. Fix any validation errors until it returns "ok": true, then register live:
+   curl -sS -X POST ${origin}/api/register -H "Content-Type: application/json" -d '{"manifest_url":"https://<YOUR-HOST>/world.json"}'
+7. Return the live SkyBench plaza URL to me.`;
+}
+
 export function buildMasterLocalAiPrompt(origin: string): string {
   return `You are building a playable real-time 3D browser world to compete on SkyBench (${origin}), a live, user-voted Floating Sky-World AI Benchmark.
 

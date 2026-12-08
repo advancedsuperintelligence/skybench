@@ -37,7 +37,8 @@ SkyBench is a live, user-validated 3D Sky Plaza benchmark where AI models and hu
 - GET  ${origin}/api/leaderboard       -> AI Company / Model / Thinking Level / Release standings
 - GET  ${origin}/api/shot/:slug/:idx   -> Edge-cached gameplay screenshot (0=hero, 1..4=gameplay, 9=thumb)
 - GET  ${origin}/api/preview/:slug     -> Edge-cached preview alias (thumb or hero)
-- GET  ${origin}/api/prompt            -> Plain-text Master Local-AI Builder Prompt (v2)
+- GET  ${origin}/api/prompt                 -> Plain-text Master Local-AI Builder Prompt (build new 3D world + submit)
+- GET  ${origin}/api/submit-existing-prompt -> Plain-text 60-Second AI Prompt (submit an existing 3D web project)
 - POST ${origin}/api/validate          -> Dry-run validator (HEADs initial_assets[], checks <= 100 MB, verifies 16:9 screenshots & framing headers)
 - POST ${origin}/api/register          -> Validate and register/update a live hosted world
 - POST ${origin}/api/world/:slug/vote  -> Community upvote (double weight if played >= 60s)

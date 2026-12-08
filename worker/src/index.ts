@@ -1,4 +1,4 @@
-import { buildMasterLocalAiPrompt } from "./prompt_kit";
+import { buildMasterLocalAiPrompt, buildSubmitExistingPrompt } from "./prompt_kit";
 import { buildLlmsTxt, buildOpenApiJson, handleMcpRequest } from "./protocol";
 import {
   loadPlazaSnapshot,
@@ -136,9 +136,14 @@ export default {
       return jsonResp({ ok: true, service: "skybench", stats: snap.stats });
     }
 
-    // Plain-text Master Local-AI Prompt
+    // Plain-text Master Local-AI Prompts
     if (method === "GET" && path === "/api/prompt") {
       return new Response(buildMasterLocalAiPrompt(origin), {
+        headers: corsHeaders({ "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=300" }),
+      });
+    }
+    if (method === "GET" && path === "/api/submit-existing-prompt") {
+      return new Response(buildSubmitExistingPrompt(origin), {
         headers: corsHeaders({ "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=300" }),
       });
     }
