@@ -172,8 +172,8 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
     <iframe
       id="portal-frame"
       class="portal-frame"
-      sandbox="allow-scripts allow-pointer-lock"
-      allow="autoplay; fullscreen"
+      sandbox="allow-scripts allow-same-origin allow-pointer-lock"
+      allow="autoplay; fullscreen; gamepad; xr-spatial-tracking"
       referrerpolicy="no-referrer"
       title="Playable SkyBench World"
     ></iframe>

@@ -755,6 +755,15 @@ function openPortalOverlay(w) {
     directEl.classList.toggle("primary", Boolean(w.is_curated));
   }
 
+  // Safety guard: never load a same-origin URL inside allow-same-origin sandbox
+  try {
+    if (new URL(w.world_url, window.location.href).origin === window.location.origin) {
+      alert("Blocked: external worlds must be hosted on a separate origin.");
+      return;
+    }
+  } catch {
+    return;
+  }
   portalFrame.src = w.world_url;
   portalOverlay.classList.add("open");
 
