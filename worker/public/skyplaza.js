@@ -268,6 +268,33 @@ function buildRingGuides(rings) {
   }
 }
 
+let playBtnTexCache = null;
+function getPlayButtonTexture() {
+  if (playBtnTexCache) return playBtnTexCache;
+  const c = document.createElement("canvas");
+  c.width = 320;
+  c.height = 96;
+  const g = c.getContext("2d");
+  const grad = g.createLinearGradient(0, 0, 320, 96);
+  grad.addColorStop(0, "#ffd47a");
+  grad.addColorStop(1, "#6ef4ff");
+  g.fillStyle = grad;
+  roundRect(g, 6, 6, 308, 84, 42);
+  g.fill();
+  g.strokeStyle = "#ffffff";
+  g.lineWidth = 4;
+  g.stroke();
+  g.fillStyle = "#071022";
+  g.font = "900 36px system-ui, -apple-system, sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("\u25B6  PLAY NOW", 160, 50);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  playBtnTexCache = tex;
+  return tex;
+}
+
 function createSkyIsland(world) {
   const g = new THREE.Group();
   const baseY = 0;
@@ -374,6 +401,20 @@ function createSkyIsland(world) {
   labelPlane.userData.world = world;
   g.add(labelPlane);
 
+  // 4. Direct 1-click 3D "PLAY NOW" badge floating right in front of the island deck
+  let playBtnMesh = null;
+  if (world.playable) {
+    playBtnMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.65, 0.8),
+      new THREE.MeshBasicMaterial({ map: getPlayButtonTexture(), transparent: true, side: THREE.DoubleSide })
+    );
+    playBtnMesh.position.set(0, 0.15, 1.45);
+    playBtnMesh.userData.world = world;
+    playBtnMesh.userData.action = "play";
+    g.add(playBtnMesh);
+    clickableMeshes.push(playBtnMesh);
+  }
+
   // Make rock and frame clickable too
   frameOuter.userData.world = world;
   rock.userData.world = world;
@@ -384,6 +425,7 @@ function createSkyIsland(world) {
     world,
     group: g,
     halo,
+    playBtnMesh,
     baseY,
     phase: Math.random() * Math.PI * 2,
   });
@@ -820,13 +862,25 @@ if (gearBtn && lookPop) {
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
-function hitTest(clientX, clientY) {
+let hoveredPlayMesh = null;
+
+function hitTestDetailed(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
   pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
   const hits = raycaster.intersectObjects(clickableMeshes, false);
-  return hits.length > 0 ? hits[0].object.userData.world : null;
+  if (hits.length === 0) return null;
+  return {
+    world: hits[0].object.userData.world,
+    action: hits[0].object.userData.action || "inspect",
+    object: hits[0].object,
+  };
+}
+
+function hitTest(clientX, clientY) {
+  const h = hitTestDetailed(clientX, clientY);
+  return h ? h.world : null;
 }
 
 canvas.addEventListener("pointerdown", (e) => {
@@ -856,10 +910,21 @@ window.addEventListener("pointermove", (e) => {
     hoverTip.style.display = "none";
     return;
   }
-  const hovered = hitTest(e.clientX, e.clientY);
-  if (hovered) {
+  const hit = hitTestDetailed(e.clientX, e.clientY);
+  if (hoveredPlayMesh && (!hit || hit.object !== hoveredPlayMesh)) {
+    hoveredPlayMesh.scale.setScalar(1.0);
+    hoveredPlayMesh = null;
+  }
+  if (hit && hit.world) {
+    const hovered = hit.world;
     canvas.style.cursor = "pointer";
-    hoverTip.innerHTML = `<strong>${escapeHtml(hovered.title)}</strong>${fmtSize(hovered.initial_download_bytes || hovered.world_bytes || 0)} · ${escapeHtml(hovered.ai_company)} ${escapeHtml(hovered.model_name)} · Click to inspect · Double-click to dive in`;
+    if (hit.action === "play") {
+      hoveredPlayMesh = hit.object;
+      hoveredPlayMesh.scale.setScalar(1.12);
+      hoverTip.innerHTML = `<strong>\u25B6 Dive Into ${escapeHtml(hovered.title)}</strong>Click to launch immediately`;
+    } else {
+      hoverTip.innerHTML = `<strong>${escapeHtml(hovered.title)}</strong>${fmtSize(hovered.initial_download_bytes || hovered.world_bytes || 0)} · ${escapeHtml(hovered.ai_company)} ${escapeHtml(hovered.model_name)} · Click to inspect · Double-click to dive in`;
+    }
     hoverTip.style.left = Math.min(window.innerWidth - 260, e.clientX + 14) + "px";
     hoverTip.style.top = Math.max(66, e.clientY - 12) + "px";
     hoverTip.style.display = "block";
@@ -874,8 +939,15 @@ window.addEventListener("pointerup", (e) => {
   state.dragging = false;
   if (performance.now() - state.lastMoveTime > 90) state.velYaw = 0;
   if (!state.moved && e.target === canvas) {
-    const w = hitTest(e.clientX, e.clientY);
-    if (w) focusWorld(w, true);
+    const hit = hitTestDetailed(e.clientX, e.clientY);
+    if (hit && hit.world) {
+      if (hit.action === "play" && hit.world.playable) {
+        focusWorld(hit.world, false);
+        openPortalOverlay(hit.world);
+      } else {
+        focusWorld(hit.world, true);
+      }
+    }
   }
 });
 
