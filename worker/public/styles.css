@@ -249,7 +249,15 @@ html[data-theme="light"] .prov-grid { background: rgba(17, 32, 68, 0.04); }
 }
 .portal-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; }
 .portal-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.portal-bar .btn { color: #eef3ff; border-color: rgba(132, 178, 255, 0.35); }
+.portal-bar button.btn, .portal-bar a.btn { color: #eef3ff; border-color: rgba(132, 178, 255, 0.4); background: rgba(255, 255, 255, 0.06); }
+.portal-bar button.btn:hover, .portal-bar a.btn:hover { background: rgba(110, 244, 255, 0.2); border-color: #6ef4ff; color: #ffffff; }
+.portal-bar button.btn.primary {
+  background: linear-gradient(135deg, #ffd47a, #6ef4ff);
+  color: #071022;
+  border-color: #ffffff;
+  font-weight: 800;
+}
+.portal-bar button.btn.primary:hover { filter: brightness(1.06); color: #071022; }
 .portal-curated-strip {
   padding: 5px 14px; font-size: 11.5px; color: #dbe7ff;
   background: linear-gradient(90deg, rgba(110, 244, 255, 0.14), rgba(255, 212, 122, 0.14));
