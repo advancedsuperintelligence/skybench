@@ -73,6 +73,8 @@ export interface WorldManifestInput {
   release_version: string;
   controls_hint?: string;
   tags?: string[];
+  source_repo_url?: string;
+  license_spdx?: string;
 }
 
 export interface ValidatedWorldBundle {
@@ -102,6 +104,8 @@ export interface ValidatedWorldBundle {
   release_version: string;
   controls_hint: string;
   tags: string[];
+  source_repo_url?: string;
+  license_spdx?: string;
   content_hash: string;
   http_status: number;
   latency_ms: number;
@@ -146,6 +150,9 @@ export interface WorldRow {
   active_play_seconds: number;
   reports_count: number;
   is_genesis: number;
+  is_curated: number;
+  source_repo_url: string;
+  license_spdx: string;
   genesis_ring: number | null;
   genesis_slot: number | null;
   created_at: string;
@@ -197,6 +204,9 @@ export interface PlacedSkyWorld {
   z: number;
   radius: number;
   cardinal_label: string;
+  is_curated: boolean;
+  source_repo_url: string;
+  license_spdx: string;
   created_at: string;
 }
 

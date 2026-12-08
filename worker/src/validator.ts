@@ -238,10 +238,13 @@ export interface ParsedManifestV2 {
   release_version: string;
   controls_hint: string;
   tags: string[];
+  source_repo_url: string;
+  license_spdx: string;
 }
 
 export function validateManifestFields(
-  raw: unknown
+  raw: unknown,
+  opts?: { allowCrossDomainScreenshots?: boolean }
 ): { ok: true; data: ParsedManifestV2 } | { ok: false; errors: string[] } {
   const errors: string[] = [];
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
@@ -353,7 +356,7 @@ export function validateManifestFields(
         errors.push(`screenshots[${i}].url: ${sUrl.error}`);
         continue;
       }
-      if (worldDomain && registrableDomain(sUrl.url.hostname) !== worldDomain) {
+      if (!opts?.allowCrossDomainScreenshots && worldDomain && registrableDomain(sUrl.url.hostname) !== worldDomain) {
         errors.push(
           `screenshots[${i}].url must be hosted on the same domain as world_url (${worldDomain}, got ${registrableDomain(sUrl.url.hostname)}).`
         );
@@ -374,6 +377,22 @@ export function validateManifestFields(
 
   const vidCheck = validateVideoUrl(typeof m.video_url === "string" ? m.video_url : "");
   if (!vidCheck.ok) errors.push(vidCheck.error);
+
+  const rawRepoUrl = String(m.source_repo_url ?? "").trim();
+  let source_repo_url = "";
+  if (rawRepoUrl) {
+    const rUrl = isPublicHttpsUrl(rawRepoUrl);
+    if (!rUrl.ok) errors.push(`source_repo_url: ${rUrl.error}`);
+    else source_repo_url = rUrl.url.toString();
+  }
+
+  const license_spdx = String(m.license_spdx ?? "").trim();
+  if (license_spdx.length > 32) {
+    errors.push(`license_spdx must be at most 32 characters (got ${license_spdx.length}).`);
+  }
+  if (hasEmDash(license_spdx)) {
+    errors.push("license_spdx must not contain em dashes.");
+  }
 
   const rawSlug = String(m.slug ?? "").trim() || slugify(title);
   const slug = slugify(rawSlug);
@@ -411,6 +430,8 @@ export function validateManifestFields(
       release_version,
       controls_hint,
       tags,
+      source_repo_url,
+      license_spdx,
     },
   };
 }
@@ -542,6 +563,7 @@ export async function fetchAndValidateLiveWorld(opts: {
   manifest_url?: string;
   manifest?: WorldManifestInput;
   fetcher?: WorldFetchFn;
+  allowCrossDomainScreenshots?: boolean;
 }): Promise<{ ok: true; bundle: ValidatedWorldBundle } | { ok: false; errors: string[] }> {
   const fetcher = opts.fetcher || fetch;
   const errors: string[] = [];
@@ -568,7 +590,9 @@ export async function fetchAndValidateLiveWorld(opts: {
     }
   }
 
-  const parsed = validateManifestFields(rawManifest);
+  const parsed = validateManifestFields(rawManifest, {
+    allowCrossDomainScreenshots: opts.allowCrossDomainScreenshots,
+  });
   if (!parsed.ok) return { ok: false, errors: parsed.errors };
   const m = parsed.data;
 
@@ -755,6 +779,8 @@ export async function fetchAndValidateLiveWorld(opts: {
       release_version: m.release_version,
       controls_hint: m.controls_hint,
       tags: m.tags,
+      source_repo_url: m.source_repo_url,
+      license_spdx: m.license_spdx,
       content_hash: contentHash,
       http_status: httpStatus,
       latency_ms: latencyMs,

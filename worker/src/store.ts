@@ -55,9 +55,11 @@ export function isDisputedWorld(row: Pick<WorldRow, "disputed_reports">): boolea
   return (row.disputed_reports || 0) >= DISPUTED_REPORT_THRESHOLD;
 }
 
-export function isProvingWorld(row: Pick<WorldRow, "votes_count" | "is_genesis" | "disputed_reports">): boolean {
+export function isProvingWorld(
+  row: Pick<WorldRow, "votes_count" | "is_genesis" | "is_curated" | "disputed_reports">
+): boolean {
   if (isDisputedWorld(row)) return true;
-  if (row.is_genesis) return false;
+  if (row.is_genesis || row.is_curated) return false;
   return row.votes_count < RING1_VOTE_THRESHOLD;
 }
 
@@ -297,6 +299,9 @@ function toPlaced(
     z,
     radius,
     cardinal_label: cardinalDirection(angleDeg),
+    is_curated: Boolean(row.is_curated),
+    source_repo_url: row.source_repo_url || "",
+    license_spdx: row.license_spdx || "",
     created_at: row.created_at,
   };
 }
@@ -356,7 +361,7 @@ export async function loadPlazaSnapshot(db: D1Database): Promise<PlazaSnapshot> 
                 played_votes_count, controls_hint, tags_json, content_hash, status, consecutive_misses,
                 last_checked_at, last_online_at, last_http_status, last_latency_ms,
                 votes_count, plays_count, active_play_seconds, reports_count,
-                is_genesis, genesis_ring, genesis_slot, created_at, updated_at
+                is_genesis, is_curated, source_repo_url, license_spdx, genesis_ring, genesis_slot, created_at, updated_at
          FROM worlds
          WHERE status != 'quarantined'
          ORDER BY votes_count DESC, created_at ASC`
@@ -432,6 +437,7 @@ export async function upsertValidatedWorld(
   bundle: ValidatedWorldBundle,
   meta?: {
     is_genesis?: boolean;
+    is_curated?: boolean;
     genesis_ring?: number | null;
     genesis_slot?: number | null;
     force_status?: WorldStatus;
@@ -462,6 +468,9 @@ export async function upsertValidatedWorld(
            last_online_at = CASE WHEN ? = 'online' THEN datetime('now') ELSE last_online_at END,
            last_http_status = ?, last_latency_ms = ?,
            is_genesis = COALESCE(?, is_genesis),
+           is_curated = COALESCE(?, is_curated),
+           source_repo_url = ?,
+           license_spdx = ?,
            genesis_ring = COALESCE(?, genesis_ring),
            genesis_slot = COALESCE(?, genesis_slot),
            updated_at = datetime('now')
@@ -497,6 +506,9 @@ export async function upsertValidatedWorld(
         bundle.http_status,
         bundle.latency_ms,
         meta?.is_genesis !== undefined ? (meta.is_genesis ? 1 : 0) : null,
+        meta?.is_curated !== undefined ? (meta.is_curated ? 1 : 0) : null,
+        bundle.source_repo_url || "",
+        bundle.license_spdx || "",
         meta?.genesis_ring ?? null,
         meta?.genesis_slot ?? null,
         id
@@ -513,8 +525,8 @@ export async function upsertValidatedWorld(
            initial_download_bytes, streams_more_content, streaming_note, engine,
            manifest_version, disputed_reports, played_votes_count,
            controls_hint, tags_json, content_hash, status, consecutive_misses,
-           last_http_status, last_latency_ms, is_genesis, genesis_ring, genesis_slot
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, '[]', ?, ?, ?, ?, 2, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           last_http_status, last_latency_ms, is_genesis, is_curated, source_repo_url, license_spdx, genesis_ring, genesis_slot
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, '[]', ?, ?, ?, ?, 2, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         id,
@@ -547,6 +559,9 @@ export async function upsertValidatedWorld(
         bundle.http_status,
         bundle.latency_ms,
         meta?.is_genesis ? 1 : 0,
+        meta?.is_curated ? 1 : 0,
+        bundle.source_repo_url || "",
+        bundle.license_spdx || "",
         meta?.genesis_ring ?? null,
         meta?.genesis_slot ?? null
       )
@@ -757,7 +772,7 @@ export async function recordWorldReport(
         `UPDATE worlds SET
            reports_count = ?,
            disputed_reports = ?,
-           status = CASE WHEN is_genesis = 0 AND ? >= 5 THEN 'quarantined' ELSE status END
+           status = CASE WHEN is_genesis = 0 AND is_curated = 0 AND ? >= 5 THEN 'quarantined' ELSE status END
          WHERE id = ?`
       )
       .bind(newCount, newDisputed, newCount, w.id),

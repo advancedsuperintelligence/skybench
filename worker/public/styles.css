@@ -155,6 +155,12 @@ button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
   border: 1px solid var(--border); background: rgba(132, 178, 255, 0.12);
 }
 .badge.pure { border-color: var(--gold); color: var(--gold); background: rgba(255, 212, 122, 0.14); }
+.badge.curated {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: linear-gradient(135deg, rgba(110, 244, 255, 0.2), rgba(255, 212, 122, 0.22));
+  letter-spacing: 0.3px;
+}
 .badge.proving { border-color: var(--cyan); color: var(--cyan); background: rgba(110, 244, 255, 0.12); }
 .badge.disputed { border-color: #ff6b8b; color: #ff8ea6; background: rgba(255, 107, 139, 0.15); }
 .badge.online { border-color: var(--green); color: var(--green); background: rgba(78, 242, 166, 0.12); }
@@ -171,6 +177,13 @@ html[data-theme="light"] .prov-grid { background: rgba(17, 32, 68, 0.04); }
 .prov-grid div b { font-weight: 700; display: block; overflow-wrap: anywhere; }
 .inspect-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
 .inspect-actions .btn { flex: 1 1 auto; justify-content: center; }
+.curated-footer {
+  margin-top: 8px; padding: 7px 9px; border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: linear-gradient(135deg, rgba(110, 244, 255, 0.08), rgba(255, 212, 122, 0.08));
+  font-size: 11px; color: var(--muted); line-height: 1.45;
+}
+.curated-footer a { color: var(--cyan); font-weight: 700; }
 
 /* Bottom Left Mini-Radar */
 .radar-wrap {
@@ -222,6 +235,12 @@ html[data-theme="light"] .prov-grid { background: rgba(17, 32, 68, 0.04); }
 .portal-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; }
 .portal-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .portal-bar .btn { color: #eef3ff; border-color: rgba(132, 178, 255, 0.35); }
+.portal-curated-strip {
+  padding: 5px 14px; font-size: 11.5px; color: #dbe7ff;
+  background: linear-gradient(90deg, rgba(110, 244, 255, 0.14), rgba(255, 212, 122, 0.14));
+  border-bottom: 1px solid rgba(255, 212, 122, 0.35);
+}
+.portal-curated-strip a { color: #ffd47a; font-weight: 700; }
 .portal-frame { flex: 1 1 auto; width: 100%; border: 0; background: #050816; }
 
 /* Content Pages (/create, /leaderboard, /about) */

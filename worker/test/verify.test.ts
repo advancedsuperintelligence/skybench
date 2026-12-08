@@ -262,6 +262,9 @@ async function run() {
     active_play_seconds: 120,
     reports_count: 0,
     is_genesis: 0,
+    is_curated: 0,
+    source_repo_url: "",
+    license_spdx: "",
     genesis_ring: null,
     genesis_slot: null,
     created_at: "2026-12-08 12:00:00",
@@ -298,6 +301,55 @@ async function run() {
 
   const lb = buildModelLeaderboard(placed);
   assert.equal(lb.length, 1);
+
+  // 7b. Curated Community Spotlight: source_repo_url, license_spdx, cross-domain screenshots option, and ranked ring placement
+  const curatedManifest = baseManifest({
+    source_repo_url: "https://github.com/StarKnightt/golden-line",
+    license_spdx: "MIT",
+    screenshots: [
+      { url: "https://other-host.pages.dev/hero.webp", role: "hero", caption: "Curated hero" },
+      { url: "https://other-host.pages.dev/play-1.webp", role: "gameplay", caption: "Curated play 1" },
+      { url: "https://other-host.pages.dev/play-2.webp", role: "gameplay", caption: "Curated play 2" },
+    ],
+  });
+  // Strict by default: cross-domain screenshots rejected for normal submissions
+  assert.equal(validateManifestFields(curatedManifest).ok, false);
+  // Allowed when allowCrossDomainScreenshots is explicitly enabled (curator-key gated)
+  const curatedParsed = validateManifestFields(curatedManifest, { allowCrossDomainScreenshots: true });
+  assert.equal(curatedParsed.ok, true, curatedParsed.ok ? "" : curatedParsed.errors.join("; "));
+  if (curatedParsed.ok) {
+    assert.equal(curatedParsed.data.source_repo_url, "https://github.com/StarKnightt/golden-line");
+    assert.equal(curatedParsed.data.license_spdx, "MIT");
+  }
+  // Reject invalid source_repo_url and overly long / em-dash license_spdx
+  assert.equal(validateManifestFields(baseManifest({ source_repo_url: "http://github.com/user/repo" })).ok, false);
+  assert.equal(validateManifestFields(baseManifest({ source_repo_url: "https://127.0.0.1/repo" })).ok, false);
+  assert.equal(validateManifestFields(baseManifest({ license_spdx: "A".repeat(33) })).ok, false);
+  assert.equal(
+    validateManifestFields(baseManifest({ license_spdx: "MIT" + String.fromCharCode(0x2014) + "Custom" })).ok,
+    false
+  );
+
+  // Curated world with 0 votes must be eligible for ranked rings immediately (not Proving Rim)
+  const curatedRows = [
+    mkRow("curated-zero-votes", 0, "online", {
+      is_curated: 1,
+      source_repo_url: "https://github.com/StarKnightt/golden-line",
+      license_spdx: "MIT",
+    }),
+    mkRow("normal-zero-votes", 0, "online"),
+  ];
+  const curatedLayout = layoutSkyWorlds(curatedRows, Date.parse("2026-12-08T13:00:00Z"));
+  const placedCurated = curatedLayout.placed.find((w) => w.slug === "curated-zero-votes");
+  const placedNormal = curatedLayout.placed.find((w) => w.slug === "normal-zero-votes");
+  assert.ok(placedCurated);
+  assert.equal(placedCurated.ring, 1);
+  assert.equal(placedCurated.is_curated, true);
+  assert.equal(placedCurated.source_repo_url, "https://github.com/StarKnightt/golden-line");
+  assert.equal(placedCurated.license_spdx, "MIT");
+  assert.ok(placedNormal);
+  assert.equal(placedNormal.ring, PROVING_RING_NUM);
+  assert.equal(placedNormal.is_curated, false);
 
   // 8. Camera math: pixel-true drag (70..80 deg per 1440 px) and 60Hz/144Hz dt independence
   const radPerPx = radiansPerPixel(54, 1440 / 900, 1440);

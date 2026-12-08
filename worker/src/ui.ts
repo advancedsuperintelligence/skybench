@@ -144,16 +144,22 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
     <div class="portal-bar">
       <div class="portal-meta">
         <button type="button" class="btn primary" id="portal-back">&larr; Return to SkyBench</button>
+        <span class="badge curated" id="portal-curated-badge" style="display:none;">CURATED SPOTLIGHT</span>
         <strong id="portal-title">World</strong>
         <span id="portal-badges" style="color:#9fd8ff;"></span>
+        <span class="badge" id="portal-license" style="display:none;"></span>
       </div>
       <div class="portal-actions">
         <button type="button" class="btn" id="portal-vote">&#9650; Upvote</button>
+        <a class="btn" id="portal-repo" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">Source / Repo &nearr;</a>
         <a class="btn" id="portal-clip" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">&#9654; Demo Clip</a>
         <button type="button" class="btn" id="portal-random">Next Random World</button>
         <a class="btn" id="portal-direct" href="#" target="_blank" rel="noopener noreferrer">Open Direct &nearr;</a>
         <button type="button" class="btn" id="portal-report">Report</button>
       </div>
+    </div>
+    <div class="portal-curated-strip" id="portal-curated-strip" style="display:none;">
+      Curated community spotlight (not author-submitted). Are you the creator? Claim or remove: <a href="mailto:advancedsuperintelligence@gmail.com">advancedsuperintelligence@gmail.com</a>
     </div>
     <iframe
       id="portal-frame"
@@ -214,8 +220,10 @@ export function renderLeaderboardPage(snapshot: PlazaSnapshot, sponsorEmail: str
         </a>
         <div class="wcard-body">
           <div class="badges">
+            ${w.is_curated ? `<span class="badge curated">CURATED SPOTLIGHT</span>` : ""}
             ${ringBadge}
             <span class="badge ${w.is_featherweight ? "pure" : ""}">${sizeStr}${w.is_featherweight ? " · Featherweight" : ""}</span>
+            ${w.license_spdx ? `<span class="badge">License: ${esc(w.license_spdx)}</span>` : ""}
             ${w.streams_more_content ? `<span class="badge">Streams More</span>` : ""}
             <span class="badge ${statusCls}">${esc(w.status.toUpperCase())}</span>
           </div>
@@ -224,14 +232,18 @@ export function renderLeaderboardPage(snapshot: PlazaSnapshot, sponsorEmail: str
           <div style="font-size:11.5px;color:var(--text);">
             <b>${esc(w.ai_company)}</b> · ${esc(w.model_name)} (${esc(w.thinking_level)}, <code>${esc(w.release_version)}</code>) · <span style="color:var(--muted);">${esc(w.engine)}</span>
           </div>
+          ${w.source_repo_url ? `<div style="font-size:11.5px;color:var(--muted);">Source / Repo: <a href="${esc(w.source_repo_url)}" target="_blank" rel="noopener noreferrer">${esc(w.source_repo_url.replace(/^https?:\/\//, ""))}</a></div>` : ""}
           <div style="font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;margin-top:4px;">
             <span>${w.votes_count} ${w.votes_count === 1 ? "vote" : "votes"} · ${w.plays_count} ${w.plays_count === 1 ? "play" : "plays"}</span>
             <span>${w.efficiency_score} pts/10MB</span>
           </div>
-          <div style="display:flex;gap:6px;margin-top:6px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
             <a class="btn primary" style="flex:1;justify-content:center;" href="/?world=${encodeURIComponent(w.slug)}">View in 3D Plaza</a>
+            ${w.is_curated ? `<a class="btn primary" href="${esc(w.world_url)}" target="_blank" rel="noopener noreferrer">Open Original Site &nearr;</a>` : ""}
+            ${w.source_repo_url ? `<a class="btn" href="${esc(w.source_repo_url)}" target="_blank" rel="noopener noreferrer">Source / Repo</a>` : ""}
             ${w.video_url ? `<a class="btn" href="${esc(w.video_url)}" target="_blank" rel="noopener noreferrer">Clip</a>` : ""}
           </div>
+          ${w.is_curated ? `<div class="curated-footer">Curated community spotlight (not author-submitted). Are you the creator? Claim or remove: <a href="mailto:advancedsuperintelligence@gmail.com">advancedsuperintelligence@gmail.com</a></div>` : ""}
         </div>
       </article>`;
     })

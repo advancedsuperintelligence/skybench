@@ -210,10 +210,13 @@ export default {
       } catch {
         return jsonResp({ ok: false, errors: ["Request body must be valid JSON."] }, 400);
       }
+      const valKey = request.headers.get("X-Curator-Key") || "";
+      const isCuratedDryRun = Boolean(env.CURATOR_KEY && valKey === env.CURATOR_KEY && body.curated_spotlight === true);
       const checked = await fetchAndValidateLiveWorld({
         manifest_url: typeof body.manifest_url === "string" ? body.manifest_url : undefined,
         manifest: body.manifest as WorldManifestInput | undefined,
         fetcher: createWorldFetcher(env),
+        allowCrossDomainScreenshots: isCuratedDryRun,
       });
       if (!checked.ok) return jsonResp({ ok: false, errors: checked.errors }, 400);
       const { preview_b64: _omit, screenshots, ...summary } = checked.bundle;
@@ -238,20 +241,27 @@ export default {
       } catch {
         return jsonResp({ ok: false, errors: ["Request body must be valid JSON."] }, 400);
       }
+      const key = request.headers.get("X-Curator-Key") || "";
+      const hasCuratorKey = Boolean(env.CURATOR_KEY && key === env.CURATOR_KEY);
+      const isCuratedSpotlight = hasCuratorKey && body.curated_spotlight === true;
+
       const checked = await fetchAndValidateLiveWorld({
         manifest_url: typeof body.manifest_url === "string" ? body.manifest_url : undefined,
         manifest: body.manifest as WorldManifestInput | undefined,
         fetcher: createWorldFetcher(env),
+        allowCrossDomainScreenshots: isCuratedSpotlight,
       });
       if (!checked.ok) return jsonResp({ ok: false, errors: checked.errors }, 400);
 
-      // Genesis placement hints are honored ONLY when accompanied by valid curator key
-      let meta: { is_genesis?: boolean; genesis_ring?: number | null; genesis_slot?: number | null } | undefined;
-      const key = request.headers.get("X-Curator-Key") || "";
-      if (env.CURATOR_KEY && key === env.CURATOR_KEY && body.genesis_ring) {
+      // Genesis and curated spotlight placement hints are honored ONLY when accompanied by valid curator key
+      let meta:
+        | { is_genesis?: boolean; is_curated?: boolean; genesis_ring?: number | null; genesis_slot?: number | null }
+        | undefined;
+      if (hasCuratorKey && (body.genesis_ring || isCuratedSpotlight)) {
         meta = {
-          is_genesis: true,
-          genesis_ring: Number(body.genesis_ring) || null,
+          is_genesis: !isCuratedSpotlight && Boolean(body.genesis_ring),
+          is_curated: isCuratedSpotlight ? true : undefined,
+          genesis_ring: body.genesis_ring !== undefined ? Number(body.genesis_ring) || null : null,
           genesis_slot: body.genesis_slot !== undefined ? Number(body.genesis_slot) : null,
         };
       }

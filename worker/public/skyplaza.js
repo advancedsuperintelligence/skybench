@@ -206,6 +206,8 @@ function makeLabelTexture(world) {
     ? `DISPUTED · PROVING RIM · ${sz}`
     : isProving
     ? `PROVING RIM · ${sz} · ${eng}`
+    : world.is_curated
+    ? `SPOTLIGHT · RING ${world.ring} · ${world.cardinal_label} · ${sz}`
     : `RING ${world.ring} · ${world.cardinal_label} · ${sz} · ${eng}`;
   g.fillStyle = world.playable ? (isProving ? "#6ef4ff" : "#ffd47a") : "#9aa8c7";
   g.font = "700 19px system-ui, -apple-system, sans-serif";
@@ -526,6 +528,15 @@ function renderInspectCard(w) {
         .join("")}</div>`
     : "";
 
+  const curatedBadge = w.is_curated ? `<span class="badge curated">CURATED SPOTLIGHT</span>` : "";
+  const licenseBadge = w.license_spdx ? `<span class="badge">License: ${escapeHtml(w.license_spdx)}</span>` : "";
+  const shotNoteText = w.is_curated
+    ? `Screenshots captured from live gameplay on the creator's hosted demo.`
+    : `Screenshots submitted by the builder as real gameplay.`;
+  const curatedFooterHtml = w.is_curated
+    ? `<div class="curated-footer">Curated community spotlight (not author-submitted). Are you the creator? Claim or remove: <a href="mailto:advancedsuperintelligence@gmail.com">advancedsuperintelligence@gmail.com</a></div>`
+    : "";
+
   inspectCard.innerHTML = `
     <div class="inspect-head">
       <div>
@@ -535,11 +546,11 @@ function renderInspectCard(w) {
       <button class="btn" id="close-inspect" aria-label="Close">&#10005;</button>
     </div>
     <div class="badges">
-      ${rankBadge}${sizeBadge}${w.streams_more_content ? `<span class="badge">Streams More</span>` : ""}${statusBadge}
+      ${curatedBadge}${rankBadge}${sizeBadge}${licenseBadge}${w.streams_more_content ? `<span class="badge">Streams More</span>` : ""}${statusBadge}
     </div>
     <img class="inspect-img" id="ic-hero-img" src="${escapeHtml(heroShot.url)}" alt="${escapeHtml(heroShot.caption || w.title)}" title="Click to enlarge">
     ${stripHtml}
-    <div class="shot-note">Screenshots submitted by the builder as real gameplay. <a href="#" id="ic-report-mismatch">Report if they do not match</a>.</div>
+    <div class="shot-note">${shotNoteText} <a href="#" id="ic-report-mismatch">Report if they do not match</a>.</div>
     <p style="font-size:12.5px;color:var(--text);margin-bottom:6px;">${escapeHtml(w.tagline)}</p>
     <div class="prov-grid">
       <div><span>AI Company</span><b>${escapeHtml(w.ai_company)}</b></div>
@@ -547,9 +558,11 @@ function renderInspectCard(w) {
       <div><span>Thinking Level</span><b>${escapeHtml(w.thinking_level)}</b></div>
       <div><span>Release</span><b>${escapeHtml(w.release_version)}</b></div>
       <div><span>Engine</span><b>${escapeHtml(w.engine || "WebGL")}</b></div>
-      <div><span>Builder</span><b>@${escapeHtml(w.builder_handle)}</b></div>
+      <div><span>${w.is_curated ? "Creator" : "Builder"}</span><b>@${escapeHtml(w.builder_handle)}</b></div>
       <div><span>Votes / Plays</span><b id="ic-vp">${fmtVotesPlays(w.votes_count, w.plays_count)}</b></div>
       <div><span>Efficiency</span><b>${w.efficiency_score} pts/10MB</b></div>
+      ${w.source_repo_url ? `<div><span>Source / Repo</span><b><a href="${escapeHtml(w.source_repo_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(w.source_repo_url.replace(/^https?:\/\//, ""))}</a></b></div>` : ""}
+      ${w.license_spdx ? `<div><span>License</span><b>${escapeHtml(w.license_spdx)}</b></div>` : ""}
     </div>
     <div class="dl-note">This world downloads about <b>${sizeStr}</b> from its creator's site.${w.streams_more_content && w.streaming_note ? ` ${escapeHtml(w.streaming_note)}` : ""}</div>
     <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;"><b>Controls:</b> ${escapeHtml(w.controls_hint)}</div>
@@ -560,10 +573,12 @@ function renderInspectCard(w) {
       <button class="btn" id="btn-vote" ${w.playable ? "" : "disabled"}>&#9650; Upvote (${w.votes_count})</button>
     </div>
     <div class="inspect-actions">
+      ${w.is_curated ? `<a class="btn primary" href="${escapeHtml(w.world_url)}" target="_blank" rel="noopener noreferrer">&#8599; Open Original Site</a>` : `<a class="btn" href="${escapeHtml(w.world_url)}" target="_blank" rel="noopener noreferrer">&#8599; Host URL</a>`}
+      ${w.source_repo_url ? `<a class="btn" href="${escapeHtml(w.source_repo_url)}" target="_blank" rel="noopener noreferrer">Source / Repo &#8599;</a>` : ""}
       ${w.video_url ? `<a class="btn" href="${escapeHtml(w.video_url)}" target="_blank" rel="noopener noreferrer">&#9654; Watch Demo Clip</a>` : ""}
       <button class="btn" id="btn-ping">Ping Host</button>
-      <a class="btn" href="${escapeHtml(w.world_url)}" target="_blank" rel="noopener noreferrer">&#8599; Host URL</a>
     </div>
+    ${curatedFooterHtml}
     <div id="ping-msg" style="font-size:11.5px;color:var(--muted);margin-top:8px;"></div>
   `;
   inspectCard.classList.add("open");
@@ -642,6 +657,28 @@ function openPortalOverlay(w) {
   document.getElementById("portal-title").textContent = w.title;
   document.getElementById("portal-badges").textContent = `${sz} · ${w.engine || "3D WebGL"} · ${w.ai_company} ${w.model_name} (${w.thinking_level})`;
   document.getElementById("portal-vote").textContent = `▲ Upvote (${w.votes_count})`;
+  const curBadgeEl = document.getElementById("portal-curated-badge");
+  if (curBadgeEl) curBadgeEl.style.display = w.is_curated ? "inline-flex" : "none";
+  const curStripEl = document.getElementById("portal-curated-strip");
+  if (curStripEl) curStripEl.style.display = w.is_curated ? "block" : "none";
+  const licEl = document.getElementById("portal-license");
+  if (licEl) {
+    if (w.license_spdx) {
+      licEl.textContent = `License: ${w.license_spdx}`;
+      licEl.style.display = "inline-flex";
+    } else {
+      licEl.style.display = "none";
+    }
+  }
+  const repoEl = document.getElementById("portal-repo");
+  if (repoEl) {
+    if (w.source_repo_url) {
+      repoEl.href = w.source_repo_url;
+      repoEl.style.display = "inline-flex";
+    } else {
+      repoEl.style.display = "none";
+    }
+  }
   const clipEl = document.getElementById("portal-clip");
   if (w.video_url) {
     clipEl.href = w.video_url;
@@ -649,7 +686,12 @@ function openPortalOverlay(w) {
   } else {
     clipEl.style.display = "none";
   }
-  document.getElementById("portal-direct").href = w.world_url;
+  const directEl = document.getElementById("portal-direct");
+  if (directEl) {
+    directEl.href = w.world_url;
+    directEl.textContent = w.is_curated ? "Open Original Site ↗" : "Open Direct ↗";
+    directEl.classList.toggle("primary", Boolean(w.is_curated));
+  }
 
   portalFrame.src = w.world_url;
   portalOverlay.classList.add("open");
