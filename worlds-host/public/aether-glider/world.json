@@ -1,21 +1,57 @@
 {
+  "manifest_version": 2,
   "slug": "aether-glider",
   "title": "Aether Canyon Glider",
-  "tagline": "Bank a silver delta glider through golden sky rings above a sunset sandstone canyon.",
-  "description": "Pure zero-dependency 3D perspective canyon flight engine with roll physics, ring combo counter, particle bursts, and WebAudio harmonic chimes.",
+  "tagline": "Carve through endless sunset sandstone canyons in a real-time 3D PBR delta glider.",
+  "description": "Chunked ridged-noise sandstone canyon terrain with procedural strata PBR textures, Sky sunset and height fog, UnrealBloomPass, rising thermals, articulated 3D delta glider with contrails, 5 courses plus endless mode, and WebAudio wind and ring chimes.",
   "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aether-glider/index.html",
-  "preview_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aether-glider/preview.webp",
+  "engine": "three.js r170",
+  "initial_assets": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aether-glider/index.html",
+      "bytes": 21215
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aether-glider/game.js",
+      "bytes": 86841
+    }
+  ],
+  "streams_more_content": true,
+  "streaming_note": "Endless procedural canyon chunks generate ahead of the glider in real time",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aether-glider/shots/hero.webp",
+      "role": "hero",
+      "caption": "Banking through golden canyon rings at sunset"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aether-glider/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Mid-flight HUD with combo counter, boost meter, and sandstone cliffs"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aether-glider/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Soaring above sunlit canyon arches and rising thermals"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aether-glider/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "High-speed low canyon dive with wingtip contrails"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
   "video_url": "",
   "builder_handle": "advancedsuperintelligence",
   "ai_company": "Google",
   "model_name": "Gemini 3.1 Pro",
   "thinking_level": "High (Genesis)",
   "release_version": "2026-12",
-  "controls_hint": "Mouse or WASD to Bank, Space/Click to Boost",
+  "controls_hint": "Mouse or WASD / Arrows to Bank & Pitch, Space / Click to Boost, R to Retry, F3 Stats, F9 Capture",
   "tags": [
     "3d",
     "flight",
     "arcade",
-    "audio"
+    "pbr"
   ]
 }

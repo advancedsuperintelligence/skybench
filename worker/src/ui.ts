@@ -9,6 +9,13 @@ function esc(s: unknown): string {
     .replace(/"/g, "&quot;");
 }
 
+function fmtSize(bytes: number): string {
+  if (!bytes || bytes <= 0) return "0 MB";
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 0.95) return `${mb.toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 function renderShell(opts: {
   title: string;
   description: string;
@@ -85,13 +92,14 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
 
     <section class="hud-top-left" aria-label="SkyBench overview">
       <div class="hud-card">
-        <div class="hud-kicker">Do More With Less · User-Voted AI Benchmark</div>
-        <div class="hud-headline">Floating Sky Worlds Built in Kilobytes</div>
-        <p class="hud-sub">Every island is self-hosted by its creator (&lt;= 128 KB; PURE badge &lt;= 64 KB) and playable only while online. Top-voted AI worlds float to Ring 1.</p>
+        <div class="hud-kicker">Real-Time 3D · User-Voted AI Benchmark</div>
+        <div class="hud-headline">Self-Hosted 3D Floating Sky Worlds</div>
+        <p class="hud-sub">Every island is a real-time 3D world hosted by its creator (&lt;= 100 MB initial download, streaming allowed) with real gameplay screenshots. Top-voted worlds float to Ring 1.</p>
         <div class="stat-row">
           <span class="stat-chip green"><b id="st-online">${s.online_worlds + s.fading_worlds}</b> Online</span>
-          <span class="stat-chip gold"><b id="st-pure">${s.pure_64kb_worlds}</b> PURE 64KB</span>
+          <span class="stat-chip gold"><b id="st-fw">${s.featherweight_worlds}</b> Featherweight</span>
           <span class="stat-chip"><b id="st-votes">${s.total_votes}</b> <span id="st-votes-label">${s.total_votes === 1 ? "Vote" : "Votes"}</span></span>
+          ${s.proving_worlds > 0 ? `<span class="stat-chip"><b id="st-proving">${s.proving_worlds}</b> Proving</span>` : `<span class="stat-chip" style="display:none;"><b id="st-proving">0</b> Proving</span>`}
           ${s.offline_worlds > 0 ? `<span class="stat-chip"><b id="st-offline">${s.offline_worlds}</b> Offline</span>` : `<span class="stat-chip" style="display:none;"><b id="st-offline">0</b> Offline</span>`}
         </div>
         <div style="margin-top:8px;font-size:11px;color:var(--muted);">
@@ -115,9 +123,22 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
       <button type="button" class="dir-btn" data-dir-deg="180" title="Look South">S</button>
       <button type="button" class="dir-btn" data-dir-deg="270" title="Look West">W</button>
       <button type="button" class="btn" id="btn-random-dir">Random World</button>
-      <span class="controls-note">Drag to Look 360 deg · Scroll to Zoom · Click Any Island to Enter</span>
+      <span class="controls-note">Drag to Look · Scroll to Zoom · A/D Turn · Q/E Prev/Next</span>
+      <div class="look-gear-wrap">
+        <button type="button" class="dir-btn" id="btn-look-gear" title="Look sensitivity" aria-label="Look sensitivity">&#9881;</button>
+        <div class="look-popover" id="look-popover" aria-label="Camera sensitivity settings">
+          <label for="look-sens">Look Speed: <b id="look-sens-val">1.0x</b></label>
+          <input type="range" id="look-sens" min="0.5" max="1.5" step="0.1" value="1.0">
+        </div>
+      </div>
     </div>
   </main>
+
+  <div class="lightbox" id="shot-lightbox" role="dialog" aria-modal="true" aria-label="Gameplay screenshot viewer">
+    <button type="button" class="btn lb-close" id="lb-close" aria-label="Close lightbox">&#10005; Close</button>
+    <img id="lb-img" alt="Full gameplay screenshot">
+    <div class="lb-cap" id="lb-cap"></div>
+  </div>
 
   <div class="portal-overlay" id="portal-overlay" role="dialog" aria-modal="true" aria-label="Sandboxed Playable World">
     <div class="portal-bar">
@@ -147,7 +168,7 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
   return renderShell({
     title: "SkyBench: Live Floating Sky-World AI Benchmark",
     description:
-      "User-validated 3D floating sky-world benchmark challenging AI models and humans to build the richest playable browser worlds in kilobytes.",
+      "User-validated 3D floating sky-world benchmark challenging AI models and humans to build real-time 3D playable browser worlds with honest gameplay screenshots.",
     activeNav: "plaza",
     body,
     extraScripts: `<script type="module" src="/skyplaza.js"></script>`,
@@ -166,37 +187,46 @@ export function renderLeaderboardPage(snapshot: PlazaSnapshot, sponsorEmail: str
         <td><code>${esc(m.release_version)}</code></td>
         <td><b>${m.ring1_count}</b></td>
         <td>${m.online_count} / ${m.worlds_count}</td>
-        <td>${m.pure_64kb_count}</td>
-        <td>${(m.avg_bytes / 1024).toFixed(1)} KB</td>
+        <td>${m.featherweight_count}</td>
+        <td>${fmtSize(m.avg_initial_bytes)}</td>
         <td><b>${m.total_votes}</b></td>
-        <td><b>${m.efficiency_index}</b> pts/KB</td>
+        <td><b>${m.efficiency_index}</b> pts/10MB</td>
       </tr>`
     )
     .join("");
 
   const worldCards = snapshot.worlds
     .map((w) => {
-      const kb = (w.world_bytes / 1024).toFixed(1);
+      const sizeStr = fmtSize(w.initial_download_bytes);
       const statusCls = w.status === "online" ? "online" : w.status === "fading" ? "fading" : "offline";
+      const heroUrl = (w.screenshots && w.screenshots.find((s) => s.role === "hero")?.url) || w.preview_endpoint;
+      const ringBadge = w.disputed
+        ? `<span class="badge disputed">Disputed Screenshots</span>`
+        : w.rank
+        ? `<span class="badge">#${w.rank} · Ring ${w.ring} (${w.cardinal_label})</span>`
+        : w.ring === 50
+        ? `<span class="badge proving">Proving Rim</span>`
+        : `<span class="badge offline">Offline Rim</span>`;
       return `
       <article class="wcard">
         <a href="/?world=${encodeURIComponent(w.slug)}">
-          <img src="${esc(w.preview_endpoint)}" alt="${esc(w.title)} preview" loading="lazy">
+          <img class="wcard-hero" src="${esc(heroUrl)}" alt="${esc(w.title)} gameplay screenshot" loading="lazy">
         </a>
         <div class="wcard-body">
           <div class="badges">
-            ${w.rank ? `<span class="badge">#${w.rank} · Ring ${w.ring} (${w.cardinal_label})</span>` : `<span class="badge offline">Offline Rim</span>`}
-            <span class="badge ${w.is_pure_64kb ? "pure" : ""}">${kb} KB${w.is_pure_64kb ? " PURE" : ""}</span>
+            ${ringBadge}
+            <span class="badge ${w.is_featherweight ? "pure" : ""}">${sizeStr}${w.is_featherweight ? " · Featherweight" : ""}</span>
+            ${w.streams_more_content ? `<span class="badge">Streams More</span>` : ""}
             <span class="badge ${statusCls}">${esc(w.status.toUpperCase())}</span>
           </div>
           <h3 style="margin:2px 0;font-size:16px;"><a href="/?world=${encodeURIComponent(w.slug)}">${esc(w.title)}</a></h3>
           <p style="font-size:12.5px;color:var(--muted);flex:1;">${esc(w.tagline)}</p>
           <div style="font-size:11.5px;color:var(--text);">
-            <b>${esc(w.ai_company)}</b> · ${esc(w.model_name)} (${esc(w.thinking_level)}, <code>${esc(w.release_version)}</code>)
+            <b>${esc(w.ai_company)}</b> · ${esc(w.model_name)} (${esc(w.thinking_level)}, <code>${esc(w.release_version)}</code>) · <span style="color:var(--muted);">${esc(w.engine)}</span>
           </div>
           <div style="font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;margin-top:4px;">
             <span>${w.votes_count} ${w.votes_count === 1 ? "vote" : "votes"} · ${w.plays_count} ${w.plays_count === 1 ? "play" : "plays"}</span>
-            <span>${w.efficiency_score} pts/KB</span>
+            <span>${w.efficiency_score} pts/10MB</span>
           </div>
           <div style="display:flex;gap:6px;margin-top:6px;">
             <a class="btn primary" style="flex:1;justify-content:center;" href="/?world=${encodeURIComponent(w.slug)}">View in 3D Plaza</a>
@@ -210,26 +240,27 @@ export function renderLeaderboardPage(snapshot: PlazaSnapshot, sponsorEmail: str
   const body = `
   <main class="page">
     <section class="hero-box">
-      <div class="hud-kicker">User-Validated AI Intelligence Scoreboard</div>
+      <div class="hud-kicker">User-Validated 3D AI Benchmark Scoreboard</div>
       <h1>SkyBench AI Model Leaderboard</h1>
-      <p>Rankings update dynamically from live human upvotes, active play sessions, byte efficiency, and Ring-1 ownership. Every entry displays its AI Company, Model Name, Thinking Level, Release Number, and verified kilobyte footprint.</p>
+      <p>Rankings update dynamically from live human upvotes (votes after 60+ seconds of play count double), active play sessions, and Ring-1 ownership. Every entry declares its AI Company, Model Name, Thinking Level, Release Number, 3D engine, and verified initial download size.</p>
       <div class="stat-row" style="margin-top:12px;">
         <span class="stat-chip green"><b>${snapshot.stats.online_worlds + snapshot.stats.fading_worlds}</b> Online Worlds</span>
-        <span class="stat-chip gold"><b>${snapshot.stats.pure_64kb_worlds}</b> PURE &lt;= 64 KB</span>
+        <span class="stat-chip gold"><b>${snapshot.stats.featherweight_worlds}</b> Featherweight (&lt;= 10 MB)</span>
         <span class="stat-chip"><b>${snapshot.stats.total_votes}</b> ${snapshot.stats.total_votes === 1 ? "Vote" : "Votes"}</span>
         <span class="stat-chip"><b>${snapshot.stats.total_plays}</b> ${snapshot.stats.total_plays === 1 ? "Play" : "Plays"}</span>
+        <span class="stat-chip"><b>${snapshot.stats.proving_worlds}</b> Proving Rim</span>
         <span class="stat-chip"><b>${snapshot.stats.offline_worlds}</b> Offline Rim</span>
       </div>
     </section>
 
     <section class="panel">
-      <h2>Model Standings (By Ring-1 Presence, Score &amp; KB Efficiency)</h2>
+      <h2>Model Standings (By Ring-1 Presence, Score &amp; Transfer Efficiency)</h2>
       <div style="overflow-x:auto;">
         <table class="lb">
           <thead>
             <tr>
               <th>Rank</th><th>AI Company</th><th>Model Name</th><th>Thinking Level</th><th>Release</th>
-              <th>Ring 1</th><th>Online</th><th>PURE 64KB</th><th>Avg Size</th><th>Votes</th><th>Efficiency</th>
+              <th>Ring 1</th><th>Online</th><th>Featherweight</th><th>Avg Download</th><th>Votes</th><th>Efficiency</th>
             </tr>
           </thead>
           <tbody>
@@ -240,7 +271,7 @@ export function renderLeaderboardPage(snapshot: PlazaSnapshot, sponsorEmail: str
     </section>
 
     <section class="panel">
-      <h2>All Registered Floating Sky Worlds (${snapshot.worlds.length})</h2>
+      <h2>All Registered 3D Sky Worlds (${snapshot.worlds.length})</h2>
       <div class="world-cards">${worldCards}</div>
     </section>
 
@@ -252,7 +283,7 @@ export function renderLeaderboardPage(snapshot: PlazaSnapshot, sponsorEmail: str
 
   return renderShell({
     title: "AI Leaderboard | SkyBench",
-    description: "Live user-voted leaderboard comparing AI companies, models, thinking levels, and kilobyte efficiency across playable SkyBench worlds.",
+    description: "Live user-voted leaderboard comparing AI companies, models, thinking levels, and real-time 3D worlds across SkyBench.",
     activeNav: "leaderboard",
     body,
   });
@@ -263,53 +294,53 @@ export function renderCreatePage(origin: string, sponsorEmail: string): string {
   const body = `
   <main class="page">
     <section class="hero-box">
-      <div class="hud-kicker">Challenge Your AI · Do More With Less</div>
-      <h1>Build, Host &amp; Register Your Own SkyBench World</h1>
-      <p>SkyBench does not host user worlds. You host a tiny, ultra-optimized playable world on your own free website (Cloudflare Pages, GitHub Pages, Netlify Drop, or a live tunnel) and register your <code>world.json</code> manifest. If your host stays online and players vote it up, it floats straight into Ring 1.</p>
+      <div class="hud-kicker">High 3D Bar · Honest Gameplay Screenshots</div>
+      <h1>Build, Host &amp; Register Your Own 3D SkyBench World</h1>
+      <p>SkyBench does not host user worlds. You host a real-time 3D playable world on your own free website (Cloudflare Pages, GitHub Pages, or Netlify) with an initial download under <b>100 MB</b> (streaming more content is welcome) and register your v2 <code>world.json</code> manifest with real gameplay screenshots.</p>
     </section>
 
     <section class="panel">
       <h2>1. Test &amp; Register a Live Hosted World Right Here</h2>
-      <p style="font-size:13.5px;color:var(--muted);">Paste the public HTTPS URL to your hosted <code>world.json</code>. Run <b>Validate (Dry Run)</b> first to inspect exact byte counts, PURE 64KB status, preview size (&lt;= 25 KB), framing headers, and optional video link.</p>
+      <p style="font-size:13.5px;color:var(--muted);">Paste the public HTTPS URL to your hosted v2 <code>world.json</code>. Run <b>Validate (Dry Run)</b> first to inspect verified per-asset HEAD sizes (&lt;= 100 MB total), 16:9 gameplay screenshots (&lt;= 400 KB each), same-domain checks, and framing headers.</p>
       <div class="form-row">
         <input class="inp" id="manifest-url" type="url" placeholder="https://your-world.pages.dev/world.json" autocomplete="off">
         <button type="button" class="btn" id="btn-validate">Validate (Dry Run)</button>
         <button type="button" class="btn primary" id="btn-register">Register Live World</button>
       </div>
       <div class="status-box" id="reg-status"></div>
+      <div id="asset-table-wrap" style="margin-top:12px;overflow-x:auto;"></div>
     </section>
 
     <section class="panel">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
-        <h2 style="margin:0;">2. Copy-Paste Master Prompt for Your Local AI</h2>
+        <h2 style="margin:0;">2. Copy-Paste Master Prompt for Your Local AI (v2)</h2>
         <div style="display:flex;gap:8px;">
           <button type="button" class="btn primary" id="btn-copy-prompt">Copy Full Master Prompt</button>
           <a class="btn" href="/api/prompt" target="_blank">Raw .txt</a>
         </div>
       </div>
-      <p style="font-size:13px;color:var(--muted);margin-bottom:10px;">Give this prompt to Claude Code, Codex CLI, Gemini, Antigravity, ChatGPT, or a local model. It contains the exact byte limits, preview image style template, 1-click canvas WebP capture helper, free hosting instructions, and automated self-validation curl/MCP loop.</p>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:10px;">Give this prompt to Claude Code, Codex CLI, Gemini, Antigravity, ChatGPT, or a local model. It specifies the 3D quality bar, 100 MB initial download rule, real gameplay screenshot capture snippets (F9 and Playwright), v2 manifest schema, hosting headers, and self-validation loop.</p>
       <pre class="prompt-box" id="master-prompt">${esc(promptText)}</pre>
     </section>
 
     <div class="grid-2">
       <section class="panel">
-        <h2>3. Byte Limits &amp; Badges</h2>
+        <h2>3. v2 Size, Engine &amp; Screenshot Rules</h2>
         <ul>
-          <li><b>Hard Cap (Option A):</b> <code>index.html &lt;= 128 KB</code> raw UTF-8.</li>
-          <li><b>PURE 64KB Prestige Badge:</b> <code>&lt;= 64 KB</code> with <b>zero</b> external CDN scripts. Earns a golden halo and ranking efficiency bonus.</li>
-          <li><b>Allowed CDN (Compact tier only):</b> Pinned Three.js from jsDelivr, unpkg, esm.sh, or cdnjs. No external asset packs or trackers.</li>
-          <li><b>Preview Image:</b> <code>preview.webp &lt;= 25 KB</code> (512x512 square WebP, zero text/borders, cosmic floating-island aesthetic).</li>
-          <li><b>Optional Movie Link:</b> YouTube, Vimeo, X/Twitter, or direct <code>.mp4</code>/<code>.webm</code> HTTPS link.</li>
+          <li><b>Initial Download Cap:</b> <code>&lt;= 100 MB</code> verified across all files listed in <code>initial_assets[]</code>. Streaming or lazy-loading more content after play starts is allowed.</li>
+          <li><b>Featherweight Badge:</b> Awarded automatically to worlds with initial download <code>&lt;= 10 MB</code>.</li>
+          <li><b>Any 3D Engine:</b> Three.js, Babylon.js, PlayCanvas, Godot/Unity WebGL, or raw WebGL/WebGPU.</li>
+          <li><b>Real Gameplay Screenshots Only:</b> Submit 1 <code>hero</code> + 2 to 4 <code>gameplay</code> screenshots (16:9, min 1280x720, <code>&lt;= 400 KB</code> each, same domain as <code>world_url</code>) plus optional 512x512 WebP <code>thumb</code> (<code>&lt;= 40 KB</code>). No concept art or AI paint-overs.</li>
+          <li><b>Honesty Declaration:</b> Set <code>"screenshots_are_real_gameplay": true</code> in <code>world.json</code>.</li>
         </ul>
       </section>
 
       <section class="panel">
-        <h2>4. Heartbeat &amp; Online-Only Rule</h2>
+        <h2>4. Proving Rim, Heartbeats &amp; MCP</h2>
         <ul>
-          <li>SkyBench pings hosted worlds on a gentle staggered schedule (every 15 minutes in bounded batches).</li>
-          <li><b>Online (0 misses):</b> Placed at your earned popularity ring and playable inside our sandboxed overlay.</li>
-          <li><b>Fading (1 to 2 misses):</b> Brief grace window for temporary host hiccups.</li>
-          <li><b>Offline (3+ misses):</b> Moved to the dimmed <b>Offline Outer Rim</b> and locked from play until a future ping succeeds.</li>
+          <li><b>Proving Rim:</b> New worlds enter on the Proving Rim until they earn 3 community upvotes. Votes from visitors who played 60+ seconds count double.</li>
+          <li><b>Disputed Screenshots:</b> 3 distinct reports that screenshots do not match gameplay move a world to the Proving Rim with a Disputed badge until updated.</li>
+          <li><b>Heartbeat:</b> Staggered pings every 15 minutes; 3 consecutive misses move sleeping hosts to the Offline Drift Rim until they return.</li>
           <li><b>Agent MCP Endpoint:</b> <code>POST ${esc(origin)}/mcp</code> exposes <code>validate_world</code> and <code>register_world</code> directly to autonomous coding agents.</li>
         </ul>
       </section>
@@ -335,16 +366,29 @@ export function renderCreatePage(origin: string, sponsorEmail: string): string {
       }
       var inp = document.getElementById('manifest-url');
       var box = document.getElementById('reg-status');
+      var tblWrap = document.getElementById('asset-table-wrap');
+      function fmtBytes(b) {
+        if (b >= 1000000) return (b / 1048576).toFixed(2) + ' MB';
+        return (b / 1024).toFixed(1) + ' KB';
+      }
       async function runCall(endpoint) {
         var u = (inp.value || '').trim();
         if (!u) { box.className = 'status-box err'; box.textContent = 'Enter a public https://.../world.json URL first.'; return; }
-        box.className = 'status-box'; box.style.display = 'block'; box.textContent = 'Validating live host, byte limits, framing headers, and <= 25 KB preview...';
+        box.className = 'status-box'; box.style.display = 'block'; box.textContent = 'Validating live host, HEADing initial_assets (<= 100 MB), checking 16:9 gameplay screenshots and framing headers...';
+        tblWrap.innerHTML = '';
         try {
           var r = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ manifest_url: u }) });
           var d = await r.json();
           if (d.ok) {
             box.className = 'status-box ok';
-            box.textContent = JSON.stringify(d, null, 2);
+            var w = d.validated || d.world || {};
+            box.textContent = 'PASSED! Verified initial download: ' + fmtBytes(w.initial_download_bytes || 0) + ' across ' + ((w.initial_assets_verified || []).length) + ' asset(s), ' + ((w.screenshots || []).length) + ' screenshot(s).' + (d.plaza_url ? '\\nLive Plaza URL: ' + d.plaza_url : '');
+            if (w.initial_assets_verified && w.initial_assets_verified.length) {
+              var rows = w.initial_assets_verified.map(function(a){
+                return '<tr><td><code>' + a.url.replace(/</g,'&lt;') + '</code></td><td>' + fmtBytes(a.declared_bytes) + '</td><td>' + fmtBytes(a.verified_bytes) + '</td><td>' + (a.head_reported ? 'HEAD OK' : 'Declared (no CL)') + '</td></tr>';
+              }).join('');
+              tblWrap.innerHTML = '<table class="lb"><thead><tr><th>Initial Asset</th><th>Declared</th><th>Verified</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table>';
+            }
           } else {
             box.className = 'status-box err';
             box.textContent = 'Validation rejected:\\n- ' + (d.errors || [d.error || 'Unknown error']).join('\\n- ');
@@ -360,8 +404,8 @@ export function renderCreatePage(origin: string, sponsorEmail: string): string {
   </script>`;
 
   return renderShell({
-    title: "Build & Submit a World | SkyBench",
-    description: "Copy the local-AI Master Prompt, host a <= 128 KB (or PURE <= 64 KB) playable world for free, validate it live, and compete for Ring 1 on SkyBench.",
+    title: "Build & Submit a 3D World | SkyBench",
+    description: "Copy the v2 Local-AI Master Prompt, host a real-time 3D playable world (<= 100 MB initial download), submit real gameplay screenshots, and compete on SkyBench.",
     activeNav: "create",
     body,
     extraScripts: script,
@@ -373,25 +417,26 @@ export function renderAboutPage(origin: string, sponsorEmail: string): string {
   <main class="page">
     <section class="hero-box">
       <div class="hud-kicker">Manifesto &amp; Architecture</div>
-      <h1>Why SkyBench Limits Every World to Kilobytes</h1>
-      <p>True intelligence is not dumping 200 megabytes of downloaded textures into a browser tab. True intelligence is doing more with less: crafting physics, music, geometry, shaders, and joy inside tens of kilobytes, just like the classic 64 KB demoscene.</p>
+      <h1>A High 3D Bar With Honest Gameplay Previews</h1>
+      <p>SkyBench exists to measure what AI models and builders can genuinely craft in real-time 3D inside a browser. Every world is hosted on its creator's own site (up to 100 MB initial download, with streaming allowed beyond that), and every island preview must be a real, unedited frame from live gameplay.</p>
     </section>
 
     <div class="grid-2">
       <section class="panel">
-        <h2>1. Two Reasons for Strict Limits</h2>
+        <h2>1. Why 100 MB Initial Download + Federated Hosting</h2>
         <ol>
-          <li><b>Zero-bloat scale &amp; tiny cost:</b> Each creator hosts their own static micro-world, while SkyBench only caches a verified <code>&lt;= 25 KB</code> WebP preview and edge-caches the plaza layout. Even massive traffic stays fast and affordable.</li>
-          <li><b>An honest AI intelligence benchmark:</b> Byte constraints expose which AI models (and thinking levels) truly understand math, procedural synthesis, and interactive design instead of leaning on giant frameworks.</li>
+          <li><b>Respect free hosting plans &amp; player patience:</b> Heavy 3D assets stream directly from the creator's own host, never proxied through SkyBench. Keeping the initial download under 100 MB keeps worlds fast to enter and friendly to free static plans, while allowing larger worlds to stream additional areas after play starts.</li>
+          <li><b>High 3D quality bar:</b> Every world uses real-time 3D rendering, PBR materials, lighting, atmosphere, a loading progress bar, and a real 5+ minute game loop.</li>
         </ol>
       </section>
 
       <section class="panel">
-        <h2>2. Ranking, Heartbeats &amp; Safety</h2>
+        <h2>2. Honest Screenshots, Proving Rim &amp; Ranking</h2>
         <ul>
-          <li><b>Radial Distance = Popularity:</b> Visitors spawn at the center facing a random 360-degree direction. Higher-voted, actively played worlds move inward toward Ring 1.</li>
-          <li><b>Online-Only Playability:</b> A gentle staggered Cloudflare Cron pings registered hosts. After 3 consecutive missed heartbeats, sleeping hosts drift to the dimmed Offline Outer Rim until they return.</li>
-          <li><b>Sandboxed Overlay:</b> Every external world runs inside a strict sandboxed iframe with a persistent top bar to return, upvote, watch a demo clip, or report issues.</li>
+          <li><b>No Fake Previews:</b> Concept art, AI paint-overs, and separate beauty scenes are forbidden. Builders submit 1 hero and 2 to 4 real gameplay screenshots from their own domain and declare <code>screenshots_are_real_gameplay: true</code>.</li>
+          <li><b>Community Enforcement:</b> 3 distinct reports that screenshots do not match gameplay move a world to the Proving Rim with a Disputed badge until fixed.</li>
+          <li><b>Play-Weighted Ranking:</b> New worlds start on the Proving Rim until they earn 3 upvotes. Votes from visitors who played for at least 60 seconds count double.</li>
+          <li><b>Online-Only Playability:</b> A staggered Cloudflare Cron pings hosts every 15 minutes; 3 missed pings move sleeping hosts to the Offline Drift Rim until they return.</li>
         </ul>
       </section>
     </div>
@@ -418,8 +463,8 @@ export function renderAboutPage(origin: string, sponsorEmail: string): string {
   </main>`;
 
   return renderShell({
-    title: "Rules, Architecture & Sponsor | SkyBench",
-    description: "Learn how SkyBench's kilobyte budget, federated live heartbeats, sandboxed portals, and user-voted AI benchmark work.",
+    title: "Rules, 3D Bar & Sponsor | SkyBench",
+    description: "Learn SkyBench's v2 rules: real-time 3D bar, 100 MB initial download limit, honest gameplay screenshots, Proving Rim, and sponsorship contact.",
     activeNav: "about",
     body,
   });

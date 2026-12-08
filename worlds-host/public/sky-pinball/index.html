@@ -1,163 +1,610 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Clockwork Sky Pinball</title>
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{width:100%;height:100%;overflow:hidden;background:#081414;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#f7eed6;user-select:none}
-canvas{display:block;width:100%;height:100%}
-.hud{position:fixed;top:14px;left:14px;display:flex;gap:10px;z-index:2;pointer-events:none}
-.pill{background:rgba(10,24,22,.8);border:1px solid rgba(242,198,109,.45);padding:7px 13px;border-radius:999px;font-size:13px;font-weight:800}
-.pill b{color:#ffd275}
-.hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(9,20,18,.82);border:1px solid rgba(242,198,109,.3);padding:7px 14px;border-radius:999px;font-size:12px;color:#d6e5dc;pointer-events:none;text-align:center}
-.btn{position:fixed;top:14px;right:14px;background:rgba(242,198,109,.18);color:#ffd275;border:1px solid rgba(242,198,109,.55);padding:7px 13px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;z-index:3}
-</style></head><body>
-<canvas id="c"></canvas>
-<div class="hud">
-  <div class="pill">SCORE <b id="sc">0</b></div>
-  <div class="pill">BEST <b id="hi">0</b></div>
-</div>
-<button class="btn" id="multiBtn">+ Launch Ball</button>
-<div class="hint">Left / Right Arrows (or A / D, or Tap Left / Right Side of Screen) for Brass Flippers · Space for Multiball</div>
-<script>
-const C = document.getElementById('c'), ctx = C.getContext('2d');
-let W = 0, H = 0, DPR = Math.min(2, devicePixelRatio || 1);
-const TW = 440, TH = 680;
-let scx = 1, ox = 0, oy = 0;
-function resize(){
-  W = innerWidth; H = innerHeight; C.width = W * DPR; C.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  scx = Math.min((W - 30) / TW, (H - 80) / TH);
-  ox = (W - TW * scx) * 0.5; oy = (H - TH * scx) * 0.5;
-}
-resize(); addEventListener('resize', resize);
-
-let score = 0, best = 0, leftDown = false, rightDown = false;
-let lAng = 0.42, rAng = Math.PI - 0.42;
-const bumpers = [
-  { x: 145, y: 185, r: 28, glow: 0, pts: 150, col: '#ff5277' },
-  { x: 295, y: 185, r: 28, glow: 0, pts: 150, col: '#ff5277' },
-  { x: 220, y: 265, r: 32, glow: 0, pts: 250, col: '#3ef2c6' },
-  { x: 120, y: 345, r: 22, glow: 0, pts: 100, col: '#ffd275' },
-  { x: 320, y: 345, r: 22, glow: 0, pts: 100, col: '#ffd275' },
-];
-const walls = [
-  [35, 480, 130, 565], [405, 480, 310, 565],
-  [35, 110, 35, 480], [405, 110, 405, 480],
-  [35, 110, 120, 35], [120, 35, 320, 35], [320, 35, 405, 110]
-];
-const balls = [];
-function spawnBall() {
-  if (balls.length >= 5) return;
-  balls.push({ x: 365, y: 125, vx: -5 - Math.random() * 4, vy: -3 - Math.random() * 4, r: 11, trail: [] });
-}
-spawnBall();
-document.getElementById('multiBtn').onclick = spawnBall;
-
-addEventListener('keydown', e => {
-  if (e.code === 'ArrowLeft' || e.code === 'KeyA') leftDown = true;
-  if (e.code === 'ArrowRight' || e.code === 'KeyD') rightDown = true;
-  if (e.code === 'Space') spawnBall();
-});
-addEventListener('keyup', e => {
-  if (e.code === 'ArrowLeft' || e.code === 'KeyA') leftDown = false;
-  if (e.code === 'ArrowRight' || e.code === 'KeyD') rightDown = false;
-});
-C.addEventListener('pointerdown', e => { if (e.clientX < W * 0.5) leftDown = true; else rightDown = true; });
-addEventListener('pointerup', () => { leftDown = false; rightDown = false; });
-
-function collideSeg(b, x1, y1, x2, y2, boost = 0) {
-  const dx = x2 - x1, dy = y2 - y1, len2 = dx * dx + dy * dy;
-  let u = ((b.x - x1) * dx + (b.y - y1) * dy) / len2;
-  u = Math.max(0, Math.min(1, u));
-  const cx = x1 + u * dx, cy = y1 + u * dy;
-  const dist = Math.hypot(b.x - cx, b.y - cy);
-  if (dist < b.r + 4 && dist > 0.001) {
-    const nx = (b.x - cx) / dist, ny = (b.y - cy) / dist;
-    b.x = cx + nx * (b.r + 4.2); b.y = cy + ny * (b.r + 4.2);
-    const vn = b.vx * nx + b.vy * ny;
-    if (vn < 0) {
-      b.vx -= 1.82 * vn * nx; b.vy -= 1.82 * vn * ny;
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Clockwork Sky Pinball</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
     }
-    if (boost > 0) { b.vy -= boost; b.vx += nx * boost * 0.35; }
   }
-}
+  </script>
+  <style>
+    :root {
+      --brass-light: #f0cf85;
+      --brass-mid: #c8963e;
+      --brass-dark: #6f4e1c;
+      --emerald-deep: #072219;
+      --emerald-glow: #29e39d;
+      --ruby-glow: #ff3c5c;
+      --amber-dmd: #ffad33;
+      --walnut: #23140c;
+      --glass-bg: rgba(11, 24, 19, 0.72);
+    }
 
-function step() {
-  const prevL = lAng, prevR = rAng;
-  lAng += ((leftDown ? -0.55 : 0.42) - lAng) * 0.38;
-  rAng += ((rightDown ? Math.PI + 0.55 : Math.PI - 0.42) - rAng) * 0.38;
-  const lVel = Math.max(0, prevL - lAng) * 28, rVel = Math.max(0, rAng - prevR) * 28;
-  const lx1 = 130, ly1 = 565, lx2 = lx1 + Math.cos(lAng) * 76, ly2 = ly1 + Math.sin(lAng) * 76;
-  const rx1 = 310, ry1 = 565, rx2 = rx1 + Math.cos(rAng) * 76, ry2 = ry1 + Math.sin(rAng) * 76;
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
 
-  for (let i = balls.length - 1; i >= 0; i--) {
-    const b = balls[i];
-    b.vy += 0.27; b.x += b.vx; b.y += b.vy;
-    b.vx *= 0.998; b.vy *= 0.998;
-    for (const w of walls) collideSeg(b, w[0], w[1], w[2], w[3]);
-    collideSeg(b, lx1, ly1, lx2, ly2, lVel);
-    collideSeg(b, rx1, ry1, rx2, ry2, rVel);
-    for (const m of bumpers) {
-      const dx = b.x - m.x, dy = b.y - m.y, d = Math.hypot(dx, dy);
-      if (d < b.r + m.r && d > 0.001) {
-        const nx = dx / d, ny = dy / d;
-        b.x = m.x + nx * (b.r + m.r + 1); b.y = m.y + ny * (b.r + m.r + 1);
-        b.vx = nx * 11.5; b.vy = ny * 11.5;
-        m.glow = 1; score += m.pts; best = Math.max(best, score);
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #14222c;
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      color: #f8ecd4;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* Loading Overlay */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 38%, #183a30 0%, #0b1915 62%, #060c0a 100%);
+      transition: opacity 0.65s ease, visibility 0.65s ease;
+    }
+
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-gear {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      border: 5px dashed var(--brass-light);
+      box-shadow: 0 0 28px rgba(240, 207, 133, 0.35), inset 0 0 18px rgba(41, 227, 157, 0.25);
+      animation: spinGear 3.2s linear infinite;
+      margin-bottom: 18px;
+      position: relative;
+    }
+
+    .loader-gear::after {
+      content: "";
+      position: absolute;
+      inset: 14px;
+      border-radius: 50%;
+      border: 3px solid var(--emerald-glow);
+      box-shadow: 0 0 12px rgba(41, 227, 157, 0.6);
+    }
+
+    @keyframes spinGear {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .loader-title {
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--brass-light);
+      text-shadow: 0 2px 14px rgba(200, 150, 62, 0.5);
+      margin-bottom: 6px;
+      text-align: center;
+      padding: 0 16px;
+    }
+
+    .loader-sub {
+      font-size: 0.85rem;
+      letter-spacing: 0.08em;
+      color: #a9cdb9;
+      margin-bottom: 18px;
+    }
+
+    .loader-bar-wrap {
+      width: min(300px, 76vw);
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(240, 207, 133, 0.35);
+      overflow: hidden;
+    }
+
+    #loader-bar {
+      width: 10%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--brass-mid), var(--brass-light), var(--emerald-glow));
+      transition: width 0.25s ease;
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel {
+      pointer-events: auto;
+      background: var(--glass-bg);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(240, 207, 133, 0.42);
+      border-radius: 12px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 240, 200, 0.16);
+    }
+
+    .score-panel {
+      padding: 10px 14px;
+      min-width: 240px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+
+    .brand-title {
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--brass-light);
+    }
+
+    .mode-pill {
+      font-size: 0.65rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      background: rgba(255, 173, 51, 0.18);
+      color: var(--amber-dmd);
+      border: 1px solid rgba(255, 173, 51, 0.45);
+    }
+
+    .mode-pill.live {
+      background: rgba(41, 227, 157, 0.16);
+      color: var(--emerald-glow);
+      border-color: rgba(41, 227, 157, 0.45);
+    }
+
+    .score-value {
+      font-family: ui-monospace, 'Cascadia Mono', 'Consolas', monospace;
+      font-size: 1.75rem;
+      font-weight: 800;
+      line-height: 1.05;
+      color: #ffcf6e;
+      text-shadow: 0 0 14px rgba(255, 173, 51, 0.42);
+      letter-spacing: 0.04em;
+    }
+
+    .meta-row {
+      display: flex;
+      gap: 12px;
+      margin-top: 6px;
+      font-size: 0.74rem;
+      color: #d3e6da;
+    }
+
+    .meta-row strong {
+      color: var(--brass-light);
+      font-weight: 700;
+    }
+
+    .mission-bar {
+      margin-top: 7px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(240, 207, 133, 0.2);
+      font-size: 0.74rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: #a9e9cb;
+    }
+
+    .mission-tag {
+      color: var(--emerald-glow);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-size: 0.68rem;
+    }
+
+    .controls-cluster {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      background: var(--glass-bg);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #f8ecd4;
+      border: 1px solid rgba(240, 207, 133, 0.44);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(34, 62, 49, 0.85);
+      border-color: var(--brass-light);
+    }
+
+    .hud-btn:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .hud-btn.primary {
+      background: linear-gradient(135deg, #c8963e, #e5b962);
+      color: #1c1008;
+      border-color: #ffe3a3;
+      box-shadow: 0 0 18px rgba(240, 207, 133, 0.4);
+    }
+
+    .hud-btn.primary:hover {
+      background: linear-gradient(135deg, #daa74d, #f6cc75);
+    }
+
+    /* Bottom-Center Banner / Attract CTA / Game Over (keeps playfield unobstructed) */
+    #center-overlay {
+      position: fixed;
+      left: 50%;
+      bottom: 66px;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    #callout-banner {
+      padding: 8px 20px;
+      border-radius: 999px;
+      background: rgba(16, 26, 21, 0.86);
+      border: 1px solid var(--amber-dmd);
+      color: #ffd57a;
+      font-weight: 900;
+      font-size: 1.15rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      text-shadow: 0 0 14px rgba(255, 173, 51, 0.65);
+      box-shadow: 0 0 28px rgba(255, 173, 51, 0.28);
+      opacity: 0;
+      transform: scale(0.86);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #callout-banner.show {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    #attract-cta {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 16px 24px;
+      text-align: center;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    #attract-cta.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px) scale(0.96);
+      display: none;
+    }
+
+    .cta-heading {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--brass-light);
+    }
+
+    .cta-sub {
+      font-size: 0.82rem;
+      color: #cde6d8;
+      max-width: 310px;
+      line-height: 1.4;
+    }
+
+    .cta-btn {
+      cursor: pointer;
+      padding: 11px 28px;
+      border-radius: 999px;
+      border: 1px solid #ffe7ad;
+      background: linear-gradient(135deg, #c99233, #f3ca72);
+      color: #1a0f07;
+      font-weight: 900;
+      font-size: 0.92rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      box-shadow: 0 6px 24px rgba(235, 182, 82, 0.45);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .cta-btn:hover {
+      transform: translateY(-1px) scale(1.03);
+      box-shadow: 0 8px 28px rgba(245, 200, 102, 0.62);
+    }
+
+    /* Bottom Touch & Desktop Controls */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .touch-pad {
+      pointer-events: auto;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .flip-btn {
+      cursor: pointer;
+      min-width: 96px;
+      height: 58px;
+      padding: 0 18px;
+      border-radius: 14px;
+      border: 2px solid rgba(240, 207, 133, 0.65);
+      background: linear-gradient(180deg, rgba(28, 52, 42, 0.82), rgba(11, 24, 19, 0.9));
+      color: var(--brass-light);
+      font-weight: 800;
+      font-size: 0.82rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 240, 200, 0.2);
+      touch-action: none;
+      transition: transform 0.06s ease, background 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .flip-btn.pressed,
+    .flip-btn:active {
+      transform: scale(0.95);
+      background: linear-gradient(180deg, rgba(200, 150, 62, 0.85), rgba(111, 78, 28, 0.95));
+      color: #190e06;
+      box-shadow: 0 0 22px rgba(240, 207, 133, 0.55);
+    }
+
+    .launch-btn {
+      min-width: 88px;
+      border-color: rgba(41, 227, 157, 0.65);
+      color: #9bf7d2;
+    }
+
+    .launch-btn.pressed,
+    .launch-btn:active {
+      background: linear-gradient(180deg, rgba(41, 227, 157, 0.85), rgba(16, 118, 79, 0.95));
+      color: #051c13;
+      box-shadow: 0 0 22px rgba(41, 227, 157, 0.55);
+    }
+
+    .nudge-btn {
+      min-width: 68px;
+      height: 44px;
+      font-size: 0.72rem;
+    }
+
+    .key-hint-bar {
+      font-size: 0.72rem;
+      color: rgba(232, 242, 236, 0.82);
+      background: rgba(9, 20, 16, 0.65);
+      border: 1px solid rgba(240, 207, 133, 0.25);
+      border-radius: 999px;
+      padding: 6px 14px;
+      backdrop-filter: blur(8px);
+      text-align: center;
+    }
+
+    .key-hint-bar kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(240, 207, 133, 0.16);
+      border: 1px solid rgba(240, 207, 133, 0.35);
+      color: var(--brass-light);
+      font-family: ui-monospace, monospace;
+      font-size: 0.68rem;
+      margin: 0 1px;
+    }
+
+    /* F3 Stats Panel */
+    #stats-panel {
+      position: fixed;
+      left: 14px;
+      bottom: 84px;
+      z-index: 30;
+      display: none;
+      padding: 10px 12px;
+      font-family: ui-monospace, 'Cascadia Mono', monospace;
+      font-size: 0.74rem;
+      line-height: 1.5;
+      color: #a9f4d3;
+      min-width: 190px;
+    }
+
+    #stats-panel.visible {
+      display: block;
+    }
+
+    /* Plunger Power Bar */
+    #plunger-meter-wrap {
+      position: fixed;
+      right: 18px;
+      bottom: 92px;
+      z-index: 24;
+      width: 16px;
+      height: 110px;
+      border-radius: 999px;
+      background: rgba(8, 19, 15, 0.78);
+      border: 1px solid rgba(240, 207, 133, 0.5);
+      padding: 2px;
+      display: flex;
+      align-items: flex-end;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      pointer-events: none;
+    }
+
+    #plunger-meter-wrap.visible {
+      opacity: 1;
+    }
+
+    #plunger-meter-fill {
+      width: 100%;
+      height: 0%;
+      border-radius: 999px;
+      background: linear-gradient(0deg, #29e39d, #f0cf85, #ff4757);
+      transition: height 0.04s linear;
+    }
+
+    @media (max-width: 760px) {
+      .key-hint-bar {
+        display: none;
+      }
+      .score-panel {
+        min-width: 185px;
+        padding: 8px 10px;
+      }
+      .score-value {
+        font-size: 1.38rem;
+      }
+      .flip-btn {
+        min-width: 82px;
+        height: 62px;
+        padding: 0 12px;
       }
     }
-    b.trail.push([b.x, b.y]); if (b.trail.length > 14) b.trail.shift();
-    if (b.y > TH + 30) {
-      balls.splice(i, 1);
-      if (balls.length === 0) { score = 0; spawnBall(); }
-    }
-  }
-  for (const m of bumpers) m.glow = Math.max(0, m.glow - 0.06);
-}
+  </style>
+</head>
+<body>
+  <canvas id="viewport"></canvas>
 
-function loop() {
-  requestAnimationFrame(loop);
-  step(); step();
+  <div id="loading-screen">
+    <div class="loader-gear"></div>
+    <div class="loader-title">Clockwork Sky Pinball</div>
+    <div class="loader-sub" id="loader-status">Forging brass gears &amp; walnut cabinet...</div>
+    <div class="loader-bar-wrap">
+      <div id="loader-bar"></div>
+    </div>
+  </div>
 
-  ctx.fillStyle = '#071414'; ctx.fillRect(0, 0, W, H);
-  ctx.save(); ctx.translate(ox, oy); ctx.scale(scx, scx);
+  <div id="hud">
+    <div class="hud-top">
+      <div class="panel score-panel">
+        <div class="brand-row">
+          <span class="brand-title">Clockwork Sky Pinball</span>
+          <span class="mode-pill" id="mode-pill">Attract</span>
+        </div>
+        <div class="score-value" id="hud-score">000,000</div>
+        <div class="meta-row">
+          <span>Ball <strong id="hud-ball">1/3</strong></span>
+          <span>Mult <strong id="hud-mult">1X</strong></span>
+          <span>Best <strong id="hud-best">0</strong></span>
+        </div>
+        <div class="mission-bar">
+          <span class="mission-tag">Mission</span>
+          <span id="hud-mission">Hit 6 Bumpers (0/6)</span>
+        </div>
+      </div>
 
-  // Brass & emerald cabinet board
-  const bg = ctx.createLinearGradient(0, 0, 0, TH);
-  bg.addColorStop(0, '#0f2b29'); bg.addColorStop(1, '#081718');
-  ctx.fillStyle = bg;
-  ctx.beginPath(); ctx.moveTo(35, 110); ctx.lineTo(120, 35); ctx.lineTo(320, 35); ctx.lineTo(405, 110); ctx.lineTo(405, 480); ctx.lineTo(310, 565); ctx.lineTo(310, 650); ctx.lineTo(130, 650); ctx.lineTo(130, 565); ctx.lineTo(35, 480); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#d9ae59'; ctx.lineWidth = 5; ctx.stroke();
+      <div class="controls-cluster">
+        <button class="hud-btn primary" id="btn-play">Play</button>
+        <button class="hud-btn" id="btn-camera" title="Toggle Camera (C)">Cam: Arcade</button>
+        <button class="hud-btn" id="btn-sound" title="Toggle Sound (M)">Sound: On</button>
+      </div>
+    </div>
 
-  // Bumpers
-  for (const m of bumpers) {
-    if (m.glow > 0) {
-      ctx.fillStyle = m.col; ctx.globalAlpha = m.glow * 0.45;
-      ctx.beginPath(); ctx.arc(m.x, m.y, m.r + 14 * m.glow, 0, 6.28); ctx.fill(); ctx.globalAlpha = 1;
-    }
-    ctx.fillStyle = m.col; ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, 6.28); ctx.fill();
-    ctx.strokeStyle = '#ffd275'; ctx.lineWidth = 4; ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.font = '700 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(m.pts, m.x, m.y + 4);
-  }
+    <div class="hud-bottom">
+      <div class="touch-pad">
+        <button class="flip-btn" id="btn-left">Left</button>
+        <button class="flip-btn nudge-btn" id="btn-nudge">Nudge</button>
+      </div>
 
-  // Flippers
-  const lx1 = 130, ly1 = 565, lx2 = lx1 + Math.cos(lAng) * 76, ly2 = ly1 + Math.sin(lAng) * 76;
-  const rx1 = 310, ry1 = 565, rx2 = rx1 + Math.cos(rAng) * 76, ry2 = ry1 + Math.sin(rAng) * 76;
-  ctx.strokeStyle = '#f2c66d'; ctx.lineWidth = 14; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(lx1, ly1); ctx.lineTo(lx2, ly2); ctx.moveTo(rx1, ry1); ctx.lineTo(rx2, ry2); ctx.stroke();
+      <div class="key-hint-bar">
+        <kbd>A</kbd>/<kbd>Left</kbd> &amp; <kbd>D</kbd>/<kbd>Right</kbd> Flippers &middot;
+        <kbd>Space</kbd> Hold/Release Plunger &middot;
+        <kbd>Up</kbd>/<kbd>Shift</kbd> Nudge &middot;
+        <kbd>C</kbd> Camera &middot;
+        <kbd>F3</kbd> Stats &middot;
+        <kbd>F9</kbd> WebP
+      </div>
 
-  // Balls
-  for (const b of balls) {
-    ctx.strokeStyle = 'rgba(255,220,130,0.45)'; ctx.lineWidth = 5;
-    ctx.beginPath();
-    b.trail.forEach((pt, i) => i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]));
-    ctx.stroke();
-    const bg2 = ctx.createRadialGradient(b.x - 3, b.y - 3, 2, b.x, b.y, b.r);
-    bg2.addColorStop(0, '#ffffff'); bg2.addColorStop(1, '#98b4c9');
-    ctx.fillStyle = bg2; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.28); ctx.fill();
-  }
-  ctx.restore();
-  document.getElementById('sc').textContent = score;
-  document.getElementById('hi').textContent = best;
-}
-requestAnimationFrame(loop);
-</script></body></html>
+      <div class="touch-pad">
+        <button class="flip-btn launch-btn" id="btn-launch">Launch</button>
+        <button class="flip-btn" id="btn-right">Right</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="center-overlay">
+    <div id="callout-banner">MULTIBALL!</div>
+    <div class="panel" id="attract-cta">
+      <div class="cta-heading" id="cta-heading">Auto-Play Attract Mode</div>
+      <div class="cta-sub" id="cta-sub">Press Play or tap any flipper key to take control of the brass flippers.</div>
+      <button class="cta-btn" id="cta-start-btn">Start 3-Ball Game</button>
+    </div>
+  </div>
+
+  <div id="plunger-meter-wrap">
+    <div id="plunger-meter-fill"></div>
+  </div>
+
+  <div class="panel" id="stats-panel"></div>
+
+  <script type="module" src="./game.js"></script>
+</body>
+</html>

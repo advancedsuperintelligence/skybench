@@ -1,19 +1,26 @@
-import type { Env, ValidatedWorldBundle, WorldManifestInput } from "./types";
+import type {
+  Env,
+  InitialAssetInput,
+  ScreenshotInput,
+  ScreenshotRole,
+  ValidatedScreenshot,
+  ValidatedWorldBundle,
+  VerifiedAssetSummary,
+  WorldManifestInput,
+} from "./types";
 
-export const MAX_WORLD_HTML_BYTES = 128 * 1024; // 128 KB hard cap (Option A)
-export const PURE_64KB_LIMIT = 64 * 1024; // 64 KB zero-external-CDN prestige tier
-export const MAX_PREVIEW_BYTES = 25 * 1024; // 25 KB tiny compressed preview cap
-export const MAX_MANIFEST_BYTES = 16 * 1024; // 16 KB world.json cap
-export const FETCH_TIMEOUT_MS = 6500;
-
-// Tiny pinned CDN allowlist so builders using ChatGPT/Claude can ship Three.js 3D worlds easily
-// while keeping zero-dependency <= 64 KB worlds eligible for the coveted PURE 64KB badge.
-const ALLOWED_CDN_PREFIXES = [
-  "https://cdn.jsdelivr.net/npm/three@",
-  "https://unpkg.com/three@",
-  "https://esm.sh/three@",
-  "https://cdnjs.cloudflare.com/ajax/libs/three.js/",
-];
+export const MAX_INITIAL_DOWNLOAD_BYTES = 100 * 1024 * 1024; // 100 MB initial download cap
+export const FEATHERWEIGHT_LIMIT_BYTES = 10 * 1024 * 1024; // 10 MB Featherweight badge
+export const MAX_INITIAL_ASSETS = 200;
+export const MAX_ENTRY_HTML_READ_BYTES = 2 * 1024 * 1024; // 2 MB cap when scanning entry HTML
+export const MAX_MANIFEST_BYTES = 64 * 1024; // 64 KB world.json cap
+export const MAX_SCREENSHOT_BYTES = 400 * 1024; // 400 KB per hero/gameplay screenshot
+export const MAX_THUMB_BYTES = 40 * 1024; // 40 KB optional 512x512 WebP thumb
+export const MIN_SHOT_WIDTH = 1280;
+export const MIN_SHOT_HEIGHT = 720;
+export const ASPECT_16_9 = 16 / 9;
+export const ASPECT_TOLERANCE = 0.02;
+export const FETCH_TIMEOUT_MS = 8000;
 
 const ALLOWED_VIDEO_HOSTS = new Set([
   "youtube.com",
@@ -38,6 +45,28 @@ export function slugify(input: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
+}
+
+export function registrableDomain(hostname: string): string {
+  const parts = hostname.toLowerCase().replace(/\.+$/, "").split(".");
+  if (parts.length <= 2) return parts.join(".");
+  // Handle common multi-part public suffixes used by static hosts
+  const last2 = parts.slice(-2).join(".");
+  const multiHostSuffixes = new Set([
+    "workers.dev",
+    "pages.dev",
+    "github.io",
+    "netlify.app",
+    "vercel.app",
+    "co.uk",
+    "com.au",
+    "co.jp",
+    "org.uk",
+  ]);
+  if (multiHostSuffixes.has(last2) && parts.length >= 3) {
+    return parts.slice(-3).join(".");
+  }
+  return last2;
 }
 
 export function isPublicHttpsUrl(raw: string): { ok: true; url: URL } | { ok: false; error: string } {
@@ -89,14 +118,141 @@ export function validateVideoUrl(raw: string | undefined): { ok: true; value: st
   return { ok: true, value: checked.url.toString() };
 }
 
+export interface ParsedImageHeader {
+  mime: "image/webp" | "image/png" | "image/jpeg";
+  width: number;
+  height: number;
+}
+
+/**
+ * Pure TypeScript header-only dimension parser for WebP (VP8, VP8L, VP8X), PNG (IHDR), and JPEG (SOF).
+ */
+export function parseImageHeader(bytes: Uint8Array): ParsedImageHeader | null {
+  if (bytes.length < 24) return null;
+
+  // PNG: 89 50 4E 47 0D 0A 1A 0A, IHDR width/height at offsets 16..23 (big-endian)
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const width = view.getUint32(16, false);
+    const height = view.getUint32(20, false);
+    if (width > 0 && height > 0) return { mime: "image/png", width, height };
+    return null;
+  }
+
+  // WebP: RIFF....WEBP
+  if (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    const chunk = String.fromCharCode(bytes[12], bytes[13], bytes[14], bytes[15]);
+    if (chunk === "VP8X" && bytes.length >= 30) {
+      const width = 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16));
+      const height = 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16));
+      if (width > 0 && height > 0) return { mime: "image/webp", width, height };
+    } else if (chunk === "VP8L" && bytes.length >= 25 && bytes[20] === 0x2f) {
+      const b0 = bytes[21];
+      const b1 = bytes[22];
+      const b2 = bytes[23];
+      const b3 = bytes[24];
+      const width = 1 + (((b1 & 0x3f) << 8) | b0);
+      const height = 1 + (((b3 & 0x0f) << 10) | (b2 << 2) | ((b1 & 0xc0) >> 6));
+      if (width > 0 && height > 0) return { mime: "image/webp", width, height };
+    } else if (chunk === "VP8 " && bytes.length >= 30 && bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a) {
+      const width = (bytes[26] | (bytes[27] << 8)) & 0x3fff;
+      const height = (bytes[28] | (bytes[29] << 8)) & 0x3fff;
+      if (width > 0 && height > 0) return { mime: "image/webp", width, height };
+    }
+    return null;
+  }
+
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    let offset = 2;
+    while (offset + 9 < bytes.length) {
+      if (bytes[offset] !== 0xff) {
+        offset++;
+        continue;
+      }
+      while (offset < bytes.length && bytes[offset] === 0xff) offset++;
+      if (offset >= bytes.length) break;
+      const marker = bytes[offset++];
+      if (marker === 0xd9 || marker === 0xda) break; // EOI or SOS
+      if (offset + 2 > bytes.length) break;
+      const segLen = (bytes[offset] << 8) | bytes[offset + 1];
+      if (segLen < 2 || offset + segLen > bytes.length) break;
+      const isSof =
+        (marker >= 0xc0 && marker <= 0xc3) ||
+        (marker >= 0xc5 && marker <= 0xc7) ||
+        (marker >= 0xc9 && marker <= 0xcb) ||
+        (marker >= 0xcd && marker <= 0xcf);
+      if (isSof && segLen >= 7) {
+        const height = (bytes[offset + 3] << 8) | bytes[offset + 4];
+        const width = (bytes[offset + 5] << 8) | bytes[offset + 6];
+        if (width > 0 && height > 0) return { mime: "image/jpeg", width, height };
+      }
+      offset += segLen;
+    }
+    return null;
+  }
+
+  return null;
+}
+
+export function detectImageMime(bytes: Uint8Array): string | null {
+  return parseImageHeader(bytes)?.mime ?? null;
+}
+
+export interface ParsedManifestV2 {
+  manifest_version: number;
+  slug: string;
+  title: string;
+  tagline: string;
+  description: string;
+  world_url: string;
+  engine: string;
+  initial_assets: InitialAssetInput[];
+  streams_more_content: boolean;
+  streaming_note: string;
+  screenshots: Array<{ url: string; role: ScreenshotRole; caption: string }>;
+  screenshots_are_real_gameplay: true;
+  video_url: string;
+  builder_handle: string;
+  ai_company: string;
+  model_name: string;
+  thinking_level: string;
+  release_version: string;
+  controls_hint: string;
+  tags: string[];
+}
+
 export function validateManifestFields(
   raw: unknown
-): { ok: true; data: Required<WorldManifestInput> } | { ok: false; errors: string[] } {
+): { ok: true; data: ParsedManifestV2 } | { ok: false; errors: string[] } {
   const errors: string[] = [];
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return { ok: false, errors: ["Manifest must be a JSON object."] };
   }
   const m = raw as Record<string, unknown>;
+
+  const manifestVersion = Number(m.manifest_version ?? 0);
+  if (manifestVersion !== 2) {
+    errors.push("manifest_version must be 2.");
+  }
 
   const reqStr = (key: string, min: number, max: number): string => {
     const val = String(m[key] ?? "").trim();
@@ -123,17 +279,98 @@ export function validateManifestFields(
   const model_name = reqStr("model_name", 2, 64);
   const thinking_level = reqStr("thinking_level", 2, 40);
   const release_version = reqStr("release_version", 1, 36);
+  const engine = String(m.engine ?? "WebGL / Three.js").trim().slice(0, 64) || "WebGL / Three.js";
+  if (hasEmDash(engine)) errors.push("engine must not contain em dashes.");
 
-  const controls_hint = String(m.controls_hint ?? "Mouse / Touch / WASD").trim().slice(0, 90) || "Mouse / Touch / WASD";
+  const controls_hint = String(m.controls_hint ?? "Mouse / Touch / WASD").trim().slice(0, 120) || "Mouse / Touch / WASD";
   if (hasEmDash(controls_hint)) errors.push("controls_hint must not contain em dashes.");
 
   const worldUrlStr = String(m.world_url ?? "").trim();
   const wUrl = isPublicHttpsUrl(worldUrlStr);
   if (!wUrl.ok) errors.push(`world_url: ${wUrl.error}`);
+  const worldDomain = wUrl.ok ? registrableDomain(wUrl.url.hostname) : "";
 
-  const previewUrlStr = String(m.preview_url ?? "").trim();
-  const pUrl = isPublicHttpsUrl(previewUrlStr);
-  if (!pUrl.ok) errors.push(`preview_url: ${pUrl.error}`);
+  const streams_more_content = Boolean(m.streams_more_content);
+  const streaming_note = String(m.streaming_note ?? "").trim().slice(0, 200);
+  if (hasEmDash(streaming_note)) errors.push("streaming_note must not contain em dashes.");
+
+  // Honesty declaration required
+  if (m.screenshots_are_real_gameplay !== true) {
+    errors.push('screenshots_are_real_gameplay must be explicitly set to true (real unedited gameplay frames only).');
+  }
+
+  // Validate initial_assets[]
+  const initial_assets: InitialAssetInput[] = [];
+  if (!Array.isArray(m.initial_assets) || m.initial_assets.length === 0) {
+    errors.push("initial_assets must be a non-empty array listing all first-load files (url + bytes).");
+  } else if (m.initial_assets.length > MAX_INITIAL_ASSETS) {
+    errors.push(`initial_assets cannot exceed ${MAX_INITIAL_ASSETS} entries (got ${m.initial_assets.length}).`);
+  } else {
+    const seenAssetUrls = new Set<string>();
+    let declaredSum = 0;
+    for (let i = 0; i < m.initial_assets.length; i++) {
+      const a = m.initial_assets[i] as Record<string, unknown>;
+      const aUrl = isPublicHttpsUrl(String(a?.url ?? ""));
+      const aBytes = Number(a?.bytes);
+      if (!aUrl.ok) {
+        errors.push(`initial_assets[${i}].url: ${aUrl.error}`);
+        continue;
+      }
+      if (!Number.isFinite(aBytes) || aBytes < 0) {
+        errors.push(`initial_assets[${i}].bytes must be a non-negative number.`);
+        continue;
+      }
+      const norm = aUrl.url.toString();
+      if (seenAssetUrls.has(norm)) continue;
+      seenAssetUrls.add(norm);
+      declaredSum += Math.round(aBytes);
+      initial_assets.push({ url: norm, bytes: Math.round(aBytes) });
+    }
+    if (declaredSum > MAX_INITIAL_DOWNLOAD_BYTES) {
+      errors.push(
+        `Declared initial_assets total ${(declaredSum / 1048576).toFixed(1)} MB exceeds the 100.0 MB initial download limit.`
+      );
+    }
+  }
+
+  // Validate screenshots[] (1 hero, 2..4 gameplay, 0..1 optional thumb, all on same registrable domain)
+  const screenshots: Array<{ url: string; role: ScreenshotRole; caption: string }> = [];
+  if (!Array.isArray(m.screenshots) || m.screenshots.length < 3) {
+    errors.push("screenshots must include 1 hero screenshot and 2 to 4 gameplay screenshots.");
+  } else {
+    let heroCount = 0;
+    let gameplayCount = 0;
+    let thumbCount = 0;
+    for (let i = 0; i < m.screenshots.length; i++) {
+      const s = m.screenshots[i] as ScreenshotInput;
+      const role = String(s?.role ?? "").trim() as ScreenshotRole;
+      if (role !== "hero" && role !== "gameplay" && role !== "thumb") {
+        errors.push(`screenshots[${i}].role must be "hero", "gameplay", or "thumb".`);
+        continue;
+      }
+      const sUrl = isPublicHttpsUrl(String(s?.url ?? ""));
+      if (!sUrl.ok) {
+        errors.push(`screenshots[${i}].url: ${sUrl.error}`);
+        continue;
+      }
+      if (worldDomain && registrableDomain(sUrl.url.hostname) !== worldDomain) {
+        errors.push(
+          `screenshots[${i}].url must be hosted on the same domain as world_url (${worldDomain}, got ${registrableDomain(sUrl.url.hostname)}).`
+        );
+      }
+      const caption = String(s?.caption ?? "").trim().slice(0, 140);
+      if (hasEmDash(caption)) errors.push(`screenshots[${i}].caption must not contain em dashes.`);
+      if (role === "hero") heroCount++;
+      else if (role === "gameplay") gameplayCount++;
+      else thumbCount++;
+      screenshots.push({ url: sUrl.url.toString(), role, caption });
+    }
+    if (heroCount !== 1) errors.push(`screenshots must have exactly 1 "hero" entry (got ${heroCount}).`);
+    if (gameplayCount < 2 || gameplayCount > 4) {
+      errors.push(`screenshots must have 2 to 4 "gameplay" entries (got ${gameplayCount}).`);
+    }
+    if (thumbCount > 1) errors.push(`screenshots may have at most 1 "thumb" entry (got ${thumbCount}).`);
+  }
 
   const vidCheck = validateVideoUrl(typeof m.video_url === "string" ? m.video_url : "");
   if (!vidCheck.ok) errors.push(vidCheck.error);
@@ -154,12 +391,18 @@ export function validateManifestFields(
   return {
     ok: true,
     data: {
+      manifest_version: 2,
       slug,
       title,
       tagline,
       description,
       world_url: wUrl.ok ? wUrl.url.toString() : worldUrlStr,
-      preview_url: pUrl.ok ? pUrl.url.toString() : previewUrlStr,
+      engine,
+      initial_assets,
+      streams_more_content,
+      streaming_note,
+      screenshots,
+      screenshots_are_real_gameplay: true,
       video_url: vidCheck.ok ? vidCheck.value : "",
       builder_handle,
       ai_company,
@@ -172,70 +415,15 @@ export function validateManifestFields(
   };
 }
 
-export function inspectHtmlPayload(html: string): {
-  ok: boolean;
-  errors: string[];
-  world_bytes: number;
-  is_pure_64kb: boolean;
-  uses_external_cdn: boolean;
-  cdn_libs: string[];
-} {
+export function inspectEntryHtmlSafety(html: string): { ok: boolean; errors: string[] } {
   const errors: string[] = [];
-  const bytes = new TextEncoder().encode(html).byteLength;
-
-  if (bytes < 400) {
-    errors.push(`index.html is too tiny (${bytes} bytes); must be a real playable experience (>= 400 bytes).`);
-  }
-  if (bytes > MAX_WORLD_HTML_BYTES) {
-    errors.push(
-      `index.html exceeds SkyBench's 128 KB byte budget (${(bytes / 1024).toFixed(1)} KB > 128.0 KB). Compress and do more with less.`
-    );
-  }
-  if (!/<canvas|<svg|webgl|requestAnimationFrame/i.test(html)) {
-    errors.push("index.html must include an interactive visual/playable canvas, SVG, or animation loop.");
-  }
   if (/\b(?:top\.location|parent\.location|window\.top\s*=)\b/i.test(html)) {
-    errors.push("index.html must not attempt frame-busting (top.location / parent.location).");
+    errors.push("Entry HTML must not attempt frame-busting (top.location / parent.location).");
   }
   if (/<meta[^>]+http-equiv\s*=\s*["']?refresh/i.test(html)) {
-    errors.push("index.html must not contain meta-refresh redirects.");
+    errors.push("Entry HTML must not contain meta-refresh redirects.");
   }
-
-  // Inspect all external script/link/img/import URLs
-  const externalUrls: string[] = [];
-  const srcRe = /(?:src|href)\s*=\s*["'](https?:\/\/[^"']+)["']/gi;
-  let match: RegExpExecArray | null;
-  while ((match = srcRe.exec(html)) !== null) {
-    externalUrls.push(match[1]);
-  }
-  const importRe = /from\s+["'](https?:\/\/[^"']+)["']/gi;
-  while ((match = importRe.exec(html)) !== null) {
-    externalUrls.push(match[1]);
-  }
-
-  const cdnLibs: string[] = [];
-  for (const ext of externalUrls) {
-    const allowed = ALLOWED_CDN_PREFIXES.some((prefix) => ext.startsWith(prefix));
-    if (allowed) {
-      if (!cdnLibs.includes(ext)) cdnLibs.push(ext);
-    } else {
-      errors.push(
-        `External resource not allowed under SkyBench byte budget: "${ext}". Inline assets inside index.html (<= 128 KB) or use only the pinned Three.js CDN allowlist.`
-      );
-    }
-  }
-
-  const uses_external_cdn = cdnLibs.length > 0;
-  const is_pure_64kb = !uses_external_cdn && bytes <= PURE_64KB_LIMIT;
-
-  return {
-    ok: errors.length === 0,
-    errors,
-    world_bytes: bytes,
-    is_pure_64kb,
-    uses_external_cdn,
-    cdn_libs: cdnLibs,
-  };
+  return { ok: errors.length === 0, errors };
 }
 
 export function checkFrameHeaders(headers: Headers): string[] {
@@ -259,32 +447,6 @@ export function checkFrameHeaders(headers: Headers): string[] {
   return errors;
 }
 
-export function detectImageMime(bytes: Uint8Array): string | null {
-  if (bytes.length < 12) return null;
-  // WebP: RIFF....WEBP
-  if (
-    bytes[0] === 0x52 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46 &&
-    bytes[3] === 0x46 &&
-    bytes[8] === 0x57 &&
-    bytes[9] === 0x45 &&
-    bytes[10] === 0x42 &&
-    bytes[11] === 0x50
-  ) {
-    return "image/webp";
-  }
-  // PNG: 89 50 4E 47
-  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
-    return "image/png";
-  }
-  // JPEG: FF D8 FF
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return "image/jpeg";
-  }
-  return null;
-}
-
 export function bytesToBase64(bytes: Uint8Array): string {
   let binary = "";
   const chunk = 0x8000;
@@ -294,8 +456,9 @@ export function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-export async function sha256Hex(text: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+export async function sha256Hex(text: string | Uint8Array): Promise<string> {
+  const data = typeof text === "string" ? new TextEncoder().encode(text) : text.slice();
+  const buf = await crypto.subtle.digest("SHA-256", data);
   return Array.from(new Uint8Array(buf))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
@@ -323,13 +486,56 @@ async function fetchWithTimeout(url: string, init: RequestInit = {}, fetcher: Wo
       redirect: "follow",
       signal: ac.signal,
       headers: {
-        "User-Agent": "SkyBenchValidator/1.0 (+https://skybench.advancedsuperintelligence.workers.dev)",
+        "User-Agent": "SkyBenchValidator/2.0 (+https://skybench.advancedsuperintelligence.workers.dev)",
         ...(init.headers || {}),
       },
     });
   } finally {
     clearTimeout(timer);
   }
+}
+
+export function validateScreenshotBuffer(
+  bytes: Uint8Array,
+  role: ScreenshotRole
+): { ok: true; header: ParsedImageHeader } | { ok: false; error: string } {
+  const maxBytes = role === "thumb" ? MAX_THUMB_BYTES : MAX_SCREENSHOT_BYTES;
+  if (bytes.byteLength < 512) {
+    return { ok: false, error: `${role} screenshot is too small (${bytes.byteLength} bytes).` };
+  }
+  if (bytes.byteLength > maxBytes) {
+    return {
+      ok: false,
+      error: `${role} screenshot is ${(bytes.byteLength / 1024).toFixed(1)} KB, exceeding the ${(maxBytes / 1024).toFixed(0)} KB cap.`,
+    };
+  }
+  const header = parseImageHeader(bytes);
+  if (!header) {
+    return { ok: false, error: `${role} screenshot must be a valid WebP, PNG, or JPEG image.` };
+  }
+  if (role === "thumb") {
+    if (header.mime !== "image/webp") {
+      return { ok: false, error: `thumb must be WebP (got ${header.mime}).` };
+    }
+    if (header.width !== 512 || header.height !== 512) {
+      return { ok: false, error: `thumb must be 512x512 (got ${header.width}x${header.height}).` };
+    }
+  } else {
+    if (header.width < MIN_SHOT_WIDTH || header.height < MIN_SHOT_HEIGHT) {
+      return {
+        ok: false,
+        error: `${role} screenshot must be at least ${MIN_SHOT_WIDTH}x${MIN_SHOT_HEIGHT} (got ${header.width}x${header.height}).`,
+      };
+    }
+    const aspect = header.width / header.height;
+    if (Math.abs(aspect - ASPECT_16_9) / ASPECT_16_9 > ASPECT_TOLERANCE) {
+      return {
+        ok: false,
+        error: `${role} screenshot must be 16:9 within 2% (got ${header.width}x${header.height}, ratio ${aspect.toFixed(3)}).`,
+      };
+    }
+  }
+  return { ok: true, header };
 }
 
 export async function fetchAndValidateLiveWorld(opts: {
@@ -339,6 +545,7 @@ export async function fetchAndValidateLiveWorld(opts: {
 }): Promise<{ ok: true; bundle: ValidatedWorldBundle } | { ok: false; errors: string[] }> {
   const fetcher = opts.fetcher || fetch;
   const errors: string[] = [];
+  const warnings: string[] = [];
   let rawManifest: unknown = opts.manifest;
   let manifestUrlStr = String(opts.manifest_url ?? "").trim();
 
@@ -365,16 +572,16 @@ export async function fetchAndValidateLiveWorld(opts: {
   if (!parsed.ok) return { ok: false, errors: parsed.errors };
   const m = parsed.data;
 
-  // Derive default manifest_url if submitted inline
   if (!manifestUrlStr) {
     const base = m.world_url.endsWith("/") ? m.world_url : m.world_url.replace(/\/[^/]*$/, "/");
     manifestUrlStr = new URL("world.json", base).toString();
   }
 
-  // 1. Fetch live world HTML & inspect framing headers + byte budget
+  // 1. Fetch entry HTML (capped at 2 MB) to check framing headers & frame-busting
   const t0 = Date.now();
   let htmlText = "";
   let httpStatus = 0;
+  let entryActualBytes = 0;
   try {
     const wRes = await fetchWithTimeout(m.world_url, {}, fetcher);
     httpStatus = wRes.status;
@@ -383,83 +590,169 @@ export async function fetchAndValidateLiveWorld(opts: {
     } else {
       errors.push(...checkFrameHeaders(wRes.headers));
       const buf = new Uint8Array(await wRes.arrayBuffer());
-      if (buf.byteLength > MAX_WORLD_HTML_BYTES + 4096) {
-        errors.push(
-          `world_url payload is ${(buf.byteLength / 1024).toFixed(1)} KB, exceeding the 128 KB SkyBench limit.`
-        );
-      } else {
-        htmlText = new TextDecoder("utf-8", { fatal: false }).decode(buf);
-      }
+      entryActualBytes = buf.byteLength;
+      const slice = buf.byteLength > MAX_ENTRY_HTML_READ_BYTES ? buf.subarray(0, MAX_ENTRY_HTML_READ_BYTES) : buf;
+      htmlText = new TextDecoder("utf-8", { fatal: false }).decode(slice);
+      const safety = inspectEntryHtmlSafety(htmlText);
+      if (!safety.ok) errors.push(...safety.errors);
     }
   } catch (err) {
     errors.push(`Failed to reach world_url: ${(err as Error).message}`);
   }
   const latencyMs = Math.max(1, Date.now() - t0);
 
-  let htmlInspect: ReturnType<typeof inspectHtmlPayload> | null = null;
-  if (htmlText) {
-    htmlInspect = inspectHtmlPayload(htmlText);
-    if (!htmlInspect.ok) errors.push(...htmlInspect.errors);
+  // 2. Verify initial_assets[] via HEAD requests (concurrency 8) and sum initial download size
+  const verifiedAssets: VerifiedAssetSummary[] = [];
+  let totalInitialBytes = 0;
+  const assetList = [...m.initial_assets];
+  const entryListed = assetList.some((a) => a.url === m.world_url);
+  if (!entryListed && entryActualBytes > 0) {
+    totalInitialBytes += entryActualBytes;
+    verifiedAssets.push({
+      url: m.world_url,
+      declared_bytes: entryActualBytes,
+      verified_bytes: entryActualBytes,
+      head_reported: true,
+    });
   }
 
-  // 2. Fetch live preview image & verify <= 25 KB real WebP/PNG/JPG
-  let previewMime = "image/webp";
-  let previewB64 = "";
-  let previewBytes = 0;
-  try {
-    const pRes = await fetchWithTimeout(m.preview_url, {}, fetcher);
-    if (!pRes.ok) {
-      errors.push(`preview_url returned HTTP ${pRes.status}.`);
-    } else {
-      const pBuf = new Uint8Array(await pRes.arrayBuffer());
-      previewBytes = pBuf.byteLength;
-      if (previewBytes < 200) {
-        errors.push(`preview_url image is too small (${previewBytes} bytes).`);
-      } else if (previewBytes > MAX_PREVIEW_BYTES) {
-        errors.push(
-          `preview_url image is ${(previewBytes / 1024).toFixed(1)} KB, exceeding the 25.0 KB SkyBench preview cap. Compress to WebP <= 25 KB.`
-        );
-      }
-      const detected = detectImageMime(pBuf);
-      if (!detected) {
-        errors.push("preview_url must be a valid WebP (recommended), PNG, or JPEG image.");
-      } else {
-        previewMime = detected;
-        previewB64 = bytesToBase64(pBuf);
-      }
+  for (let i = 0; i < assetList.length; i += 8) {
+    const batch = assetList.slice(i, i + 8);
+    const results = await Promise.all(
+      batch.map(async (asset) => {
+        if (asset.url === m.world_url && entryActualBytes > 0) {
+          const tol = Math.max(1024, asset.bytes * 0.1);
+          if (Math.abs(entryActualBytes - asset.bytes) > tol) {
+            errors.push(
+              `initial_assets size mismatch for ${asset.url}: declared ${asset.bytes} B, host returned ${entryActualBytes} B (>10% difference).`
+            );
+          }
+          return {
+            url: asset.url,
+            declared_bytes: asset.bytes,
+            verified_bytes: entryActualBytes,
+            head_reported: true,
+          };
+        }
+        try {
+          const hRes = await fetchWithTimeout(asset.url, { method: "HEAD" }, fetcher);
+          if (!hRes.ok) {
+            errors.push(`initial_assets HEAD ${asset.url} returned HTTP ${hRes.status}.`);
+            return { url: asset.url, declared_bytes: asset.bytes, verified_bytes: asset.bytes, head_reported: false };
+          }
+          const clHeader = hRes.headers.get("content-length");
+          if (clHeader && /^\d+$/.test(clHeader.trim())) {
+            const actual = Number(clHeader.trim());
+            const tol = Math.max(1024, asset.bytes * 0.1);
+            if (Math.abs(actual - asset.bytes) > tol) {
+              errors.push(
+                `initial_assets size mismatch for ${asset.url}: declared ${asset.bytes} B, host Content-Length is ${actual} B (>10% difference).`
+              );
+            }
+            return { url: asset.url, declared_bytes: asset.bytes, verified_bytes: actual, head_reported: true };
+          }
+          warnings.push(`HEAD ${asset.url} omitted Content-Length; using declared ${asset.bytes} B.`);
+          return { url: asset.url, declared_bytes: asset.bytes, verified_bytes: asset.bytes, head_reported: false };
+        } catch (err) {
+          errors.push(`Failed HEAD for initial asset ${asset.url}: ${(err as Error).message}`);
+          return { url: asset.url, declared_bytes: asset.bytes, verified_bytes: asset.bytes, head_reported: false };
+        }
+      })
+    );
+    for (const r of results) {
+      verifiedAssets.push(r);
+      totalInitialBytes += r.verified_bytes;
     }
-  } catch (err) {
-    errors.push(`Failed to fetch preview_url: ${(err as Error).message}`);
   }
 
-  if (errors.length > 0 || !htmlInspect) {
+  if (totalInitialBytes > MAX_INITIAL_DOWNLOAD_BYTES) {
+    errors.push(
+      `Verified initial download is ${(totalInitialBytes / 1048576).toFixed(1)} MB, exceeding SkyBench's 100.0 MB initial download cap.`
+    );
+  }
+
+  // 3. Download and validate builder-submitted gameplay screenshots
+  const validatedShots: ValidatedScreenshot[] = [];
+  const seenHashes = new Set<string>();
+  let gameplayIdx = 1;
+
+  for (const s of m.screenshots) {
+    try {
+      const sRes = await fetchWithTimeout(s.url, {}, fetcher);
+      if (!sRes.ok) {
+        errors.push(`Screenshot ${s.url} returned HTTP ${sRes.status}.`);
+        continue;
+      }
+      const sBuf = new Uint8Array(await sRes.arrayBuffer());
+      const check = validateScreenshotBuffer(sBuf, s.role);
+      if (!check.ok) {
+        errors.push(`${s.url}: ${check.error}`);
+        continue;
+      }
+      const hash = await sha256Hex(sBuf);
+      if (seenHashes.has(hash)) {
+        errors.push(`Duplicate screenshot detected (${s.url} matches another submitted screenshot).`);
+        continue;
+      }
+      seenHashes.add(hash);
+      const idx = s.role === "hero" ? 0 : s.role === "thumb" ? 9 : gameplayIdx++;
+      validatedShots.push({
+        idx,
+        role: s.role,
+        caption: s.caption,
+        source_url: s.url,
+        mime: check.header.mime,
+        width: check.header.width,
+        height: check.header.height,
+        bytes: sBuf.byteLength,
+        sha256: hash,
+        b64: bytesToBase64(sBuf),
+      });
+    } catch (err) {
+      errors.push(`Failed to fetch screenshot ${s.url}: ${(err as Error).message}`);
+    }
+  }
+
+  if (errors.length > 0) {
     return { ok: false, errors };
   }
 
-  const contentHash = (await sha256Hex(htmlText)).slice(0, 24);
+  validatedShots.sort((a, b) => a.idx - b.idx);
+  const thumbShot = validatedShots.find((s) => s.role === "thumb");
+  const heroShot = validatedShots.find((s) => s.role === "hero") || validatedShots[0];
+  const previewShot = thumbShot || heroShot;
+
+  const contentHash = (
+    await sha256Hex(htmlText + "|" + validatedShots.map((s) => s.sha256).join("|"))
+  ).slice(0, 24);
+
   return {
     ok: true,
     bundle: {
+      manifest_version: 2,
       slug: m.slug,
       title: m.title,
       tagline: m.tagline,
       description: m.description,
       world_url: m.world_url,
       manifest_url: manifestUrlStr,
-      preview_url: m.preview_url,
-      preview_mime: previewMime,
-      preview_b64: previewB64,
-      preview_bytes: previewBytes,
+      engine: m.engine,
+      initial_download_bytes: totalInitialBytes,
+      initial_assets_verified: verifiedAssets,
+      streams_more_content: m.streams_more_content,
+      streaming_note: m.streaming_note,
+      screenshots: validatedShots,
+      warnings,
+      preview_url: previewShot.source_url,
+      preview_mime: previewShot.mime,
+      preview_b64: previewShot.b64,
+      preview_bytes: previewShot.bytes,
       video_url: m.video_url,
       builder_handle: m.builder_handle,
       ai_company: m.ai_company,
       model_name: m.model_name,
       thinking_level: m.thinking_level,
       release_version: m.release_version,
-      world_bytes: htmlInspect.world_bytes,
-      is_pure_64kb: htmlInspect.is_pure_64kb,
-      uses_external_cdn: htmlInspect.uses_external_cdn,
-      cdn_libs: htmlInspect.cdn_libs,
       controls_hint: m.controls_hint,
       tags: m.tags,
       content_hash: contentHash,

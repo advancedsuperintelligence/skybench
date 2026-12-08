@@ -125,15 +125,38 @@ button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .inspect-card.open { display: block; }
 .inspect-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .inspect-img {
-  width: 100%; height: 172px; object-fit: cover; border-radius: 12px;
-  border: 1px solid var(--border); margin: 8px 0; background: #070b1e;
+  width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px;
+  border: 1px solid var(--border); margin: 8px 0 6px; background: #070b1e; cursor: zoom-in;
 }
+.shot-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 6px; margin-bottom: 6px; }
+.shot-thumb {
+  width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 7px;
+  border: 1px solid var(--border); cursor: zoom-in; background: #070b1e;
+  transition: border-color 0.15s, transform 0.12s;
+}
+.shot-thumb:hover { border-color: var(--gold); transform: translateY(-1px); }
+.shot-note { font-size: 10.5px; color: var(--muted); margin-bottom: 6px; }
+.dl-note {
+  font-size: 11px; color: var(--cyan); background: rgba(110, 244, 255, 0.08);
+  border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; margin-bottom: 8px;
+}
+.lightbox {
+  position: fixed; inset: 0; z-index: 120; display: none; flex-direction: column;
+  align-items: center; justify-content: center; gap: 12px; padding: 24px;
+  background: rgba(4, 7, 20, 0.94); backdrop-filter: blur(10px);
+}
+.lightbox.open { display: flex; }
+.lightbox img { max-width: min(1280px, 94vw); max-height: 80vh; border-radius: 12px; border: 1px solid var(--border-strong); box-shadow: var(--shadow); }
+.lb-cap { color: #eef3ff; font-size: 13.5px; text-align: center; max-width: 780px; }
+.lb-close { position: absolute; top: 18px; right: 20px; color: #eef3ff; border-color: rgba(255, 212, 122, 0.45); }
 .badges { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 8px; }
 .badge {
   font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
   border: 1px solid var(--border); background: rgba(132, 178, 255, 0.12);
 }
 .badge.pure { border-color: var(--gold); color: var(--gold); background: rgba(255, 212, 122, 0.14); }
+.badge.proving { border-color: var(--cyan); color: var(--cyan); background: rgba(110, 244, 255, 0.12); }
+.badge.disputed { border-color: #ff6b8b; color: #ff8ea6; background: rgba(255, 107, 139, 0.15); }
 .badge.online { border-color: var(--green); color: var(--green); background: rgba(78, 242, 166, 0.12); }
 .badge.fading { border-color: var(--amber); color: var(--amber); background: rgba(255, 184, 92, 0.14); }
 .badge.offline { border-color: var(--slate); color: var(--slate); background: rgba(122, 136, 168, 0.14); }
@@ -173,6 +196,16 @@ html[data-theme="light"] .prov-grid { background: rgba(17, 32, 68, 0.04); }
 }
 .dir-btn:hover { border-color: var(--gold); color: var(--gold); }
 .controls-note { font-size: 11.5px; color: var(--muted); padding: 0 8px; }
+.look-gear-wrap { position: relative; display: inline-flex; align-items: center; }
+.look-popover {
+  display: none; position: absolute; bottom: 42px; right: 0; width: 190px;
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px;
+  padding: 10px 12px; box-shadow: var(--shadow); backdrop-filter: blur(12px);
+  font-size: 12px; color: var(--text); z-index: 20;
+}
+.look-popover.open { display: block; }
+.look-popover label { display: flex; justify-content: space-between; margin-bottom: 6px; font-weight: 700; }
+.look-popover input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
 
 /* Sandboxed Fullscreen World Portal Overlay */
 .portal-overlay {
@@ -224,7 +257,7 @@ table.lb th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
   display: flex; flex-direction: column;
 }
-.wcard img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: #070b1e; }
+.wcard img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #070b1e; }
 .wcard-body { padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 
 .form-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }

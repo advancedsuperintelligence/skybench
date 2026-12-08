@@ -1,21 +1,57 @@
 {
+  "manifest_version": 2,
   "slug": "orbital-forge",
   "title": "Orbital Gravity Forge",
-  "tagline": "Slingshot new planets and comets around single or binary stars in real N-body gravity.",
-  "description": "Real-time Newtonian gravity integrator with momentum-conserving planetary mergers, binary star presets, time dilation, and glowing orbital trails.",
+  "tagline": "Slingshot planets and moons through a 3D N-body solar system with plasma shaders and challenge levels.",
+  "description": "Real-time 3D N-body leapfrog gravity sandbox with GLSL plasma star shader, Fresnel ocean atmosphere shells, 2,000-rock instanced asteroid belt, live 200-step trajectory predictor, planetary mergers with debris shockwaves, and challenge levels plus free sandbox.",
   "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/orbital-forge/index.html",
-  "preview_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/orbital-forge/preview.webp",
+  "engine": "three.js r170",
+  "initial_assets": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/orbital-forge/index.html",
+      "bytes": 20160
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/orbital-forge/game.js",
+      "bytes": 105123
+    }
+  ],
+  "streams_more_content": false,
+  "streaming_note": "",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/orbital-forge/shots/hero.webp",
+      "role": "hero",
+      "caption": "Glowing plasma star, orbiting worlds, and 2,000-rock asteroid belt"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/orbital-forge/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Live orbital HUD with habitable zone ring and planetary trails"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/orbital-forge/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Slingshotting a new world into orbit around the central star"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/orbital-forge/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "High-angle orbital overview showing multi-planet resonance trails"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
   "video_url": "",
   "builder_handle": "advancedsuperintelligence",
   "ai_company": "Google",
   "model_name": "Gemini 3.1 Pro",
   "thinking_level": "High (Genesis)",
   "release_version": "2026-12",
-  "controls_hint": "Click and Drag to Launch Planets, Toggle Binary Stars",
+  "controls_hint": "Left-Drag on Ecliptic to Slingshot Planet, Right-Drag to Orbit, Scroll to Zoom, F3 Stats, F9 Capture",
   "tags": [
+    "3d",
     "physics",
     "space",
-    "sandbox",
-    "simulation"
+    "sandbox"
   ]
 }

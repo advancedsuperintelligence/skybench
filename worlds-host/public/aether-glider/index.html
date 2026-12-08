@@ -1,211 +1,829 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Aether Canyon Glider</title>
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{width:100%;height:100%;overflow:hidden;background:#0a0b1e;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#f8f3e6;user-select:none}
-canvas{display:block;width:100%;height:100%;cursor:crosshair}
-.hud{position:fixed;top:14px;left:14px;display:flex;gap:10px;flex-wrap:wrap;pointer-events:none;z-index:2}
-.pill{background:rgba(12,16,36,.72);border:1px solid rgba(255,209,122,.35);backdrop-filter:blur(8px);padding:7px 12px;border-radius:999px;font-size:13px;font-weight:700;letter-spacing:.3px}
-.pill b{color:#ffd17a}
-.hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(10,14,32,.75);border:1px solid rgba(255,255,255,.15);padding:7px 14px;border-radius:999px;font-size:12px;color:#cbd5f5;pointer-events:none}
-.btn{position:fixed;top:14px;right:14px;background:rgba(255,209,122,.16);color:#ffd17a;border:1px solid rgba(255,209,122,.5);padding:7px 13px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;z-index:3}
-.btn:hover{background:rgba(255,209,122,.28)}
-</style></head><body>
-<canvas id="c"></canvas>
-<div class="hud">
-  <div class="pill">RINGS <b id="sc">0</b></div>
-  <div class="pill">COMBO <b id="cb">x1</b></div>
-  <div class="pill">SPEED <b id="sp">140</b> kt</div>
-</div>
-<button class="btn" id="snd">Sound: Off</button>
-<div class="hint">Move Mouse or WASD / Arrows to Bank Glider · Hold Space / Click to Boost through Golden Sky Rings</div>
-<script>
-const C = document.getElementById('c'), ctx = C.getContext('2d');
-let W = 0, H = 0, DPR = Math.min(2, devicePixelRatio || 1);
-function resize() { W = innerWidth; H = innerHeight; C.width = W * DPR; C.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
-resize(); addEventListener('resize', resize);
-
-let actx = null, soundOn = false;
-document.getElementById('snd').onclick = function() {
-  soundOn = !soundOn;
-  if (soundOn && !actx) actx = new (window.AudioContext || window.webkitAudioContext)();
-  if (actx && actx.state === 'suspended') actx.resume();
-  this.textContent = soundOn ? 'Sound: On' : 'Sound: Off';
-};
-function chime(freq) {
-  if (!soundOn || !actx) return;
-  const o = actx.createOscillator(), g = actx.createGain();
-  o.type = 'triangle'; o.frequency.setValueAtTime(freq, actx.currentTime);
-  o.frequency.exponentialRampToValueAtTime(freq * 1.5, actx.currentTime + 0.22);
-  g.gain.setValueAtTime(0.14, actx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.38);
-  o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.4);
-}
-
-const keys = {};
-let mx = 0, my = 0, boosting = false;
-addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') boosting = true; });
-addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Space') boosting = false; });
-addEventListener('pointermove', e => { mx = (e.clientX / W) * 2 - 1; my = (e.clientY / H) * 2 - 1; });
-addEventListener('pointerdown', e => { if (e.target === C) boosting = true; });
-addEventListener('pointerup', () => boosting = false);
-
-let px = 0, py = 0, vx = 0, vy = 0, roll = 0, speed = 28, score = 0, combo = 1, flash = 0, t = 0;
-const rings = [], pillars = [], stars = [], sparks = [];
-for (let i = 0; i < 120; i++) stars.push({ x: Math.random(), y: Math.random() * 0.58, r: Math.random() * 1.6 + 0.4, p: Math.random() * 6.28 });
-for (let i = 0; i < 14; i++) rings.push({ x: (Math.random() - 0.5) * 18, y: (Math.random() - 0.5) * 9, z: 32 + i * 24, r: 2.8, hit: false });
-for (let i = 0; i < 46; i++) {
-  const side = i % 2 === 0 ? -1 : 1;
-  pillars.push({ x: side * (11 + Math.random() * 16), z: Math.random() * 240, h: 12 + Math.random() * 24, w: 3.5 + Math.random() * 5, hue: 14 + Math.random() * 18 });
-}
-
-function proj(wx, wy, wz) {
-  const fov = Math.min(W, H) * 0.85;
-  const s = fov / Math.max(1, wz);
-  return { x: W * 0.5 + wx * s, y: H * 0.48 - wy * s, s };
-}
-
-function loop(now) {
-  requestAnimationFrame(loop);
-  t = now * 0.001;
-  let tx = mx * 11, ty = -my * 6.5;
-  if (keys.ArrowLeft || keys.KeyA) tx = px - 4.5;
-  if (keys.ArrowRight || keys.KeyD) tx = px + 4.5;
-  if (keys.ArrowUp || keys.KeyW) ty = py + 3.8;
-  if (keys.ArrowDown || keys.KeyS) ty = py - 3.8;
-
-  vx += (tx - px) * 0.018; vy += (ty - py) * 0.018;
-  vx *= 0.86; vy *= 0.86;
-  px = Math.max(-11.5, Math.min(11.5, px + vx));
-  py = Math.max(-6.2, Math.min(7.2, py + vy));
-  roll += (vx * 0.42 - roll) * 0.14;
-  const targetSpeed = boosting ? 54 : 30 + Math.min(14, combo * 1.4);
-  speed += (targetSpeed - speed) * 0.06;
-  const dz = speed * 0.016;
-
-  // Sunset twilight sky gradient
-  const sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, '#070b24');
-  sky.addColorStop(0.36, '#1c1846');
-  sky.addColorStop(0.62, '#7b2f4b');
-  sky.addColorStop(0.80, '#df6d43');
-  sky.addColorStop(1, '#26142e');
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-
-  // Stars
-  for (const s of stars) {
-    ctx.fillStyle = `rgba(255,244,218,${0.35 + 0.5 * Math.sin(t * 2 + s.p)})`;
-    ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, 6.28); ctx.fill();
-  }
-
-  // Sun halo
-  const sunY = H * 0.56 + py * 4;
-  const sg = ctx.createRadialGradient(W * 0.5, sunY, 10, W * 0.5, sunY, Math.min(W, H) * 0.34);
-  sg.addColorStop(0, 'rgba(255,239,179,0.95)');
-  sg.addColorStop(0.28, 'rgba(255,163,82,0.55)');
-  sg.addColorStop(1, 'rgba(255,110,70,0)');
-  ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H);
-
-  ctx.save();
-  ctx.translate(W * 0.5, H * 0.5);
-  ctx.rotate(-roll * 0.25);
-  ctx.translate(-W * 0.5, -H * 0.5);
-
-  // Canyon ground grid
-  ctx.strokeStyle = 'rgba(255,176,102,0.22)'; ctx.lineWidth = 1;
-  for (let z = 8; z < 200; z += 14) {
-    const zz = z - ((t * speed) % 14);
-    if (zz < 2) continue;
-    const p1 = proj(-36 - px, -11 - py, zz), p2 = proj(36 - px, -11 - py, zz);
-    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
-  }
-
-  // Canyon sandstone pillars (painter's order far -> near)
-  pillars.sort((a, b) => b.z - a.z);
-  for (const p of pillars) {
-    p.z -= dz;
-    if (p.z < 3) { p.z += 240; p.x = (p.x < 0 ? -1 : 1) * (11 + Math.random() * 16); }
-    const base = proj(p.x - px, -12 - py, p.z);
-    const top = proj(p.x - px, -12 + p.h - py, p.z);
-    const bw = p.w * base.s;
-    const fade = Math.max(0.08, Math.min(1, 1 - p.z / 245));
-    ctx.fillStyle = `hsla(${p.hue},58%,${18 + fade * 20}%,${0.95 * fade})`;
-    ctx.beginPath();
-    ctx.moveTo(base.x - bw, base.y);
-    ctx.lineTo(top.x - bw * 0.65, top.y);
-    ctx.lineTo(top.x + bw * 0.65, top.y);
-    ctx.lineTo(base.x + bw, base.y);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = `rgba(255,210,130,${0.32 * fade})`; ctx.stroke();
-  }
-
-  // Golden sky rings
-  rings.sort((a, b) => b.z - a.z);
-  for (const r of rings) {
-    r.z -= dz;
-    if (!r.hit && r.z < 6.5 && r.z > 2.2) {
-      const d = Math.hypot(r.x - px, r.y - py);
-      if (d < r.r + 1.35) {
-        r.hit = true; score++; combo = Math.min(12, combo + 1); flash = 1;
-        chime(330 + combo * 44);
-        const pp = proj(r.x - px, r.y - py, r.z);
-        for (let k = 0; k < 22; k++) {
-          const a = Math.random() * 6.28, spd = 2 + Math.random() * 6;
-          sparks.push({ x: pp.x, y: pp.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life: 1 });
-        }
-      }
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Aether Canyon Glider</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
     }
-    if (r.z < 1.8) {
-      if (!r.hit) combo = 1;
-      r.z += 336; r.hit = false;
-      r.x = (Math.random() - 0.5) * 18; r.y = (Math.random() - 0.5) * 8.5;
+  }
+  </script>
+  <style>
+    :root {
+      --glass-bg: rgba(14, 19, 30, 0.48);
+      --glass-border: rgba(255, 222, 166, 0.24);
+      --gold: #f6c465;
+      --gold-bright: #ffe5a3;
+      --cyan: #42f0ff;
+      --danger: #ff5b5b;
+      --text: #f7f3ea;
+      --muted: rgba(247, 243, 234, 0.68);
     }
-    const p = proj(r.x - px, r.y - py, r.z);
-    const rr = r.r * p.s;
-    const alpha = Math.max(0.05, Math.min(1, 1 - r.z / 320));
-    ctx.strokeStyle = r.hit ? `rgba(110,255,220,${alpha})` : `rgba(255,214,102,${alpha})`;
-    ctx.lineWidth = Math.max(1.5, rr * 0.09);
-    ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, 6.28); ctx.stroke();
-    ctx.strokeStyle = `rgba(255,255,255,${alpha * 0.45})`; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(p.x, p.y, rr * 0.84, 0, 6.28); ctx.stroke();
-  }
-  ctx.restore();
 
-  // Sparks
-  for (let i = sparks.length - 1; i >= 0; i--) {
-    const s = sparks[i];
-    s.x += s.vx; s.y += s.vy; s.life -= 0.03;
-    if (s.life <= 0) { sparks.splice(i, 1); continue; }
-    ctx.fillStyle = `rgba(255,232,140,${s.life})`;
-    ctx.beginPath(); ctx.arc(s.x, s.y, 2.5 * s.life, 0, 6.28); ctx.fill();
-  }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
 
-  // Player silver delta glider
-  const gx = W * 0.5 + vx * 24, gy = H * 0.72 - vy * 18;
-  ctx.save(); ctx.translate(gx, gy); ctx.rotate(roll);
-  // Wing contrails
-  ctx.strokeStyle = boosting ? 'rgba(110,245,255,0.65)' : 'rgba(255,224,160,0.35)';
-  ctx.lineWidth = boosting ? 3 : 1.5;
-  ctx.beginPath(); ctx.moveTo(-48, 12); ctx.lineTo(-54, 48); ctx.moveTo(48, 12); ctx.lineTo(54, 48); ctx.stroke();
-  // Fuselage + wings
-  ctx.fillStyle = '#e7edf9';
-  ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(52, 14); ctx.lineTo(12, 8); ctx.lineTo(0, 18); ctx.lineTo(-12, 8); ctx.lineTo(-52, 14); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#ffd17a';
-  ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(7, 4); ctx.lineTo(-7, 4); ctx.closePath(); ctx.fill();
-  if (boosting) {
-    ctx.fillStyle = '#5ef2ff';
-    ctx.beginPath(); ctx.arc(0, 18, 6 + Math.sin(t * 40) * 2, 0, 6.28); ctx.fill();
-  }
-  ctx.restore();
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a1210;
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
 
-  if (flash > 0) {
-    ctx.fillStyle = `rgba(255,225,130,${flash * 0.16})`; ctx.fillRect(0, 0, W, H);
-    flash = Math.max(0, flash - 0.05);
-  }
-  document.getElementById('sc').textContent = score;
-  document.getElementById('cb').textContent = 'x' + combo;
-  document.getElementById('sp').textContent = Math.round(speed * 5.2);
-}
-requestAnimationFrame(loop);
-</script></body></html>
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Loading Overlay */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 35%, #3d241b 0%, #161117 70%, #0b0a0f 100%);
+      transition: opacity 0.65s ease, visibility 0.65s ease;
+    }
+
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-emblem {
+      width: 68px;
+      height: 68px;
+      margin-bottom: 18px;
+      filter: drop-shadow(0 0 18px rgba(246, 196, 101, 0.5));
+    }
+
+    .loader-title {
+      font-size: clamp(22px, 3.6vw, 34px);
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+      text-shadow: 0 2px 18px rgba(246, 196, 101, 0.35);
+      margin-bottom: 8px;
+    }
+
+    .loader-sub {
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+
+    .loader-bar-wrap {
+      width: min(320px, 74vw);
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .loader-bar {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--gold), var(--cyan));
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    .score-card {
+      padding: 10px 16px;
+      min-width: 210px;
+    }
+
+    .course-tag {
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--gold);
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .score-line {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .score-value {
+      font-size: 28px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+      line-height: 1.05;
+    }
+
+    .streak-badge {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0b141a;
+      background: linear-gradient(135deg, var(--cyan), #a4fbff);
+      padding: 2px 8px;
+      border-radius: 999px;
+      opacity: 0;
+      transform: scale(0.85);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .streak-badge.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .meta-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .medal-pills {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .medal-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      opacity: 0.28;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      transition: opacity 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .medal-dot.bronze { background: #cd7f32; }
+    .medal-dot.silver { background: #d8e1eb; }
+    .medal-dot.gold { background: #ffd24c; }
+
+    .medal-dot.earned {
+      opacity: 1;
+      transform: scale(1.18);
+      box-shadow: 0 0 8px currentColor;
+    }
+
+    .hud-controls {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .hud-btn {
+      background: var(--glass-bg);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--glass-border);
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(246, 196, 101, 0.2);
+      border-color: rgba(246, 196, 101, 0.65);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+
+    .hud-btn.active {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    /* Center Callouts */
+    #callout-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 22;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .callout-msg {
+      position: absolute;
+      top: 26%;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.65);
+      animation: floatUp 1.15s ease-out forwards;
+      white-space: nowrap;
+    }
+
+    .callout-msg.gold { color: var(--gold-bright); }
+    .callout-msg.cyan { color: var(--cyan); }
+    .callout-msg.warn { color: var(--danger); }
+
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translateY(14px) scale(0.92); }
+      18% { opacity: 1; transform: translateY(0px) scale(1.04); }
+      75% { opacity: 1; transform: translateY(-20px) scale(1); }
+      100% { opacity: 0; transform: translateY(-38px) scale(0.96); }
+    }
+
+    #stall-banner {
+      position: fixed;
+      top: 19%;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 23;
+      padding: 6px 16px;
+      border-radius: 8px;
+      background: rgba(210, 38, 38, 0.78);
+      border: 1px solid rgba(255, 165, 165, 0.7);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #fff;
+      display: none;
+      animation: pulseWarn 0.55s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulseWarn {
+      from { opacity: 0.65; }
+      to { opacity: 1; }
+    }
+
+    #autopilot-pill {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 21;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(14, 19, 30, 0.58);
+      border: 1px solid rgba(66, 240, 255, 0.45);
+      color: var(--cyan);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    #autopilot-pill.hidden {
+      opacity: 0;
+    }
+
+    /* Bottom Telemetry */
+    .hud-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 14px;
+    }
+
+    .telemetry-panel {
+      display: flex;
+      gap: 16px;
+      padding: 10px 16px;
+    }
+
+    .tele-item {
+      display: flex;
+      flex-direction: column;
+      min-width: 58px;
+    }
+
+    .tele-label {
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .tele-val {
+      font-size: 19px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+
+    .tele-unit {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--gold);
+      margin-left: 2px;
+    }
+
+    .boost-panel {
+      padding: 10px 16px;
+      width: min(280px, 42vw);
+    }
+
+    .boost-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .boost-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+
+    .boost-fill {
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--gold), var(--cyan));
+      box-shadow: 0 0 12px rgba(66, 240, 255, 0.55);
+      transition: width 0.06s linear;
+    }
+
+    .controls-hint {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: right;
+      padding: 8px 12px;
+      letter-spacing: 0.04em;
+    }
+
+    /* Modals: Course Menu & End Screen */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(8, 10, 16, 0.62);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: min(740px, 95vw);
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px 26px;
+      background: rgba(16, 21, 33, 0.88);
+      border: 1px solid rgba(255, 222, 166, 0.3);
+      border-radius: 16px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .modal-title {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+    }
+
+    .course-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .course-item {
+      padding: 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      cursor: pointer;
+      transition: border-color 0.18s ease, background 0.18s ease, transform 0.14s ease;
+      text-align: left;
+      color: var(--text);
+    }
+
+    .course-item:hover {
+      background: rgba(246, 196, 101, 0.12);
+      border-color: var(--gold);
+      transform: translateY(-2px);
+    }
+
+    .course-item.selected {
+      border-color: var(--cyan);
+      background: rgba(66, 240, 255, 0.1);
+    }
+
+    .course-item h3 {
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+      margin-bottom: 4px;
+    }
+
+    .course-item p {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+      margin-bottom: 10px;
+    }
+
+    .course-stats {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--cyan);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .end-card {
+      width: min(460px, 92vw);
+      text-align: center;
+    }
+
+    .end-status {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .end-status.crash { color: var(--danger); }
+    .end-status.complete { color: var(--gold-bright); }
+
+    .end-medal {
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 18px;
+    }
+
+    .end-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .end-stat {
+      padding: 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .end-stat-label {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .end-stat-val {
+      font-size: 20px;
+      font-weight: 700;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .primary-btn {
+      background: linear-gradient(135deg, var(--gold), #e09638);
+      color: #16100a;
+      border: none;
+      padding: 10px 22px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    /* Debug F3 Overlay */
+    #debug-overlay {
+      position: fixed;
+      top: 110px;
+      left: 20px;
+      z-index: 35;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.5;
+      color: #a9f7ff;
+      background: rgba(8, 12, 20, 0.78);
+      border: 1px solid rgba(66, 240, 255, 0.35);
+      border-radius: 8px;
+      display: none;
+      pointer-events: none;
+      white-space: pre;
+    }
+
+    /* Mobile Touch Controls */
+    #touch-controls {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      pointer-events: none;
+      display: none;
+    }
+
+    #touch-controls.visible {
+      display: block;
+    }
+
+    #touch-pad {
+      position: absolute;
+      bottom: 84px;
+      left: 22px;
+      width: 128px;
+      height: 128px;
+      border-radius: 50%;
+      background: rgba(14, 19, 30, 0.38);
+      border: 2px solid rgba(255, 222, 166, 0.35);
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    #touch-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 46px;
+      height: 46px;
+      margin-left: -23px;
+      margin-top: -23px;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--cyan), #1b7f99);
+      box-shadow: 0 0 14px rgba(66, 240, 255, 0.6);
+      pointer-events: none;
+    }
+
+    #touch-boost {
+      position: absolute;
+      bottom: 98px;
+      right: 24px;
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      background: rgba(246, 196, 101, 0.25);
+      border: 2px solid var(--gold);
+      color: var(--gold-bright);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #touch-boost.pressed {
+      background: rgba(66, 240, 255, 0.4);
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    @media (max-width: 720px) {
+      .controls-hint { display: none; }
+      .telemetry-panel { gap: 10px; padding: 8px 12px; }
+      .tele-val { font-size: 16px; }
+      .score-card { min-width: 165px; padding: 8px 12px; }
+      .score-value { font-size: 22px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Loading Screen -->
+  <div id="loading-screen">
+    <svg class="loader-emblem" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M50 10 L92 78 L58 66 L50 86 L42 66 L8 78 Z" fill="url(#g1)" stroke="#ffe5a3" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M50 22 L62 60 L50 54 L38 60 Z" fill="#42f0ff" opacity="0.85"/>
+      <defs>
+        <linearGradient id="g1" x1="50" y1="10" x2="50" y2="86" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#ffffff"/>
+          <stop offset="1" stop-color="#d9a441"/>
+        </linearGradient>
+      </defs>
+    </svg>
+    <div class="loader-title">Aether Canyon Glider</div>
+    <div class="loader-sub" id="loader-status">Sculpting sandstone canyon...</div>
+    <div class="loader-bar-wrap">
+      <div class="loader-bar" id="loader-bar"></div>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-row">
+      <div class="glass-panel score-card">
+        <div class="course-tag" id="hud-course-name">Sunrise Run</div>
+        <div class="score-line">
+          <div class="score-value" id="hud-score">0</div>
+          <div class="streak-badge" id="hud-streak">x1</div>
+        </div>
+        <div class="meta-row">
+          <span id="hud-rings">0 / 18 RINGS</span>
+          <div class="medal-pills" title="Bronze / Silver / Gold">
+            <span class="medal-dot bronze" id="medal-bronze"></span>
+            <span class="medal-dot silver" id="medal-silver"></span>
+            <span class="medal-dot gold" id="medal-gold"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <button class="hud-btn" id="btn-mute" type="button">Audio: Off</button>
+        <button class="hud-btn" id="btn-courses" type="button">Courses</button>
+        <button class="hud-btn" id="btn-retry" type="button">Retry (R)</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="glass-panel telemetry-panel">
+        <div class="tele-item">
+          <span class="tele-label">Speed</span>
+          <span class="tele-val"><span id="hud-speed">54</span><span class="tele-unit">KT</span></span>
+        </div>
+        <div class="tele-item">
+          <span class="tele-label">Altitude</span>
+          <span class="tele-val"><span id="hud-alt">42</span><span class="tele-unit">M</span></span>
+        </div>
+        <div class="tele-item">
+          <span class="tele-label">Distance</span>
+          <span class="tele-val"><span id="hud-dist">0</span><span class="tele-unit">M</span></span>
+        </div>
+      </div>
+
+      <div class="glass-panel boost-panel">
+        <div class="boost-header">
+          <span>Aether Boost</span>
+          <span id="hud-boost-pct">100%</span>
+        </div>
+        <div class="boost-track">
+          <div class="boost-fill" id="hud-boost-fill"></div>
+        </div>
+      </div>
+
+      <div class="glass-panel controls-hint">
+        Mouse / WASD: Bank &amp; Pitch | Space / Click: Boost | R: Retry | F3: Stats | F9: Shot
+      </div>
+    </div>
+  </div>
+
+  <div id="callout-layer"></div>
+  <div id="stall-banner">STALL WARNING - PITCH DOWN OR BOOST</div>
+  <div id="autopilot-pill">AUTOPILOT ACTIVE - MOVE MOUSE OR PRESS WASD TO FLY</div>
+  <div id="debug-overlay"></div>
+
+  <!-- Mobile Touch Controls -->
+  <div id="touch-controls">
+    <div id="touch-pad"><div id="touch-knob"></div></div>
+    <div id="touch-boost">BOOST</div>
+  </div>
+
+  <!-- Course Selection Modal -->
+  <div class="modal-backdrop" id="course-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">Select Canyon Course</div>
+        <button class="hud-btn" id="btn-close-courses" type="button">Resume</button>
+      </div>
+      <div class="course-grid" id="course-grid"></div>
+      <div style="font-size:12px; color:var(--muted); line-height:1.5;">
+        Fly through golden and cyan sky rings to build your streak multiplier. Ride shimmering thermal updrafts to gain altitude, and skim canyon walls at speed for near-miss bonuses.
+      </div>
+    </div>
+  </div>
+
+  <!-- Crash / Finish Modal -->
+  <div class="modal-backdrop" id="end-modal">
+    <div class="modal-card end-card">
+      <div class="end-status" id="end-status">COURSE COMPLETE</div>
+      <div class="end-medal" id="end-medal">GOLD MEDAL EARNED</div>
+      <div class="end-grid">
+        <div class="end-stat">
+          <div class="end-stat-label">Score</div>
+          <div class="end-stat-val" id="end-score">0</div>
+        </div>
+        <div class="end-stat">
+          <div class="end-stat-label">Best Score</div>
+          <div class="end-stat-val" id="end-best">0</div>
+        </div>
+        <div class="end-stat">
+          <div class="end-stat-label">Rings Cleared</div>
+          <div class="end-stat-val" id="end-rings">0</div>
+        </div>
+        <div class="end-stat">
+          <div class="end-stat-label">Distance</div>
+          <div class="end-stat-val" id="end-dist">0 m</div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="primary-btn" id="btn-end-retry" type="button">Fly Again (R)</button>
+        <button class="hud-btn" id="btn-end-courses" type="button">Courses</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./game.js"></script>
+</body>
+</html>

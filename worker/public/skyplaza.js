@@ -1,4 +1,5 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+import { clamp, computeTurnDuration, easeInOutCubic, expDamp, radiansPerPixel, stepInertia } from "./camera_math.js";
 
 const canvas = document.getElementById("sky-canvas");
 const radarCanvas = document.getElementById("radar-canvas");
@@ -14,18 +15,29 @@ let activePortalWorld = null;
 let playPingTimer = null;
 
 // Camera sits on Central Sky Observatory facing a random 360-degree heading
+let lookSensitivity = 1.0;
+try {
+  const savedLook = parseFloat(localStorage.getItem("skybench_look") || "1.0");
+  if (!Number.isNaN(savedLook)) lookSensitivity = clamp(savedLook, 0.5, 1.5);
+} catch {
+  // Ignore storage errors
+}
+
 const state = {
   yaw: 0,
   targetYaw: 0,
-  pitch: -0.05,
-  targetPitch: -0.05,
-  fov: 58,
-  targetFov: 58,
+  pitch: -0.04,
+  targetPitch: -0.04,
+  fov: 54,
+  targetFov: 54,
   dragging: false,
   moved: false,
   lastX: 0,
   lastY: 0,
-  autoDrift: true,
+  lastMoveTime: 0,
+  velYaw: 0,
+  turnAnim: null,
+  keys: { left: false, right: false },
 };
 
 function isLightMode() {
@@ -40,7 +52,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(58, 1, 0.2, 420);
+const camera = new THREE.PerspectiveCamera(54, 1, 0.2, 420);
 camera.position.set(0, 2.6, 0);
 
 // Lights
@@ -158,42 +170,52 @@ function applyThemeToScene() {
   }
 }
 
+function fmtSize(bytes) {
+  if (!bytes || bytes <= 0) return "0 MB";
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 0.95) return `${mb.toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 function makeLabelTexture(world) {
   const c = document.createElement("canvas");
   c.width = 512;
   c.height = 148;
   const g = c.getContext("2d");
 
+  const isProving = world.ring === 50;
   g.fillStyle = world.playable ? "rgba(9, 14, 34, 0.88)" : "rgba(24, 28, 42, 0.82)";
-  g.strokeStyle = world.playable ? (world.is_pure_64kb ? "#ffd47a" : "#6ef4ff") : "#64748b";
+  g.strokeStyle = !world.playable ? "#64748b" : world.disputed ? "#ff6b8b" : isProving ? "#6ef4ff" : world.is_featherweight ? "#ffd47a" : "#6ef4ff";
   g.lineWidth = 4;
   roundRect(g, 6, 6, 500, 136, 20);
   g.fill();
   g.stroke();
 
-  // Status dot + ring/direction tag
   const statusCol =
-    world.status === "online" ? "#4ef2a6" : world.status === "fading" ? "#ffb85c" : "#8090b0";
+    world.status === "online" ? (world.disputed ? "#ff6b8b" : "#4ef2a6") : world.status === "fading" ? "#ffb85c" : "#8090b0";
   g.fillStyle = statusCol;
   g.beginPath();
   g.arc(34, 38, 8, 0, Math.PI * 2);
   g.fill();
 
-  const kb = (world.world_bytes / 1024).toFixed(1) + " KB";
-  const topMeta = world.playable
-    ? `RING ${world.ring} · ${world.cardinal_label} · ${kb}${world.is_pure_64kb ? " · PURE 64KB" : ""}`
-    : `OFFLINE DRIFT RIM · ${kb}`;
-  g.fillStyle = world.playable ? "#ffd47a" : "#9aa8c7";
-  g.font = "700 20px system-ui, -apple-system, sans-serif";
+  const sz = fmtSize(world.initial_download_bytes || world.world_bytes || 0);
+  const eng = (world.engine || "3D WebGL").slice(0, 18);
+  const topMeta = !world.playable
+    ? `OFFLINE DRIFT RIM · ${sz}`
+    : world.disputed
+    ? `DISPUTED · PROVING RIM · ${sz}`
+    : isProving
+    ? `PROVING RIM · ${sz} · ${eng}`
+    : `RING ${world.ring} · ${world.cardinal_label} · ${sz} · ${eng}`;
+  g.fillStyle = world.playable ? (isProving ? "#6ef4ff" : "#ffd47a") : "#9aa8c7";
+  g.font = "700 19px system-ui, -apple-system, sans-serif";
   g.fillText(topMeta, 52, 45);
 
-  // Title
   g.fillStyle = "#ffffff";
   g.font = "800 32px system-ui, -apple-system, sans-serif";
   const title = world.title.length > 26 ? world.title.slice(0, 25) + "..." : world.title;
   g.fillText(title, 26, 88);
 
-  // AI Provenance line
   g.fillStyle = "#9fd8ff";
   g.font = "600 21px system-ui, -apple-system, sans-serif";
   const prov = `${world.ai_company} · ${world.model_name} (${world.thinking_level})`;
@@ -219,10 +241,11 @@ function buildRingGuides(rings) {
 
   for (const r of rings) {
     const isOff = r.ring === 99;
-    const col = r.ring === 1 ? 0xffd47a : r.ring === 2 ? 0x6ef4ff : isOff ? 0x5c6b8c : 0x8b9be0;
+    const isProv = r.ring === 50;
+    const col = r.ring === 1 ? 0xffd47a : r.ring === 2 ? 0x6ef4ff : isProv ? 0x3ec8e8 : isOff ? 0x5c6b8c : 0x8b9be0;
     const torus = new THREE.Mesh(
       new THREE.TorusGeometry(r.radius, r.ring === 1 ? 0.085 : 0.055, 10, 96),
-      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: isOff ? 0.22 : r.ring === 1 ? 0.55 : 0.3 })
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: isOff ? 0.22 : isProv ? 0.28 : r.ring === 1 ? 0.55 : 0.3 })
     );
     torus.rotation.x = Math.PI / 2;
     torus.position.y = -1.6;
@@ -282,8 +305,9 @@ function createSkyIsland(world) {
   g.add(deck);
 
   // Glowing crystal shards beneath the floating island
-  const crystalCol = world.playable ? (world.is_pure_64kb ? 0x6ef4ff : 0x9b8cff) : 0x485670;
-  const crysMat = new THREE.MeshBasicMaterial({ color: crystalCol, transparent: true, opacity: world.playable ? 0.85 : 0.35 });
+  const isProving = world.ring === 50;
+  const crystalCol = !world.playable ? 0x485670 : isProving ? 0x3ec8e8 : world.is_featherweight ? 0x6ef4ff : 0x9b8cff;
+  const crysMat = new THREE.MeshBasicMaterial({ color: crystalCol, transparent: true, opacity: world.playable ? (isProving ? 0.5 : 0.85) : 0.35 });
   for (let i = 0; i < 4; i++) {
     const ca = (i / 4) * Math.PI * 2 + 0.4;
     const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), crysMat);
@@ -293,23 +317,23 @@ function createSkyIsland(world) {
   }
 
   // Orbiting glowing halo ring around island deck
-  const haloCol = world.playable ? (world.is_pure_64kb ? 0xffd47a : 0x6ef4ff) : 0x52607d;
+  const haloCol = !world.playable ? 0x52607d : world.disputed ? 0xff6b8b : isProving ? 0x3ec8e8 : world.is_featherweight ? 0xffd47a : 0x6ef4ff;
   const halo = new THREE.Mesh(
     new THREE.TorusGeometry(3.6, 0.06, 10, 40),
-    new THREE.MeshBasicMaterial({ color: haloCol, transparent: true, opacity: world.playable ? 0.8 : 0.25 })
+    new THREE.MeshBasicMaterial({ color: haloCol, transparent: true, opacity: world.playable ? (isProving ? 0.45 : 0.8) : 0.25 })
   );
   halo.rotation.x = Math.PI / 2;
   halo.position.y = -0.05;
   g.add(halo);
 
-  // 2. Ornate Portal Monolith Frame holding the crisp <=25KB 512x512 WebP world preview
+  // 2. Ornate Widescreen 16:9 Portal Frame holding the real gameplay hero screenshot
   const frameMat = new THREE.MeshStandardMaterial({
-    color: world.playable ? (world.is_pure_64kb ? 0xd9a84e : 0x4fb8d6) : 0x444e66,
+    color: !world.playable ? 0x444e66 : isProving ? 0x3888a8 : world.is_featherweight ? 0xd9a84e : 0x4fb8d6,
     metalness: 0.65,
     roughness: 0.3,
   });
-  const frameOuter = new THREE.Mesh(new THREE.BoxGeometry(5.15, 5.15, 0.28), frameMat);
-  frameOuter.position.set(0, 2.75, 0);
+  const frameOuter = new THREE.Mesh(new THREE.BoxGeometry(6.35, 3.75, 0.28), frameMat);
+  frameOuter.position.set(0, 2.25, 0);
   g.add(frameOuter);
 
   const prevMat = new THREE.MeshBasicMaterial({
@@ -317,21 +341,22 @@ function createSkyIsland(world) {
     transparent: !world.playable,
     opacity: world.playable ? 1.0 : 0.55,
   });
-  texLoader.load(world.preview_endpoint, (tex) => {
+  const heroShot = (world.screenshots && world.screenshots.find((s) => s.role === "hero")) || null;
+  const portalImgUrl = heroShot ? heroShot.url : world.preview_endpoint;
+  texLoader.load(portalImgUrl, (tex) => {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     prevMat.map = tex;
     prevMat.needsUpdate = true;
   });
 
-  const prevPlane = new THREE.Mesh(new THREE.PlaneGeometry(4.78, 4.78), prevMat);
-  prevPlane.position.set(0, 2.75, 0.16);
+  const prevPlane = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 3.38), prevMat);
+  prevPlane.position.set(0, 2.25, 0.16);
   prevPlane.userData.world = world;
   g.add(prevPlane);
 
-  // Back face of portal also shows preview so walking/gliding past looks solid from behind
-  const prevBack = new THREE.Mesh(new THREE.PlaneGeometry(4.78, 4.78), prevMat);
-  prevBack.position.set(0, 2.75, -0.16);
+  const prevBack = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 3.38), prevMat);
+  prevBack.position.set(0, 2.25, -0.16);
   prevBack.rotation.y = Math.PI;
   prevBack.userData.world = world;
   g.add(prevBack);
@@ -339,10 +364,10 @@ function createSkyIsland(world) {
   // 3. Crisp floating nameplate banner above portal
   const labelTex = makeLabelTexture(world);
   const labelPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.6, 1.62),
+    new THREE.PlaneGeometry(5.8, 1.68),
     new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, side: THREE.DoubleSide })
   );
-  labelPlane.position.set(0, 6.32, 0.1);
+  labelPlane.position.set(0, 5.18, 0.1);
   labelPlane.userData.world = world;
   g.add(labelPlane);
 
@@ -379,9 +404,10 @@ function populatePlaza(data) {
     if (el) el.textContent = v;
   };
   setTxt("st-online", `${s.online_worlds + s.fading_worlds}`);
-  setTxt("st-pure", `${s.pure_64kb_worlds}`);
+  setTxt("st-fw", `${s.featherweight_worlds}`);
   setTxt("st-votes", `${s.total_votes}`);
   setTxt("st-votes-label", s.total_votes === 1 ? "Vote" : "Votes");
+  setTxt("st-proving", `${s.proving_worlds}`);
   setTxt("st-offline", `${s.offline_worlds}`);
 
   // Deep link ?world=<slug> OR pick a random 360-degree starting compass direction
@@ -415,15 +441,25 @@ function shortestYawTarget(current, desired) {
 }
 
 function lookAtAngleDeg(deg) {
-  state.autoDrift = false;
-  state.targetYaw = shortestYawTarget(state.yaw, angleDegToYaw(deg));
+  const desired = shortestYawTarget(state.yaw, angleDegToYaw(deg));
+  const diff = desired - state.yaw;
+  state.velYaw = 0;
+  state.turnAnim = {
+    startYaw: state.yaw,
+    endYaw: desired,
+    startPitch: state.pitch,
+    endPitch: -0.02,
+    elapsed: 0,
+    duration: computeTurnDuration(diff),
+  };
+  state.targetYaw = desired;
   state.targetPitch = -0.02;
 }
 
 function focusWorld(world, openCard = true) {
   selectedWorld = world;
   lookAtAngleDeg(world.angle_deg);
-  state.targetFov = world.ring === 1 ? 52 : 44;
+  state.targetFov = world.ring === 1 ? 50 : 44;
   if (openCard) renderInspectCard(world);
 }
 
@@ -439,10 +475,26 @@ function fmtVotesPlays(v, p) {
   return `${v} ${v === 1 ? "vote" : "votes"} · ${p} ${p === 1 ? "play" : "plays"}`;
 }
 
+const shotLightbox = document.getElementById("shot-lightbox");
+const lbImg = document.getElementById("lb-img");
+const lbCap = document.getElementById("lb-cap");
+const lbClose = document.getElementById("lb-close");
+function openLightbox(url, caption) {
+  if (!shotLightbox || !lbImg || !lbCap) return;
+  lbImg.src = url;
+  lbCap.textContent = caption || "Builder-submitted gameplay screenshot";
+  shotLightbox.classList.add("open");
+}
+if (lbClose && shotLightbox) {
+  lbClose.onclick = () => shotLightbox.classList.remove("open");
+  shotLightbox.addEventListener("click", (e) => {
+    if (e.target === shotLightbox) shotLightbox.classList.remove("open");
+  });
+}
+
 function renderInspectCard(w) {
   if (!inspectCard) return;
-  const kb = (w.world_bytes / 1024).toFixed(1);
-  const pkb = (w.preview_bytes / 1024).toFixed(1);
+  const sizeStr = fmtSize(w.initial_download_bytes || w.world_bytes || 0);
   const statusBadge =
     w.status === "online"
       ? `<span class="badge online">ONLINE · ${w.last_latency_ms}ms</span>`
@@ -450,13 +502,29 @@ function renderInspectCard(w) {
       ? `<span class="badge fading">FADING (${w.consecutive_misses} miss)</span>`
       : `<span class="badge offline">OFFLINE (${w.consecutive_misses} misses)</span>`;
 
-  const tierBadge = w.is_pure_64kb
-    ? `<span class="badge pure">PURE 64KB · ${kb} KB</span>`
-    : `<span class="badge">COMPACT · ${kb} KB</span>`;
+  const sizeBadge = w.is_featherweight
+    ? `<span class="badge pure">FEATHERWEIGHT · ${sizeStr}</span>`
+    : `<span class="badge">${sizeStr}</span>`;
 
-  const rankBadge = w.rank
+  const rankBadge = w.disputed
+    ? `<span class="badge disputed">DISPUTED SCREENSHOTS</span>`
+    : w.rank
     ? `<span class="badge">#${w.rank} · Ring ${w.ring} (${w.cardinal_label})</span>`
+    : w.ring === 50
+    ? `<span class="badge proving">Proving Rim</span>`
     : `<span class="badge offline">Outer Drift Rim</span>`;
+
+  const shots = Array.isArray(w.screenshots) ? w.screenshots : [];
+  const heroShot = shots.find((s) => s.role === "hero") || { url: w.preview_endpoint, caption: w.title };
+  const gameplayShots = shots.filter((s) => s.role === "gameplay");
+  const stripHtml = gameplayShots.length
+    ? `<div class="shot-strip">${gameplayShots
+        .map(
+          (s, i) =>
+            `<img class="shot-thumb" data-shot-idx="${i}" src="${escapeHtml(s.url)}" alt="${escapeHtml(s.caption || "Gameplay screenshot")}" title="${escapeHtml(s.caption || "Click to enlarge")}">`
+        )
+        .join("")}</div>`
+    : "";
 
   inspectCard.innerHTML = `
     <div class="inspect-head">
@@ -464,41 +532,66 @@ function renderInspectCard(w) {
         <div class="hud-kicker">${escapeHtml(w.ai_company)} · ${escapeHtml(w.model_name)}</div>
         <h2 style="font-size:18px;margin-top:2px;">${escapeHtml(w.title)}</h2>
       </div>
-      <button class="btn" id="close-inspect" aria-label="Close">✕</button>
+      <button class="btn" id="close-inspect" aria-label="Close">&#10005;</button>
     </div>
-    <div class="badges">${rankBadge}${tierBadge}${statusBadge}</div>
-    <img class="inspect-img" src="${escapeHtml(w.preview_endpoint)}" alt="${escapeHtml(w.title)} preview">
-    <p style="font-size:13px;color:var(--text);margin-bottom:6px;">${escapeHtml(w.tagline)}</p>
-    ${w.description ? `<p style="font-size:12px;color:var(--muted);margin-bottom:8px;">${escapeHtml(w.description)}</p>` : ""}
+    <div class="badges">
+      ${rankBadge}${sizeBadge}${w.streams_more_content ? `<span class="badge">Streams More</span>` : ""}${statusBadge}
+    </div>
+    <img class="inspect-img" id="ic-hero-img" src="${escapeHtml(heroShot.url)}" alt="${escapeHtml(heroShot.caption || w.title)}" title="Click to enlarge">
+    ${stripHtml}
+    <div class="shot-note">Screenshots submitted by the builder as real gameplay. <a href="#" id="ic-report-mismatch">Report if they do not match</a>.</div>
+    <p style="font-size:12.5px;color:var(--text);margin-bottom:6px;">${escapeHtml(w.tagline)}</p>
     <div class="prov-grid">
       <div><span>AI Company</span><b>${escapeHtml(w.ai_company)}</b></div>
       <div><span>Model Name</span><b>${escapeHtml(w.model_name)}</b></div>
       <div><span>Thinking Level</span><b>${escapeHtml(w.thinking_level)}</b></div>
       <div><span>Release</span><b>${escapeHtml(w.release_version)}</b></div>
+      <div><span>Engine</span><b>${escapeHtml(w.engine || "WebGL")}</b></div>
       <div><span>Builder</span><b>@${escapeHtml(w.builder_handle)}</b></div>
-      <div><span>Byte Budget</span><b>${kb} KB (${pkb} KB img)</b></div>
       <div><span>Votes / Plays</span><b id="ic-vp">${fmtVotesPlays(w.votes_count, w.plays_count)}</b></div>
-      <div><span>Efficiency</span><b>${w.efficiency_score} pts/KB</b></div>
+      <div><span>Efficiency</span><b>${w.efficiency_score} pts/10MB</b></div>
     </div>
+    <div class="dl-note">This world downloads about <b>${sizeStr}</b> from its creator's site.${w.streams_more_content && w.streaming_note ? ` ${escapeHtml(w.streaming_note)}` : ""}</div>
     <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;"><b>Controls:</b> ${escapeHtml(w.controls_hint)}</div>
     <div class="inspect-actions">
       <button class="btn primary" id="btn-enter" ${w.playable ? "" : "disabled"}>
         ${w.playable ? "Enter Playable World" : "Host Offline (Unplayable)"}
       </button>
-      <button class="btn" id="btn-vote" ${w.playable ? "" : "disabled"}>▲ Upvote (${w.votes_count})</button>
+      <button class="btn" id="btn-vote" ${w.playable ? "" : "disabled"}>&#9650; Upvote (${w.votes_count})</button>
     </div>
     <div class="inspect-actions">
-      ${w.video_url ? `<a class="btn" href="${escapeHtml(w.video_url)}" target="_blank" rel="noopener noreferrer">▶ Watch Demo Clip</a>` : ""}
+      ${w.video_url ? `<a class="btn" href="${escapeHtml(w.video_url)}" target="_blank" rel="noopener noreferrer">&#9654; Watch Demo Clip</a>` : ""}
       <button class="btn" id="btn-ping">Ping Host</button>
-      <a class="btn" href="${escapeHtml(w.world_url)}" target="_blank" rel="noopener noreferrer">↗ Host URL</a>
+      <a class="btn" href="${escapeHtml(w.world_url)}" target="_blank" rel="noopener noreferrer">&#8599; Host URL</a>
     </div>
     <div id="ping-msg" style="font-size:11.5px;color:var(--muted);margin-top:8px;"></div>
   `;
   inspectCard.classList.add("open");
 
+  const heroEl = document.getElementById("ic-hero-img");
+  if (heroEl) heroEl.onclick = () => openLightbox(heroShot.url, heroShot.caption || w.title);
+  inspectCard.querySelectorAll(".shot-thumb").forEach((el) => {
+    const idx = Number(el.getAttribute("data-shot-idx"));
+    const s = gameplayShots[idx];
+    if (s) el.addEventListener("click", () => openLightbox(s.url, s.caption || `${w.title} gameplay`));
+  });
+  const mismatchLink = document.getElementById("ic-report-mismatch");
+  if (mismatchLink) {
+    mismatchLink.onclick = async (e) => {
+      e.preventDefault();
+      if (!confirm("Report that this world's screenshots do not match actual gameplay?")) return;
+      await fetch(`/api/world/${encodeURIComponent(w.slug)}/report`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category: "screenshots", reason: "Screenshots do not match gameplay" }),
+      }).catch(() => {});
+      alert("Screenshot mismatch report logged. Thank you.");
+    };
+  }
+
   document.getElementById("close-inspect").onclick = () => {
     inspectCard.classList.remove("open");
-    state.targetFov = 58;
+    state.targetFov = 54;
   };
   document.getElementById("btn-enter").onclick = () => {
     if (w.playable) openPortalOverlay(w);
@@ -545,9 +638,9 @@ async function pingNow(w) {
 
 function openPortalOverlay(w) {
   activePortalWorld = w;
-  const kb = (w.world_bytes / 1024).toFixed(1);
+  const sz = fmtSize(w.initial_download_bytes || w.world_bytes || 0);
   document.getElementById("portal-title").textContent = w.title;
-  document.getElementById("portal-badges").textContent = `${kb} KB${w.is_pure_64kb ? " PURE" : ""} · ${w.ai_company} ${w.model_name} (${w.thinking_level})`;
+  document.getElementById("portal-badges").textContent = `${sz} · ${w.engine || "3D WebGL"} · ${w.ai_company} ${w.model_name} (${w.thinking_level})`;
   document.getElementById("portal-vote").textContent = `▲ Upvote (${w.votes_count})`;
   const clipEl = document.getElementById("portal-clip");
   if (w.video_url) {
@@ -597,12 +690,18 @@ document.getElementById("portal-random").onclick = () => {
 };
 document.getElementById("portal-report").onclick = async () => {
   if (!activePortalWorld) return;
-  const reason = prompt("Report issue with this hosted world (broken, spam, unsafe):");
+  const reason = prompt(
+    'Report issue with this hosted world:\nType "screenshots" if screenshots do not match gameplay, or describe the issue (broken, spam, unsafe):'
+  );
   if (!reason) return;
+  const isMismatch = /screenshot/i.test(reason);
   await fetch(`/api/world/${encodeURIComponent(activePortalWorld.slug)}/report`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ reason }),
+    body: JSON.stringify({
+      category: isMismatch ? "screenshots" : "general",
+      reason: isMismatch ? "Screenshots do not match gameplay" : reason,
+    }),
   }).catch(() => {});
   alert("Report logged for review. Thank you.");
 };
@@ -625,6 +724,36 @@ if (randDirBtn) {
   };
 }
 
+// Look sensitivity gear popover
+const gearBtn = document.getElementById("btn-look-gear");
+const lookPop = document.getElementById("look-popover");
+const lookSlider = document.getElementById("look-sens");
+const lookVal = document.getElementById("look-sens-val");
+if (lookSlider && lookVal) {
+  lookSlider.value = lookSensitivity.toFixed(1);
+  lookVal.textContent = `${lookSensitivity.toFixed(1)}x`;
+  lookSlider.addEventListener("input", () => {
+    lookSensitivity = clamp(parseFloat(lookSlider.value) || 1.0, 0.5, 1.5);
+    lookVal.textContent = `${lookSensitivity.toFixed(1)}x`;
+    try {
+      localStorage.setItem("skybench_look", lookSensitivity.toFixed(1));
+    } catch {
+      // Ignore storage errors
+    }
+  });
+}
+if (gearBtn && lookPop) {
+  gearBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    lookPop.classList.toggle("open");
+  });
+  window.addEventListener("pointerdown", (e) => {
+    if (lookPop.classList.contains("open") && !lookPop.contains(e.target) && e.target !== gearBtn) {
+      lookPop.classList.remove("open");
+    }
+  });
+}
+
 // Pointer drag-to-orbit + raycast click-to-inspect
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -641,27 +770,34 @@ function hitTest(clientX, clientY) {
 canvas.addEventListener("pointerdown", (e) => {
   state.dragging = true;
   state.moved = false;
-  state.autoDrift = false;
+  state.turnAnim = null;
+  state.velYaw = 0;
   state.lastX = e.clientX;
   state.lastY = e.clientY;
+  state.lastMoveTime = performance.now();
 });
 
 window.addEventListener("pointermove", (e) => {
   if (state.dragging) {
+    const now = performance.now();
+    const dt = Math.max((now - state.lastMoveTime) / 1000, 1 / 240);
     const dx = e.clientX - state.lastX;
     const dy = e.clientY - state.lastY;
     if (Math.hypot(dx, dy) > 4) state.moved = true;
-    state.targetYaw += dx * 0.0052;
-    state.targetPitch = Math.max(-0.42, Math.min(0.42, state.targetPitch + dy * 0.0038));
+    const k = radiansPerPixel(camera.fov, camera.aspect, canvas.clientWidth || window.innerWidth) * lookSensitivity;
+    state.targetYaw += dx * k;
+    state.targetPitch = clamp(state.targetPitch + dy * k, -0.35, 0.35);
+    state.velYaw = clamp((dx * k) / dt, -3.5, 3.5);
     state.lastX = e.clientX;
     state.lastY = e.clientY;
+    state.lastMoveTime = now;
     hoverTip.style.display = "none";
     return;
   }
   const hovered = hitTest(e.clientX, e.clientY);
   if (hovered) {
     canvas.style.cursor = "pointer";
-    hoverTip.innerHTML = `<strong>${escapeHtml(hovered.title)}</strong>${(hovered.world_bytes / 1024).toFixed(1)} KB · ${escapeHtml(hovered.ai_company)} ${escapeHtml(hovered.model_name)} · Click to inspect`;
+    hoverTip.innerHTML = `<strong>${escapeHtml(hovered.title)}</strong>${fmtSize(hovered.initial_download_bytes || hovered.world_bytes || 0)} · ${escapeHtml(hovered.ai_company)} ${escapeHtml(hovered.model_name)} · Click to inspect`;
     hoverTip.style.left = Math.min(window.innerWidth - 260, e.clientX + 14) + "px";
     hoverTip.style.top = Math.max(66, e.clientY - 12) + "px";
     hoverTip.style.display = "block";
@@ -674,6 +810,7 @@ window.addEventListener("pointermove", (e) => {
 window.addEventListener("pointerup", (e) => {
   if (!state.dragging) return;
   state.dragging = false;
+  if (performance.now() - state.lastMoveTime > 90) state.velYaw = 0;
   if (!state.moved && e.target === canvas) {
     const w = hitTest(e.clientX, e.clientY);
     if (w) focusWorld(w, true);
@@ -684,26 +821,56 @@ canvas.addEventListener(
   "wheel",
   (e) => {
     e.preventDefault();
-    state.targetFov = Math.max(34, Math.min(76, state.targetFov + e.deltaY * 0.03));
+    state.targetFov = clamp(state.targetFov + e.deltaY * 0.012, 38, 70);
   },
   { passive: false }
 );
 
-// Keyboard arrows / Esc
+function snapNeighborIsland(step) {
+  if (!plaza || !plaza.worlds || plaza.worlds.length === 0) return;
+  const sorted = [...plaza.worlds].sort((a, b) => a.angle_deg - b.angle_deg);
+  let idx = selectedWorld ? sorted.findIndex((w) => w.slug === selectedWorld.slug) : -1;
+  if (idx === -1) {
+    const curDeg = (((-state.yaw * 180) / Math.PI) % 360 + 360) % 360;
+    let bestD = 999;
+    sorted.forEach((w, i) => {
+      const d = Math.abs((((w.angle_deg - curDeg + 540) % 360) - 180));
+      if (d < bestD) {
+        bestD = d;
+        idx = i;
+      }
+    });
+  }
+  const next = sorted[(idx + step + sorted.length) % sorted.length];
+  if (next) focusWorld(next, true);
+}
+
+// Keyboard: A/D or Arrows turn smoothly at 60 deg/s, Q/E snap prev/next island, Esc closes
 window.addEventListener("keydown", (e) => {
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   if (e.code === "Escape") {
     if (portalOverlay.classList.contains("open")) closePortalOverlay();
     else inspectCard.classList.remove("open");
+    return;
   }
   if (portalOverlay.classList.contains("open")) return;
   if (e.code === "ArrowLeft" || e.code === "KeyA") {
-    state.autoDrift = false;
-    state.targetYaw += 0.18;
+    state.turnAnim = null;
+    state.velYaw = 0;
+    state.keys.left = true;
   }
   if (e.code === "ArrowRight" || e.code === "KeyD") {
-    state.autoDrift = false;
-    state.targetYaw -= 0.18;
+    state.turnAnim = null;
+    state.velYaw = 0;
+    state.keys.right = true;
   }
+  if (e.code === "KeyQ" && !e.repeat) snapNeighborIsland(-1);
+  if (e.code === "KeyE" && !e.repeat) snapNeighborIsland(1);
+});
+
+window.addEventListener("keyup", (e) => {
+  if (e.code === "ArrowLeft" || e.code === "KeyA") state.keys.left = false;
+  if (e.code === "ArrowRight" || e.code === "KeyD") state.keys.right = false;
 });
 
 // 2D Mini-Radar renderer + click-to-turn
@@ -759,7 +926,17 @@ function drawRadar() {
     const py = cy + w.z * sc;
     const isSel = selectedWorld && selectedWorld.slug === w.slug;
     radarCtx.fillStyle =
-      w.status === "online" ? (w.is_pure_64kb ? "#ffd47a" : "#6ef4ff") : w.status === "fading" ? "#ffb85c" : "#64748b";
+      w.status !== "online"
+        ? w.status === "fading"
+          ? "#ffb85c"
+          : "#64748b"
+        : w.disputed
+        ? "#ff6b8b"
+        : w.ring === 50
+        ? "#3ec8e8"
+        : w.is_featherweight
+        ? "#ffd47a"
+        : "#6ef4ff";
     radarCtx.beginPath();
     radarCtx.arc(px, py, isSel ? 5.5 : 3.8, 0, Math.PI * 2);
     radarCtx.fill();
@@ -834,16 +1011,38 @@ refreshPlaza(true);
 
 // Animation loop
 const clock = new THREE.Clock();
+let totalElapsed = 0;
 function animate() {
   requestAnimationFrame(animate);
-  const t = clock.getElapsedTime();
+  const dt = Math.min(0.05, clock.getDelta());
+  totalElapsed += dt;
+  const t = totalElapsed;
 
-  if (state.autoDrift && !state.dragging) {
-    state.targetYaw -= 0.00045;
+  // Continuous keyboard turn at 60 deg/s
+  const keySpeed = (60 * Math.PI) / 180;
+  if (state.keys.left) state.targetYaw += keySpeed * dt;
+  if (state.keys.right) state.targetYaw -= keySpeed * dt;
+
+  if (state.turnAnim) {
+    state.turnAnim.elapsed += dt;
+    const p = clamp(state.turnAnim.elapsed / state.turnAnim.duration, 0, 1);
+    const e = easeInOutCubic(p);
+    state.yaw = state.turnAnim.startYaw + (state.turnAnim.endYaw - state.turnAnim.startYaw) * e;
+    state.pitch = state.turnAnim.startPitch + (state.turnAnim.endPitch - state.turnAnim.startPitch) * e;
+    state.targetYaw = state.yaw;
+    state.targetPitch = state.pitch;
+    if (p >= 1) state.turnAnim = null;
+  } else {
+    if (!state.dragging && state.velYaw !== 0) {
+      const step = stepInertia(state.velYaw, dt, 6, 0.02);
+      state.targetYaw += step.delta;
+      state.velYaw = step.nextVel;
+    }
+    state.yaw = expDamp(state.yaw, state.targetYaw, 10, dt);
+    state.pitch = expDamp(state.pitch, state.targetPitch, 10, dt);
   }
-  state.yaw += (state.targetYaw - state.yaw) * 0.09;
-  state.pitch += (state.targetPitch - state.pitch) * 0.09;
-  state.fov += (state.targetFov - state.fov) * 0.1;
+
+  state.fov = expDamp(state.fov, state.targetFov, 10, dt);
   if (Math.abs(camera.fov - state.fov) > 0.05) {
     camera.fov = state.fov;
     camera.updateProjectionMatrix();

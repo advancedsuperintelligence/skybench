@@ -9,14 +9,62 @@ export interface Env {
 }
 
 export type WorldStatus = "online" | "fading" | "offline" | "quarantined";
+export type ScreenshotRole = "hero" | "gameplay" | "thumb";
+
+export interface InitialAssetInput {
+  url: string;
+  bytes: number;
+}
+
+export interface VerifiedAssetSummary {
+  url: string;
+  declared_bytes: number;
+  verified_bytes: number;
+  head_reported: boolean;
+}
+
+export interface ScreenshotInput {
+  url: string;
+  role: ScreenshotRole;
+  caption?: string;
+}
+
+export interface ValidatedScreenshot {
+  idx: number;
+  role: ScreenshotRole;
+  caption: string;
+  source_url: string;
+  mime: string;
+  width: number;
+  height: number;
+  bytes: number;
+  sha256: string;
+  b64: string;
+}
+
+export interface ScreenshotMeta {
+  idx: number;
+  role: ScreenshotRole;
+  caption: string;
+  width: number;
+  height: number;
+  bytes: number;
+  url: string;
+}
 
 export interface WorldManifestInput {
+  manifest_version?: number;
   slug?: string;
   title: string;
   tagline: string;
   description?: string;
   world_url: string;
-  preview_url: string;
+  engine?: string;
+  initial_assets?: InitialAssetInput[];
+  streams_more_content?: boolean;
+  streaming_note?: string;
+  screenshots?: ScreenshotInput[];
+  screenshots_are_real_gameplay?: boolean;
   video_url?: string;
   builder_handle: string;
   ai_company: string;
@@ -28,12 +76,20 @@ export interface WorldManifestInput {
 }
 
 export interface ValidatedWorldBundle {
+  manifest_version: number;
   slug: string;
   title: string;
   tagline: string;
   description: string;
   world_url: string;
   manifest_url: string;
+  engine: string;
+  initial_download_bytes: number;
+  initial_assets_verified: VerifiedAssetSummary[];
+  streams_more_content: boolean;
+  streaming_note: string;
+  screenshots: ValidatedScreenshot[];
+  warnings: string[];
   preview_url: string;
   preview_mime: string;
   preview_b64: string;
@@ -44,10 +100,6 @@ export interface ValidatedWorldBundle {
   model_name: string;
   thinking_level: string;
   release_version: string;
-  world_bytes: number;
-  is_pure_64kb: boolean;
-  uses_external_cdn: boolean;
-  cdn_libs: string[];
   controls_hint: string;
   tags: string[];
   content_hash: string;
@@ -73,9 +125,13 @@ export interface WorldRow {
   thinking_level: string;
   release_version: string;
   world_bytes: number;
-  is_pure_64kb: number;
-  uses_external_cdn: number;
-  cdn_libs_json: string;
+  initial_download_bytes: number;
+  streams_more_content: number;
+  streaming_note: string;
+  engine: string;
+  disputed_reports: number;
+  manifest_version: number;
+  played_votes_count: number;
   controls_hint: string;
   tags_json: string;
   content_hash: string;
@@ -106,16 +162,20 @@ export interface PlacedSkyWorld {
   manifest_url: string;
   preview_endpoint: string;
   preview_bytes: number;
+  screenshots: ScreenshotMeta[];
   video_url: string;
   builder_handle: string;
   ai_company: string;
   model_name: string;
   thinking_level: string;
   release_version: string;
-  world_bytes: number;
-  is_pure_64kb: boolean;
-  uses_external_cdn: boolean;
-  cdn_libs: string[];
+  engine: string;
+  initial_download_bytes: number;
+  is_featherweight: boolean;
+  streams_more_content: boolean;
+  streaming_note: string;
+  disputed: boolean;
+  disputed_reports: number;
   controls_hint: string;
   tags: string[];
   status: WorldStatus;
@@ -125,6 +185,7 @@ export interface PlacedSkyWorld {
   last_online_at: string;
   last_latency_ms: number;
   votes_count: number;
+  played_votes_count: number;
   plays_count: number;
   active_play_seconds: number;
   score: number;
@@ -147,10 +208,10 @@ export interface ModelLeaderboardEntry {
   worlds_count: number;
   online_count: number;
   ring1_count: number;
-  pure_64kb_count: number;
+  featherweight_count: number;
   total_votes: number;
   total_plays: number;
-  avg_bytes: number;
+  avg_initial_bytes: number;
   avg_score: number;
   efficiency_index: number;
 }
@@ -159,8 +220,9 @@ export interface PlazaStats {
   total_worlds: number;
   online_worlds: number;
   fading_worlds: number;
+  proving_worlds: number;
   offline_worlds: number;
-  pure_64kb_worlds: number;
+  featherweight_worlds: number;
   total_votes: number;
   total_plays: number;
   distinct_models: number;

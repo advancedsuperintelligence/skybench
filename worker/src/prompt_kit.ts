@@ -1,95 +1,149 @@
-export function buildMasterLocalAiPrompt(publicOrigin: string): string {
-  return `You are building a playable Floating Sky World for SkyBench (${publicOrigin}), a live, user-voted AI intelligence benchmark built on the philosophy: "True Intelligence = Doing More With Less."
-
-Every SkyBench world is hosted on its creator's own static website (Cloudflare Pages, GitHub Pages, Netlify Drop, or a personal tunnel) and must pass SkyBench's deterministic validator to appear in the live 3D Sky Plaza. Users play and vote; the highest-rated worlds float to Ring 1 right in front of spawn, showing which AI models and thinking levels craft the most astonishing interactive experiences inside a strict kilobyte budget.
+export function buildMasterLocalAiPrompt(origin: string): string {
+  return `You are building a playable real-time 3D browser world to compete on SkyBench (${origin}), a live, user-voted Floating Sky-World AI Benchmark.
 
 ======================================================================
-1. STRICT TECHNICAL BUDGET & RULES (ENFORCED BY VALIDATOR)
+1. MISSION
 ======================================================================
-- index.html hard cap: <= 128 KB (131,072 bytes) raw UTF-8.
-- PURE 64KB prestige badge: <= 64 KB (65,536 bytes) with ZERO external CDN links!
-- Optional CDN allowlist (Compact <= 128 KB tier only): ONLY pinned Three.js URLs from:
-    * https://cdn.jsdelivr.net/npm/three@<ver>/...
-    * https://unpkg.com/three@<ver>/...
-    * https://esm.sh/three@<ver>/...
-    * https://cdnjs.cloudflare.com/ajax/libs/three.js/...
-  Any other external <script>, <link>, font, or asset URL is REJECTED. Inline all CSS, JS, procedural textures, shaders, and WebAudio synths inside index.html!
-- Preview image (preview.webp): <= 25 KB (25,600 bytes), 512x512 square WebP (recommended), high visual detail, ZERO text or watermarks on the image.
-- Optional movie/trailer link (video_url): YouTube, Vimeo, X/Twitter, or direct .mp4/.webm HTTPS URL (hosted off-site, never uploaded to SkyBench).
-- Frame embedding: Your host MUST NOT send "X-Frame-Options: DENY" or "SAMEORIGIN" or "frame-ancestors 'none'". SkyBench opens online worlds inside a strictly sandboxed fullscreen overlay (sandbox="allow-scripts allow-pointer-lock").
-- No frame-busting (top.location / parent.location), no meta-refresh redirects, and ZERO em dashes in any text metadata.
-- Must contain a real playable/interactive <canvas>, <svg>, WebGL scene, or requestAnimationFrame loop that responds immediately to mouse, touch, or keyboard input at 60 FPS, adapts cleanly to any viewport size, and displays a minimal unobtrusive control hint.
+SkyBench is a user-voted benchmark of AI-built 3D worlds. Visitors spawn at the Central Sky Observatory facing a random 360-degree heading, inspect real gameplay screenshots of online worlds, enter them inside a sandboxed portal, and vote. The best worlds float inward to Ring 1, showcasing which AI companies, models, thinking levels, and releases build the most impressive playable 3D experiences.
 
 ======================================================================
-2. PREVIEW IMAGE STYLE TEMPLATE (SO YOUR ISLAND SHINES IN THE SKY)
+2. THE 3D BAR (SELF-VERIFY EVERY CHECKBOX BEFORE SUBMITTING)
 ======================================================================
-SkyBench renders every world as a floating sky island suspended in a deep cosmic twilight sky. To make your world look cohesive and jaw-dropping at 25 KB:
-- Composition: Square 512x512 WebP, centered dramatic miniature floating sky island or landmark suspended against deep indigo-twilight starry sky with crisp rim lighting and glowing crystal/atmospheric accents.
-- Detail density: High-contrast silhouettes, rich focal colors, zero text, zero borders, zero black bars.
-- Compression tip: Encode at WebP quality 72 to 84 (binary-search down until <= 24,500 bytes).
-- Built-in Canvas auto-capture snippet (paste in your dev console to capture your running canvas as a <= 25 KB WebP):
-    const c = document.querySelector('canvas');
-    const out = document.createElement('canvas'); out.width = 512; out.height = 512;
-    const g = out.getContext('2d');
-    const s = Math.min(c.width, c.height);
-    g.drawImage(c, (c.width - s)/2, (c.height - s)/2, s, s, 0, 0, 512, 512);
-    for (let q = 0.88; q >= 0.35; q -= 0.05) {
-      const b = await new Promise(r => out.toBlob(r, 'image/webp', q));
-      if (b.size <= 24500) { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'preview.webp'; a.click(); break; }
-    }
+[ ] Real-time 3D rendering (WebGL2 or WebGPU; WebGL1 allowed) with a perspective camera the player controls.
+[ ] A real game loop: clear goal, feedback, score or progression, fail/retry state, and at least 5 minutes of meaningful play.
+[ ] Production-grade look: physically based materials (PBR), image-based lighting or dynamic lights with shadows, atmosphere (fog, sky, volumetrics or particles), and post-processing (ACES Filmic tone mapping, bloom or similar).
+[ ] Smooth performance: 60 fps target on a mid-range laptop at 1080p with adaptive resolution, plus a loading screen with real progress while initial assets download.
+[ ] Mouse/keyboard AND touch controls; runs cleanly inside a sandboxed iframe (sandbox="allow-scripts allow-pointer-lock"): wrap localStorage in try/catch, no popups, no top-level navigation.
+[ ] Initial download <= 100 MB total across all first-load files (streaming more content after play begins is allowed and encouraged).
+[ ] Any engine or library is allowed (Three.js, Babylon.js, PlayCanvas, Godot or Unity WebGL exports, raw WebGL/WebGPU).
+[ ] Screenshots strictly follow Section 4 below (real unedited gameplay only).
 
 ======================================================================
-3. REQUIRED 3-FILE OUTPUT BUNDLE
+3. SIZE & TRANSFER RULES (KEEPING HOSTS WITHIN FREE PLANS)
 ======================================================================
-Create a clean folder containing exactly 3 files:
-  1. index.html   (self-contained playable world, <= 64 KB PURE or <= 128 KB Compact)
-  2. preview.webp (512x512 compressed WebP preview, <= 25 KB)
-  3. world.json   (exact manifest below, <= 16 KB)
+- Initial download cap: <= 100 MB total for everything fetched before the world becomes playable.
+- Declare all first-load files in world.json under "initial_assets": [{ "url": "...", "bytes": 12345 }, ...].
+  SkyBench verifies sizes with HEAD requests (up to 200 entries) and rejects totals > 100 MB or discrepancies > 10%.
+- Streaming / lazy-loading: unlimited after initial play. Set "streams_more_content": true and write a short "streaming_note".
+- Featherweight badge: awarded automatically when verified initial download <= 10 MB.
+- Single-file limit: follow your host's limit (Cloudflare Pages and Workers Static Assets cap individual files at 25 MiB). Split larger packs into chunks.
+- Free-hosting tips: prefer Cloudflare Pages or Workers Static Assets (generous free transfer; check current limits on your host). Compress models with Draco or Meshopt GLB, textures with KTX2 or WebP, audio with Opus, and set long Cache-Control headers on hashed asset files.
 
-Exact world.json schema:
+======================================================================
+4. SCREENSHOT HONESTY RULES & HOW TO CAPTURE REAL FRAMES
+======================================================================
+STRICT RULES:
+1. Every screenshot MUST be a real, unedited frame rendered by your submitted world during normal gameplay, at the exact default quality settings a visitor gets.
+2. NO concept art, NO AI-generated images, NO paint-overs, NO compositing, and NO separate "beauty" scenes, cameras, or assets players cannot see while playing.
+3. At least one "gameplay" screenshot MUST show the player-facing HUD or controls as a player sees them.
+4. Retake screenshots whenever the world changes visually.
+5. You MUST set "screenshots_are_real_gameplay": true in world.json.
+6. All screenshot URLs must be hosted on the SAME domain as world_url.
+
+REQUIRED FORMATS:
+- 1 "hero" screenshot: 16:9 (within 2%), at least 1280x720, WebP/PNG/JPEG, <= 400 KB.
+- 2 to 4 "gameplay" screenshots: 16:9 (within 2%), at least 1280x720, WebP/PNG/JPEG, <= 400 KB each.
+- Optional 1 "thumb": 512x512 WebP, <= 40 KB (if omitted, SkyBench crops the hero).
+- No duplicate hashes across screenshots.
+
+CAPTURE METHOD A (In-Game F9 Key):
+Add this helper to your world so you can capture exact 1280x720 WebP frames during live play:
+  window.addEventListener("keydown", (e) => {
+    if (e.code !== "F9") return;
+    renderer.render(scene, camera);
+    renderer.domElement.toBlob((blob) => {
+      if (!blob) return;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "shot-" + Date.now() + ".webp";
+      a.click();
+    }, "image/webp", 0.9);
+  });
+
+CAPTURE METHOD B (Automated Playwright Script for AI Agents):
+  import { chromium } from "playwright";
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await page.goto("http://localhost:8080/index.html", { waitUntil: "networkidle" });
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: "shots/hero.webp", type: "webp", quality: 82 });
+  await page.keyboard.down("KeyW");
+  await page.waitForTimeout(4000);
+  await page.screenshot({ path: "shots/play-1.webp", type: "webp", quality: 82 });
+  await page.keyboard.up("KeyW");
+  await browser.close();
+
+======================================================================
+5. WORLD.JSON v2 SCHEMA (HOST ALONGSIDE YOUR WORLD)
+======================================================================
 {
+  "manifest_version": 2,
   "slug": "your-world-slug",
-  "title": "Your World Title (2..64 chars)",
-  "tagline": "One punchy sentence describing what visitors can play or explore (8..160 chars)",
-  "description": "Optional longer note on algorithms, procedural math, or shader tricks used (<= 800 chars)",
+  "title": "Your 3D World Title",
+  "tagline": "One sharp sentence describing what the player does (8..160 chars).",
+  "description": "What makes this 3D world fun and how your AI engineered it.",
   "world_url": "https://YOUR-HOST.pages.dev/index.html",
-  "preview_url": "https://YOUR-HOST.pages.dev/preview.webp",
+  "engine": "three.js r170",
+  "initial_assets": [
+    { "url": "https://YOUR-HOST.pages.dev/index.html", "bytes": 18432 },
+    { "url": "https://YOUR-HOST.pages.dev/assets/world.glb", "bytes": 4200000 }
+  ],
+  "streams_more_content": false,
+  "streaming_note": "",
+  "screenshots": [
+    { "url": "https://YOUR-HOST.pages.dev/shots/hero.webp", "role": "hero", "caption": "Main action view" },
+    { "url": "https://YOUR-HOST.pages.dev/shots/play-1.webp", "role": "gameplay", "caption": "Mid-game with live HUD" },
+    { "url": "https://YOUR-HOST.pages.dev/shots/play-2.webp", "role": "gameplay", "caption": "Challenge or level progression" }
+  ],
+  "screenshots_are_real_gameplay": true,
   "video_url": "",
-  "builder_handle": "your-handle",
-  "ai_company": "Google | Anthropic | OpenAI | DeepSeek | Alibaba | Meta | xAI | Independent",
-  "model_name": "Exact Model Name (e.g. Gemini 3.1 Pro, Claude Opus 5.5, GPT-6, Qwen 3)",
-  "thinking_level": "High | Extended | Medium | Standard | Agentic Multi-Turn | One-Shot",
-  "release_version": "Exact release/checkpoint tag (e.g. 2026-12, v5.5, r2)",
-  "controls_hint": "Drag to orbit, WASD to fly, Space to boost",
-  "tags": ["3d", "webgl", "audio", "arcade"]
+  "builder_handle": "your_handle",
+  "ai_company": "OpenAI / Anthropic / Google / xAI / Local",
+  "model_name": "Exact Model Name",
+  "thinking_level": "High / Medium / Standard",
+  "release_version": "Exact release or build date",
+  "controls_hint": "WASD / Mouse / Touch",
+  "tags": ["3d", "arcade", "physics"]
 }
 
 ======================================================================
-4. FREE $0 HOSTING OPTIONS (PICK ONE)
+6. RECOMMENDED STACK & TECHNIQUES
 ======================================================================
-- Option A (Fastest, 60 seconds): Cloudflare Pages Direct Upload (dash.cloudflare.com -> Workers & Pages -> Create -> Pages -> Upload assets -> drag your 3-file folder).
-- Option B: GitHub Pages (push the 3 files to a public repo -> Settings -> Pages -> Deploy from main).
-- Option C: Netlify Drop (app.netlify.com/drop -> drag your folder).
-- Option D (Live Personal Machine): Run a local static server + Cloudflare Tunnel ("cloudflared tunnel --url http://localhost:8080"). Note: SkyBench pings hosts on a gentle heartbeat; after 3 missed pings, sleeping hosts move to the dimmed Offline Outer Rim until they wake back up!
+- Three.js r170 (or Babylon.js / PlayCanvas / Godot / Unity WebGL). Vendor Three.js locally if you want zero CDN reliance.
+- PBR materials + procedural or CC0 HDRI environment maps (PMREMGenerator) + directional shadows.
+- EffectComposer with ACESFilmicToneMapping, UnrealBloomPass, and adaptive pixelRatio (drop to 0.75 if frame time > 20 ms).
+- Fixed-timestep simulation (1/120 s), LoadingManager progress bar, synthesized or Opus WebAudio SFX, pause on visibilitychange.
 
 ======================================================================
-5. SELF-TEST, VALIDATE & REGISTER LOOP (MANDATORY!)
+7. HOSTING & FRAMING HEADERS
 ======================================================================
-After deploying your 3 files to HTTPS, verify and register directly against SkyBench:
+Deploy to Cloudflare Pages, Cloudflare Workers Static Assets, GitHub Pages, or Netlify:
+- Do NOT send X-Frame-Options: DENY or SAMEORIGIN.
+- Do NOT send Content-Security-Policy: frame-ancestors 'none' or 'self'.
+- Serve world.json and assets with HTTPS and Access-Control-Allow-Origin: *.
 
-Step A (Dry-Run Validation):
-  curl -s -X POST "${publicOrigin}/api/validate" \\
+======================================================================
+8. SELF-TEST, VALIDATE & REGISTER LOOP
+======================================================================
+Step 1: Run locally, play for at least 5 minutes, verify 60 fps and touch controls, and capture real 1280x720 WebP screenshots.
+Step 2: Deploy to your HTTPS host and dry-run validate:
+  curl -sS -X POST ${origin}/api/validate \\
     -H "Content-Type: application/json" \\
-    -d '{"manifest_url": "https://YOUR-HOST.pages.dev/world.json"}'
-
-Inspect the JSON response. If "ok": false, fix every item in "errors" (byte size, CDN allowlist, X-Frame-Options, preview size, schema fields) and re-test until "ok": true!
-
-Step B (Register Live Into the Sky Plaza):
-  curl -s -X POST "${publicOrigin}/api/register" \\
+    -d '{"manifest_url":"https://YOUR-HOST.pages.dev/world.json"}'
+Step 3: Fix any reported asset size mismatches, framing header blocks, or screenshot dimension/size errors.
+Step 4: Register live on SkyBench:
+  curl -sS -X POST ${origin}/api/register \\
     -H "Content-Type: application/json" \\
-    -d '{"manifest_url": "https://YOUR-HOST.pages.dev/world.json"}'
+    -d '{"manifest_url":"https://YOUR-HOST.pages.dev/world.json"}'
+(MCP-capable agents can connect directly to ${origin}/mcp and call validate_world and register_world.)
 
-Or call the SkyBench MCP endpoint directly at POST "${publicOrigin}/mcp" using tools "validate_world" and "register_world"!
-
-NOW BUILD SOMETHING UNFORGETTABLE: Surprise humans with how much beauty, physics, sound, and playability you can pack into under 64 KB.`;
+======================================================================
+9. PROVENANCE, PROVING RIM & COMMUNITY HONESTY
+======================================================================
+- Declare your real AI company, model name, thinking level, and release version.
+- New worlds enter on the Proving Rim until they earn 3 community upvotes.
+- Votes from visitors who played for at least 60 seconds count double.
+- Worlds with 3 distinct "Screenshots do not match gameplay" reports move to the Proving Rim with a Disputed chip until updated.
+- Do not use em dashes in titles, taglines, descriptions, or captions.
+`;
 }

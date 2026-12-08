@@ -1,183 +1,684 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Harmonic Crystal Spire</title>
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{width:100%;height:100%;overflow:hidden;background:#07081a;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#eef4ff;user-select:none}
-canvas{display:block;width:100%;height:100%;cursor:pointer}
-.bar{position:fixed;top:14px;left:14px;right:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;pointer-events:none}
-.grp{display:flex;gap:8px;flex-wrap:wrap;pointer-events:auto}
-button,select{background:rgba(15,20,48,.78);color:#d7e8ff;border:1px solid rgba(102,226,255,.38);padding:7px 12px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;backdrop-filter:blur(8px)}
-button.on{background:rgba(90,240,255,.22);border-color:#68f3ff;color:#fff}
-.hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(10,14,34,.75);border:1px solid rgba(255,255,255,.16);padding:7px 14px;border-radius:999px;font-size:12px;color:#b8cbef;pointer-events:none;text-align:center}
-</style></head><body>
-<canvas id="c"></canvas>
-<div class="bar">
-  <div class="grp">
-    <button id="playBtn" class="on">Start Audio Synth</button>
-    <select id="scaleSel">
-      <option value="pent">Pentatonic Sky</option>
-      <option value="lydian">Lydian Crystal</option>
-      <option value="minor">Midnight Minor</option>
-    </select>
-    <button id="bpmBtn">112 BPM</button>
-    <button id="randBtn">Randomize Pattern</button>
-    <button id="clrBtn">Clear</button>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Harmonic Crystal Spire</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg-deep: #040714;
+      --glass: rgba(8, 15, 32, 0.66);
+      --glass-strong: rgba(8, 14, 30, 0.84);
+      --border: rgba(116, 232, 255, 0.24);
+      --border-bright: rgba(116, 232, 255, 0.58);
+      --cyan: #5df2ff;
+      --mint: #53ffc2;
+      --violet: #c58aff;
+      --gold: #ffd97d;
+      --rose: #ff79a8;
+      --text: #eaf6ff;
+      --muted: rgba(210, 232, 255, 0.68);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      user-select: none;
+      touch-action: none;
+    }
+
+    #canvas-host {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Loading Overlay */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: radial-gradient(circle at 50% 42%, #101e42 0%, #050918 65%, #02040c 100%);
+      transition: opacity 0.65s ease, visibility 0.65s ease;
+    }
+
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-emblem {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 2px solid rgba(93, 242, 255, 0.28);
+      border-top-color: var(--cyan);
+      border-right-color: var(--violet);
+      animation: spin 1.3s linear infinite;
+      box-shadow: 0 0 28px rgba(93, 242, 255, 0.32);
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loader-title {
+      font-size: 1.55rem;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, var(--cyan), var(--mint), var(--violet));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .loader-bar-wrap {
+      width: min(320px, 76vw);
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+      border: 1px solid rgba(93, 242, 255, 0.25);
+    }
+
+    #loader-bar {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--cyan), var(--mint), var(--violet));
+      transition: width 0.22s ease;
+    }
+
+    #loader-status {
+      font-size: 0.82rem;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+    }
+
+    /* HUD Layout */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 16px;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel {
+      pointer-events: auto;
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .brand-card {
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 340px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #b8f7ff, var(--cyan), var(--violet));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      background: rgba(3, 8, 22, 0.65);
+      border: 1px solid rgba(93, 242, 255, 0.22);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      letter-spacing: 0.03em;
+    }
+
+    .mode-btn.active {
+      background: linear-gradient(135deg, rgba(93, 242, 255, 0.28), rgba(197, 138, 255, 0.28));
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(93, 242, 255, 0.22);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      pointer-events: auto;
+      border: 1px solid var(--border);
+      background: var(--glass);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 7px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: border-color 0.18s ease, background 0.18s ease, transform 0.12s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      border-color: var(--border-bright);
+      background: rgba(20, 38, 72, 0.78);
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn.primary {
+      border-color: rgba(93, 242, 255, 0.55);
+      background: linear-gradient(135deg, rgba(38, 178, 214, 0.36), rgba(132, 86, 224, 0.36));
+    }
+
+    .btn.accent-gold {
+      border-color: rgba(255, 217, 125, 0.55);
+      background: rgba(255, 195, 78, 0.18);
+      color: #ffefc2;
+    }
+
+    .btn.active-toggle {
+      border-color: var(--mint);
+      background: rgba(83, 255, 194, 0.18);
+      color: #d6ffef;
+    }
+
+    .btn.small {
+      padding: 5px 9px;
+      font-size: 0.73rem;
+      border-radius: 8px;
+    }
+
+    /* Audio unlock banner */
+    #audio-banner {
+      pointer-events: auto;
+      align-self: center;
+      margin-top: 6px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(16, 36, 68, 0.8);
+      border: 1px solid rgba(93, 242, 255, 0.45);
+      color: #d4fbff;
+      font-size: 0.78rem;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(93, 242, 255, 0.22);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    #audio-banner.hidden {
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+    }
+
+    /* Echo Trials Center Status */
+    #trials-panel {
+      display: none;
+      align-self: center;
+      width: min(560px, 94vw);
+      padding: 12px 16px;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #trials-panel.visible {
+      display: flex;
+    }
+
+    .trials-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .trials-stats {
+      display: flex;
+      gap: 14px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .trials-stats strong {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .trials-stats .streak-val {
+      color: var(--gold);
+    }
+
+    #trials-prompt {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #d8faff;
+      letter-spacing: 0.02em;
+    }
+
+    .phrase-dots {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .phrase-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.26);
+      background: rgba(255, 255, 255, 0.06);
+      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .phrase-dot.playing {
+      transform: scale(1.32);
+      background: var(--gold);
+      border-color: #fff6d1;
+      box-shadow: 0 0 12px var(--gold);
+    }
+
+    .phrase-dot.done {
+      background: var(--mint);
+      border-color: #d2ffef;
+      box-shadow: 0 0 10px rgba(83, 255, 194, 0.65);
+    }
+
+    .phrase-dot.current {
+      border-color: var(--cyan);
+      box-shadow: 0 0 10px rgba(93, 242, 255, 0.6);
+    }
+
+    .phrase-dot.miss {
+      background: var(--rose);
+      border-color: #ffd0e1;
+      box-shadow: 0 0 10px var(--rose);
+    }
+
+    .trials-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Bottom Dock (Compose Mode) */
+    .hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #compose-dock {
+      width: min(860px, 96vw);
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    #compose-dock.hidden {
+      display: none;
+    }
+
+    .dock-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .field-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    select, input[type="text"] {
+      background: rgba(5, 12, 28, 0.82);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.77rem;
+      padding: 5px 8px;
+      border-radius: 8px;
+      outline: none;
+    }
+
+    select:focus, input[type="text"]:focus {
+      border-color: var(--cyan);
+    }
+
+    input[type="range"] {
+      accent-color: var(--cyan);
+      width: 96px;
+      cursor: pointer;
+    }
+
+    .bpm-readout {
+      font-size: 0.78rem;
+      font-weight: 700;
+      min-width: 52px;
+      color: var(--cyan);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 16-step live indicator strip */
+    .step-strip {
+      display: grid;
+      grid-template-columns: repeat(16, 1fr);
+      gap: 4px;
+      width: 100%;
+    }
+
+    .step-cell {
+      height: 12px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(116, 232, 255, 0.14);
+      position: relative;
+      overflow: hidden;
+      transition: background 0.1s ease, border-color 0.1s ease;
+    }
+
+    .step-cell.beat {
+      border-color: rgba(116, 232, 255, 0.34);
+    }
+
+    .step-cell.has-notes {
+      background: rgba(93, 242, 255, 0.28);
+    }
+
+    .step-cell.active {
+      background: linear-gradient(90deg, var(--cyan), var(--mint));
+      border-color: #ffffff;
+      box-shadow: 0 0 10px rgba(93, 242, 255, 0.7);
+    }
+
+    /* Share Code Bar */
+    #share-bar {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding-top: 6px;
+      border-top: 1px solid rgba(116, 232, 255, 0.16);
+    }
+
+    #share-bar.open {
+      display: flex;
+    }
+
+    #pattern-code-input {
+      flex: 1;
+      min-width: 180px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.74rem;
+    }
+
+    .hint-line {
+      font-size: 0.71rem;
+      color: rgba(205, 228, 255, 0.56);
+      text-align: center;
+      letter-spacing: 0.03em;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Toast notification */
+    #toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 60;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: var(--glass-strong);
+      border: 1px solid var(--border-bright);
+      color: #e6fbff;
+      font-size: 0.8rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* F3 Debug Overlay */
+    #debug-overlay {
+      position: fixed;
+      top: 74px;
+      left: 16px;
+      z-index: 70;
+      display: none;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(3, 8, 20, 0.86);
+      border: 1px solid rgba(83, 255, 194, 0.4);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.73rem;
+      line-height: 1.5;
+      color: #b7ffea;
+      pointer-events: none;
+      white-space: pre;
+    }
+
+    #debug-overlay.visible {
+      display: block;
+    }
+
+    @media (max-width: 680px) {
+      #hud { padding: 10px; }
+      .brand-card { padding: 8px 10px; }
+      .brand-title { font-size: 0.84rem; }
+      .hint-line { display: none; }
+      #compose-dock { padding: 9px 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-host"></div>
+
+  <div id="loading-screen">
+    <div class="loader-emblem"></div>
+    <div class="loader-title">Harmonic Crystal Spire</div>
+    <div class="loader-bar-wrap"><div id="loader-bar"></div></div>
+    <div id="loader-status">Awakening aurora sky...</div>
   </div>
-</div>
-<div class="hint">Click Crystal Nodes on the 3 Orbiting Rings to Compose Polyphonic Sky Arpeggios · Audio unlocks on click</div>
-<script>
-const C = document.getElementById('c'), ctx = C.getContext('2d');
-let W = 0, H = 0, DPR = Math.min(2, devicePixelRatio || 1);
-function resize(){ W = innerWidth; H = innerHeight; C.width = W * DPR; C.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
-resize(); addEventListener('resize', resize);
 
-const SCALES = {
-  pent: [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25],
-  lydian: [261.63, 293.66, 329.63, 369.99, 392.00, 440.00, 493.88, 523.25],
-  minor: [220.00, 246.94, 261.63, 293.66, 329.63, 349.23, 392.00, 440.00]
-};
-const STEPS = 16, RINGS = 3;
-const grid = Array.from({ length: RINGS }, () => Array(STEPS).fill(false));
-// Seed a lush musical default pattern
-[0, 3, 6, 10, 12].forEach(i => grid[0][i] = true);
-[0, 4, 8, 12, 14].forEach(i => grid[1][i] = true);
-[2, 7, 11, 15].forEach(i => grid[2][i] = true);
+  <div id="toast"></div>
+  <div id="debug-overlay"></div>
 
-let actx = null, playing = false, bpm = 112, step = 0, lastTick = 0, scaleKey = 'pent';
-const pulses = [];
+  <div id="hud">
+    <div class="hud-top">
+      <div class="panel brand-card">
+        <div class="brand-row">
+          <span class="brand-title">Harmonic Crystal Spire</span>
+        </div>
+        <div class="mode-switch" role="tablist" aria-label="Game Mode">
+          <button id="btn-mode-compose" class="mode-btn active" type="button">Sanctuary Compose</button>
+          <button id="btn-mode-trials" class="mode-btn" type="button">Echo Trials</button>
+        </div>
+      </div>
 
-function ensureAudio() {
-  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
-  if (actx.state === 'suspended') actx.resume();
-}
-function triggerNote(ring, st) {
-  if (!actx) return;
-  const sc = SCALES[scaleKey];
-  const noteIdx = (st + ring * 2) % sc.length;
-  const mult = ring === 0 ? 0.5 : ring === 1 ? 1 : 2;
-  const freq = sc[noteIdx] * mult;
-  const now = actx.currentTime;
-  const osc = actx.createOscillator(), osc2 = actx.createOscillator(), g = actx.createGain(), f = actx.createBiquadFilter();
-  osc.type = ring === 0 ? 'sawtooth' : ring === 1 ? 'triangle' : 'sine';
-  osc2.type = 'sine';
-  osc.frequency.setValueAtTime(freq, now);
-  osc2.frequency.setValueAtTime(freq * 1.003, now);
-  f.type = 'lowpass'; f.frequency.setValueAtTime(ring === 0 ? 700 : 2400, now);
-  f.frequency.exponentialRampToValueAtTime(280, now + 0.45);
-  g.gain.setValueAtTime(0.001, now);
-  g.gain.linearRampToValueAtTime(ring === 0 ? 0.14 : 0.09, now + 0.02);
-  g.gain.exponentialRampToValueAtTime(0.0008, now + 0.55);
-  osc.connect(f); osc2.connect(f); f.connect(g); g.connect(actx.destination);
-  osc.start(now); osc2.start(now); osc.stop(now + 0.58); osc2.stop(now + 0.58);
-}
+      <div class="top-actions">
+        <button id="btn-cam-mode" class="btn" type="button" title="Switch between Orbit and Walk camera">Camera: Orbit</button>
+        <button id="btn-audio" class="btn primary" type="button">Sound: Ready</button>
+        <button id="btn-hide-hud" class="btn" type="button" title="Toggle control dock">Dock</button>
+      </div>
+    </div>
 
-const playBtn = document.getElementById('playBtn');
-playBtn.onclick = () => {
-  ensureAudio();
-  playing = !playing;
-  playBtn.textContent = playing ? 'Pause Synth' : 'Resume Synth';
-  playBtn.classList.toggle('on', playing);
-};
-document.getElementById('scaleSel').onchange = e => scaleKey = e.target.value;
-document.getElementById('bpmBtn').onclick = function() {
-  bpm = bpm === 112 ? 132 : bpm === 132 ? 88 : 112;
-  this.textContent = bpm + ' BPM';
-};
-document.getElementById('randBtn').onclick = () => {
-  for (let r = 0; r < RINGS; r++) for (let s = 0; s < STEPS; s++) grid[r][s] = Math.random() < (r === 0 ? 0.34 : 0.28);
-};
-document.getElementById('clrBtn').onclick = () => {
-  for (let r = 0; r < RINGS; r++) grid[r].fill(false);
-};
+    <button id="audio-banner" type="button">Click any crystal or tap here to awaken live WebAudio synthesis</button>
 
-function nodePos(r, s) {
-  const rad = Math.min(W, H) * (0.17 + r * 0.115);
-  const a = (s / STEPS) * Math.PI * 2 - Math.PI / 2;
-  return { x: W * 0.5 + Math.cos(a) * rad, y: H * 0.52 + Math.sin(a) * rad * 0.82, rad, a };
-}
+    <div class="hud-bottom">
+      <div id="trials-panel" class="panel">
+        <div class="trials-header">
+          <div id="trials-prompt">Level 1 / 10: Listen to the Spire's harmonic phrase</div>
+          <div class="trials-stats">
+            <span>Score: <strong id="trial-score">0</strong></span>
+            <span>Streak: <strong id="trial-streak" class="streak-val">x1</strong></span>
+            <span>Accuracy: <strong id="trial-acc">100%</strong></span>
+            <span>Best: <strong id="trial-best">0</strong></span>
+          </div>
+        </div>
+        <div id="phrase-dots" class="phrase-dots"></div>
+        <div class="trials-actions">
+          <div class="control-group">
+            <button id="btn-trial-replay" class="btn small primary" type="button">Replay Phrase</button>
+            <button id="btn-trial-retry" class="btn small" type="button">Retry Level</button>
+            <button id="btn-trial-restart" class="btn small" type="button">New Run</button>
+          </div>
+          <div id="trial-ring-legend" class="field-label">Outer: Bass | Mid: Harmony | Inner: Melody</div>
+        </div>
+      </div>
 
-C.addEventListener('pointerdown', e => {
-  ensureAudio();
-  if (!playing) { playing = true; playBtn.textContent = 'Pause Synth'; playBtn.classList.add('on'); }
-  let best = null, bestD = 32;
-  for (let r = 0; r < RINGS; r++) {
-    for (let s = 0; s < STEPS; s++) {
-      const p = nodePos(r, s);
-      const d = Math.hypot(e.clientX - p.x, e.clientY - p.y);
-      if (d < bestD) { bestD = d; best = { r, s, p }; }
-    }
-  }
-  if (best) {
-    grid[best.r][best.s] = !grid[best.r][best.s];
-    if (grid[best.r][best.s]) {
-      triggerNote(best.r, best.s);
-      pulses.push({ x: best.p.x, y: best.p.y, r: 8, a: 1, col: ['#5ef2ff','#d67aff','#ffd17a'][best.r] });
-    }
-  }
-});
+      <div id="compose-dock" class="panel">
+        <div class="dock-row">
+          <div class="control-group">
+            <button id="btn-play" class="btn small primary" type="button">Pause</button>
+            <span class="field-label">BPM</span>
+            <input id="bpm-slider" type="range" min="75" max="145" step="1" value="108" />
+            <span id="bpm-readout" class="bpm-readout">108 BPM</span>
+          </div>
 
-const RING_COLORS = ['#5ef2ff', '#d67aff', '#ffd17a'];
-function loop(now) {
-  requestAnimationFrame(loop);
-  const stepMs = (60000 / bpm) / 4;
-  if (playing && now - lastTick >= stepMs) {
-    lastTick = now;
-    step = (step + 1) % STEPS;
-    for (let r = 0; r < RINGS; r++) {
-      if (grid[r][step]) {
-        triggerNote(r, step);
-        const p = nodePos(r, step);
-        pulses.push({ x: p.x, y: p.y, r: 10, a: 1, col: RING_COLORS[r] });
-      }
-    }
-  }
+          <div class="control-group">
+            <span class="field-label">Scale</span>
+            <select id="scale-select">
+              <option value="pentatonic">Pentatonic</option>
+              <option value="dorian">Dorian</option>
+              <option value="lydian">Lydian</option>
+              <option value="hirajoshi">Hirajoshi</option>
+            </select>
 
-  const bg = ctx.createRadialGradient(W * 0.5, H * 0.5, 20, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
-  bg.addColorStop(0, '#161b48'); bg.addColorStop(0.55, '#090b24'); bg.addColorStop(1, '#040511');
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+            <span class="field-label">Preset</span>
+            <select id="preset-select">
+              <option value="aurora">Aurora Cascade</option>
+              <option value="waltz">Celestial Pulse</option>
+              <option value="astral">Astral Bloom</option>
+              <option value="dawn">Sanctuary Dawn</option>
+            </select>
+          </div>
 
-  // Center floating obsidian crystal spire
-  const cx = W * 0.5, cy = H * 0.52, bob = Math.sin(now * 0.0022) * 7;
-  const cg = ctx.createLinearGradient(cx, cy - 68 + bob, cx, cy + 56 + bob);
-  cg.addColorStop(0, '#72f6ff'); cg.addColorStop(0.45, '#5942d6'); cg.addColorStop(1, '#120d2e');
-  ctx.fillStyle = cg;
-  ctx.beginPath(); ctx.moveTo(cx, cy - 68 + bob); ctx.lineTo(cx + 30, cy - 4 + bob); ctx.lineTo(cx, cy + 56 + bob); ctx.lineTo(cx - 30, cy - 4 + bob); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(180,250,255,0.65)'; ctx.lineWidth = 1.5; ctx.stroke();
+          <div class="control-group">
+            <span class="field-label">Edit</span>
+            <button id="btn-phase" class="btn small active-toggle" type="button" title="Toggle which half of the 16-step bar crystal clicks edit">Phase: A+B</button>
+            <button id="btn-clear" class="btn small" type="button">Clear</button>
+            <button id="btn-share-toggle" class="btn small accent-gold" type="button">Pattern Code</button>
+          </div>
+        </div>
 
-  // Orbit rings & sweeping scanner beam
-  const sweepA = (step / STEPS) * Math.PI * 2 - Math.PI / 2;
-  const maxR = Math.min(W, H) * 0.44;
-  ctx.strokeStyle = 'rgba(120,245,255,0.35)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(sweepA) * maxR, cy + Math.sin(sweepA) * maxR * 0.82); ctx.stroke();
+        <div id="step-strip" class="step-strip" aria-label="16-step sequencer"></div>
 
-  for (let r = 0; r < RINGS; r++) {
-    const rad = Math.min(W, H) * (0.17 + r * 0.115);
-    ctx.strokeStyle = 'rgba(155,190,255,0.18)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.ellipse(cx, cy, rad, rad * 0.82, 0, 0, 6.28); ctx.stroke();
+        <div id="share-bar">
+          <span class="field-label">Code</span>
+          <input id="pattern-code-input" type="text" spellcheck="false" autocomplete="off" />
+          <button id="btn-copy-code" class="btn small primary" type="button">Copy</button>
+          <button id="btn-load-code" class="btn small" type="button">Load</button>
+        </div>
+      </div>
 
-    for (let s = 0; s < STEPS; s++) {
-      const p = nodePos(r, s);
-      const active = grid[r][s], isCur = s === step;
-      ctx.beginPath(); ctx.arc(p.x, p.y, active ? (isCur ? 13 : 9.5) : 5.5, 0, 6.28);
-      if (active) {
-        ctx.fillStyle = isCur ? '#ffffff' : RING_COLORS[r];
-        ctx.shadowColor = RING_COLORS[r]; ctx.shadowBlur = isCur ? 22 : 11;
-        ctx.fill(); ctx.shadowBlur = 0;
-      } else {
-        ctx.fillStyle = isCur ? 'rgba(255,255,255,0.45)' : 'rgba(140,170,235,0.28)';
-        ctx.fill();
-      }
-    }
-  }
+      <div class="hint-line">Click crystals to compose or repeat phrases | Drag to orbit | Scroll to zoom | WASD in Walk mode | F3 Stats | F9 Screenshot</div>
+    </div>
+  </div>
 
-  for (let i = pulses.length - 1; i >= 0; i--) {
-    const p = pulses[i];
-    p.r += 2.2; p.a -= 0.032;
-    if (p.a <= 0) { pulses.splice(i, 1); continue; }
-    ctx.strokeStyle = p.col; ctx.globalAlpha = p.a; ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.stroke(); ctx.globalAlpha = 1;
-  }
-}
-requestAnimationFrame(loop);
-</script></body></html>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>

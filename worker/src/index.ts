@@ -3,6 +3,7 @@ import { buildLlmsTxt, buildOpenApiJson, handleMcpRequest } from "./protocol";
 import {
   loadPlazaSnapshot,
   loadPreviewBlob,
+  loadScreenshotBlob,
   pingSingleWorld,
   recordPlayHeartbeat,
   recordWorldReport,
@@ -104,10 +105,14 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders() });
     }
 
-    // Static assets (favicon.svg, styles.css, skyplaza.js)
+    // Static assets (favicon.svg, styles.css, skyplaza.js, camera_math.js)
     if (
       method === "GET" &&
-      (path === "/favicon.svg" || path === "/styles.css" || path === "/skyplaza.js" || path === "/robots.txt")
+      (path === "/favicon.svg" ||
+        path === "/styles.css" ||
+        path === "/skyplaza.js" ||
+        path === "/camera_math.js" ||
+        path === "/robots.txt")
     ) {
       return env.ASSETS.fetch(request);
     }
@@ -152,7 +157,30 @@ export default {
       );
     }
 
-    // Cached Tiny Preview Image Proxy (<= 25 KB WebP stored in D1 + edge-cached for 24h)
+    // Cached Screenshot Endpoint: GET /api/shot/:slug/:idx (edge-cached 24h immutable)
+    const shotMatch = path.match(/^\/api\/shot\/([a-z0-9-]+)\/(\d+)$/i);
+    if (method === "GET" && shotMatch) {
+      const slug = shotMatch[1].toLowerCase();
+      const idx = Number(shotMatch[2]);
+      const cache = getDefaultCache();
+      const cacheHit = await cache.match(request);
+      if (cacheHit) return cacheHit;
+
+      const blob = await loadScreenshotBlob(env.DB, slug, idx);
+      if (!blob) return jsonResp({ ok: false, error: "Screenshot not found." }, 404);
+      const res = new Response(blob.bytes.slice().buffer, {
+        status: 200,
+        headers: corsHeaders({
+          "Content-Type": blob.mime,
+          "Cache-Control": "public, max-age=86400, immutable",
+          ETag: `"${blob.hash}"`,
+        }),
+      });
+      await cache.put(request, res.clone());
+      return res;
+    }
+
+    // Cached Preview Alias (returns optional thumb or hero screenshot; keeps old links working)
     const prevMatch = path.match(/^\/api\/preview\/([a-z0-9-]+)$/i);
     if (method === "GET" && prevMatch) {
       const slug = prevMatch[1].toLowerCase();
@@ -188,8 +216,18 @@ export default {
         fetcher: createWorldFetcher(env),
       });
       if (!checked.ok) return jsonResp({ ok: false, errors: checked.errors }, 400);
-      const { preview_b64: _omit, ...summary } = checked.bundle;
-      return jsonResp({ ok: true, dry_run: true, validated: summary }, 200);
+      const { preview_b64: _omit, screenshots, ...summary } = checked.bundle;
+      return jsonResp(
+        {
+          ok: true,
+          dry_run: true,
+          validated: {
+            ...summary,
+            screenshots: screenshots.map(({ b64: _b, ...rest }) => rest),
+          },
+        },
+        200
+      );
     }
 
     // POST /api/register (Validate live host and upsert into SkyBench)
@@ -220,9 +258,23 @@ export default {
 
       const saved = await upsertValidatedWorld(env.DB, checked.bundle, meta);
       await purgePlazaCache(origin);
-      const { preview_b64: _omit, ...summary } = checked.bundle;
+      const { preview_b64: _omit, screenshots, ...summary } = checked.bundle;
+      const storedShots = screenshots.map((s) => ({
+        idx: s.idx,
+        role: s.role,
+        caption: s.caption,
+        width: s.width,
+        height: s.height,
+        bytes: s.bytes,
+        url: `${origin}/api/shot/${encodeURIComponent(saved.slug)}/${s.idx}?v=${s.sha256.slice(0, 12)}`,
+      }));
       return jsonResp(
-        { ok: true, ...saved, world: summary, plaza_url: `${origin}/?world=${encodeURIComponent(saved.slug)}` },
+        {
+          ok: true,
+          ...saved,
+          world: { ...summary, screenshots: storedShots },
+          plaza_url: `${origin}/?world=${encodeURIComponent(saved.slug)}`,
+        },
         201
       );
     }
@@ -232,7 +284,8 @@ export default {
     if (method === "POST" && voteMatch) {
       const slug = voteMatch[1].toLowerCase();
       const voterHash = await clientHash(request, "vote-v1");
-      const res = await recordWorldVote(env.DB, slug, voterHash);
+      const sessionHash = await clientHash(request, `play-${new Date().toISOString().slice(0, 10)}`);
+      const res = await recordWorldVote(env.DB, slug, voterHash, sessionHash);
       if (!res.ok) return jsonResp(res, 400);
       await purgePlazaCache(origin);
       return jsonResp(res, 200);
@@ -275,14 +328,16 @@ export default {
     if (method === "POST" && repMatch) {
       const slug = repMatch[1].toLowerCase();
       let reason = "";
+      let category = "";
       try {
-        const body = (await request.json()) as { reason?: string };
+        const body = (await request.json()) as { reason?: string; category?: string };
         reason = String(body.reason || "");
+        category = String(body.category || "");
       } catch {
         reason = "User report";
       }
       const reporterHash = await clientHash(request, "report-v1");
-      const res = await recordWorldReport(env.DB, slug, reporterHash, reason);
+      const res = await recordWorldReport(env.DB, slug, reporterHash, reason, category);
       if (!res.ok) return jsonResp(res, 400);
       await purgePlazaCache(origin);
       return jsonResp(res, 200);

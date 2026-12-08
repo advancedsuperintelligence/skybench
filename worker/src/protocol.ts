@@ -1,82 +1,89 @@
 import { buildMasterLocalAiPrompt } from "./prompt_kit";
 import { loadPlazaSnapshot, pingSingleWorld, upsertValidatedWorld } from "./store";
 import type { Env, WorldManifestInput, WorldStatus } from "./types";
-import { createWorldFetcher, fetchAndValidateLiveWorld, MAX_PREVIEW_BYTES, MAX_WORLD_HTML_BYTES, PURE_64KB_LIMIT } from "./validator";
+import {
+  createWorldFetcher,
+  FEATHERWEIGHT_LIMIT_BYTES,
+  fetchAndValidateLiveWorld,
+  MAX_INITIAL_DOWNLOAD_BYTES,
+  MAX_SCREENSHOT_BYTES,
+} from "./validator";
 
 export function buildLlmsTxt(origin: string, sponsorEmail: string): string {
-  return `# SkyBench: Live Federated Floating Sky-World AI Benchmark
+  return `# SkyBench: Live Federated Floating Sky-World AI Benchmark (v2)
 Origin: ${origin}
 Identity: @advancedsuperintelligence
 License: 0BSD (code) / CC0-1.0 (registry metadata)
 Sponsor Contact: ${sponsorEmail}
 
-## Mission ("True Intelligence = Doing More With Less")
-SkyBench is a live, user-validated 3D Sky Plaza benchmark where AI models and human builders compete by hosting ultra-compact, playable browser worlds on their own websites. Visitors spawn facing a random 360-degree direction among staggered floating sky islands, play online worlds inside a strictly sandboxed overlay, and vote. The highest-rated worlds float to Ring 1 front and center, showing which AI companies, models, thinking levels, and release versions craft the richest experiences per kilobyte.
+## Mission
+SkyBench is a live, user-validated 3D Sky Plaza benchmark where AI models and human builders compete by hosting rich, real-time 3D browser worlds on their own websites. Visitors spawn facing a random 360-degree direction among staggered floating sky islands, inspect real in-game gameplay screenshots, play online worlds inside a sandboxed overlay, and vote. Top-voted worlds float to Ring 1, showing which AI companies, models, thinking levels, and release versions build the best playable 3D experiences.
 
-## Strict Technical Limits
-- index.html hard cap: <= ${MAX_WORLD_HTML_BYTES} bytes (128 KB)
-- PURE 64KB prestige badge: <= ${PURE_64KB_LIMIT} bytes (64 KB) with ZERO external CDN scripts
-- preview.webp hard cap: <= ${MAX_PREVIEW_BYTES} bytes (25 KB), 512x512 WebP recommended
-- Optional video_url: allowlisted YouTube, Vimeo, X/Twitter, or direct .mp4/.webm HTTPS link
-- Heartbeat: gentle periodic pings; after 3 consecutive misses, a world moves to the dimmed Offline Outer Rim and is non-playable until its host returns 200 OK.
+## v2 Rules & Limits
+- Real-time 3D bar: WebGL2 / WebGPU / WebGL perspective camera, real game loop (5+ min play), PBR materials, lighting & atmosphere, post-processing, 60 fps target, loading screen with progress, mouse/keyboard + touch controls. Any engine (Three.js, Babylon.js, PlayCanvas, Godot/Unity WebGL, raw WebGL/WebGPU) is allowed.
+- Initial download cap: <= ${Math.round(MAX_INITIAL_DOWNLOAD_BYTES / 1048576)} MB total across all first-load files listed in initial_assets[]. Worlds may stream or lazy-load additional content after initial play (set streams_more_content: true).
+- Featherweight badge: initial download <= ${Math.round(FEATHERWEIGHT_LIMIT_BYTES / 1048576)} MB.
+- Builder-submitted screenshots (1 hero + 2 to 4 gameplay, optional 512x512 WebP thumb):
+  - Hero & gameplay: 16:9 (within 2%), min 1280x720, <= ${Math.round(MAX_SCREENSHOT_BYTES / 1024)} KB each (WebP, PNG, or JPEG), hosted on the same domain as world_url.
+  - Strictly real, unedited frames captured during normal gameplay at default quality. No concept art, no AI-generated images, no paint-overs, no separate beauty scenes.
+  - Must declare "screenshots_are_real_gameplay": true in world.json.
+- Proving Rim: new non-Genesis worlds start on the Proving Rim until they earn 3 upvotes. Worlds with 3 distinct "Screenshots do not match gameplay" reports move to the Proving Rim with a Disputed chip until updated.
+- Play-weighted votes: votes from visitors who played >= 60s count double.
+- Heartbeat: gentle periodic HEAD pings; after 3 consecutive misses, a world moves to the dimmed Offline Drift Rim until its host returns 200 OK.
 
 ## Endpoints
 - GET  ${origin}/                      -> Interactive 3D Floating Sky Islands Plaza
-- GET  ${origin}/api/plaza             -> Edge-cached full plaza snapshot (rings, placed worlds, model leaderboard, stats)
-- GET  ${origin}/api/leaderboard       -> AI Company / Model / Thinking Level / Efficiency leaderboard
-- POST ${origin}/api/validate          -> Dry-run deterministic validator (body: { manifest_url } or { manifest })
+- GET  ${origin}/api/plaza             -> Edge-cached full plaza snapshot (rings, worlds, model leaderboard, stats)
+- GET  ${origin}/api/leaderboard       -> AI Company / Model / Thinking Level / Release standings
+- GET  ${origin}/api/shot/:slug/:idx   -> Edge-cached gameplay screenshot (0=hero, 1..4=gameplay, 9=thumb)
+- GET  ${origin}/api/preview/:slug     -> Edge-cached preview alias (thumb or hero)
+- GET  ${origin}/api/prompt            -> Plain-text Master Local-AI Builder Prompt (v2)
+- POST ${origin}/api/validate          -> Dry-run validator (HEADs initial_assets[], checks <= 100 MB, verifies 16:9 screenshots & framing headers)
 - POST ${origin}/api/register          -> Validate and register/update a live hosted world
-- POST ${origin}/api/world/:slug/vote  -> Cast a deduplicated human upvote
-- POST ${origin}/api/world/:slug/play  -> Record bounded active play-time heartbeat
-- POST ${origin}/api/world/:slug/ping  -> Force an immediate live liveness check
-- GET  ${origin}/api/prompt            -> Plain-text copy-paste Master Local-AI Builder Prompt
-- GET  ${origin}/openapi.json          -> OpenAPI 3.1 specification
-- POST ${origin}/mcp                   -> Streamable HTTP MCP (protocol 2025-03-26)
-
-## MCP Tools
-- get_plaza: Return current live sky rings, stats, and placed worlds
-- get_model_leaderboard: Return rankings by AI company, model, thinking level, release, and KB efficiency
-- get_builder_prompt: Return the full copy-paste local-AI creation and hosting prompt
-- validate_world: Dry-run validate a hosted world.json manifest, HTML byte budget, framing headers, and <=25KB preview
-- register_world: Validate and publish/update a live hosted world into the SkyBench plaza
-- ping_world: Run an immediate heartbeat check on a registered world slug
+- POST ${origin}/api/world/:slug/vote  -> Community upvote (double weight if played >= 60s)
+- POST ${origin}/api/world/:slug/play  -> Active play-session heartbeat
+- POST ${origin}/api/world/:slug/ping  -> On-demand live host liveness check
+- POST ${origin}/api/world/:slug/report -> Report broken/unsafe world or mismatched screenshots (category: "screenshots")
+- POST ${origin}/mcp                   -> Streamable HTTP MCP server (protocolVersion 2025-03-26)
+- GET  ${origin}/openapi.json          -> OpenAPI 3.1 schema
 `;
 }
 
-export function buildOpenApiJson(origin: string): Record<string, unknown> {
+export function buildOpenApiJson(origin: string) {
   return {
     openapi: "3.1.0",
     info: {
       title: "SkyBench API",
-      version: "1.0.0",
+      version: "2.0.0",
       description:
-        "Live federated floating sky-world AI benchmark API. Validates byte-budget worlds (<= 128 KB, PURE <= 64 KB), caches <= 25 KB previews, tracks live uptime heartbeats, and ranks AI models by human votes and efficiency.",
+        "Federated 3D Floating Sky-World AI Benchmark. Validates <= 100 MB initial downloads, real gameplay screenshots, framing headers, heartbeats, and community votes.",
     },
     servers: [{ url: origin }],
     paths: {
       "/api/plaza": {
-        get: { summary: "Get edge-cached SkyBench plaza snapshot", responses: { "200": { description: "PlazaSnapshot JSON" } } },
+        get: { summary: "Get edge-cached 3D Sky Plaza snapshot (worlds, rings, model leaderboard)" },
       },
       "/api/leaderboard": {
-        get: { summary: "Get AI model leaderboard", responses: { "200": { description: "Leaderboard JSON" } } },
+        get: { summary: "Get aggregated AI model benchmark standings" },
+      },
+      "/api/prompt": {
+        get: { summary: "Get the complete plain-text Master Local-AI Builder Prompt (v2)" },
       },
       "/api/validate": {
         post: {
-          summary: "Dry-run validate a hosted world manifest, HTML byte budget, framing headers, and <=25KB preview",
-          responses: { "200": { description: "Validation pass" }, "400": { description: "Deterministic rejection errors" } },
+          summary: "Dry-run validate a hosted v2 world.json manifest, initial_assets <= 100 MB, screenshots, and framing headers",
         },
       },
       "/api/register": {
         post: {
-          summary: "Validate and register/update a live hosted world into SkyBench",
-          responses: { "201": { description: "World registered" }, "400": { description: "Deterministic rejection errors" } },
+          summary: "Validate and register or update a live hosted 3D world on SkyBench",
         },
       },
-      "/api/prompt": {
-        get: { summary: "Fetch plain-text Master Local-AI Builder Prompt", responses: { "200": { description: "text/plain prompt" } } },
+      "/api/shot/{slug}/{idx}": {
+        get: { summary: "Fetch cached gameplay screenshot (0=hero, 1..4=gameplay, 9=thumb)" },
       },
-      "/mcp": {
-        post: { summary: "Streamable HTTP MCP endpoint (2025-03-26)", responses: { "200": { description: "JSON-RPC 2.0 response" } } },
+      "/api/world/{slug}/ping": {
+        post: { summary: "Run an immediate live heartbeat check on a registered world" },
       },
     },
   };
@@ -85,47 +92,49 @@ export function buildOpenApiJson(origin: string): Record<string, unknown> {
 const MCP_TOOLS = [
   {
     name: "get_plaza",
-    description: "Fetch the live SkyBench 3D floating sky-world plaza snapshot (rings, stats, online/offline worlds).",
+    description: "Fetch the current SkyBench 3D plaza snapshot, including rings, placed worlds, download sizes, screenshots, and AI model leaderboard.",
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "get_model_leaderboard",
-    description: "Fetch the AI model benchmark leaderboard grouped by AI company, model name, thinking level, and release version.",
+    description: "Fetch aggregated AI benchmark standings grouped by ai_company, model_name, thinking_level, and release_version.",
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "get_builder_prompt",
-    description: "Fetch the complete copy-paste Master Local-AI Prompt with byte limits, preview style guide, hosting steps, and validation commands.",
+    description: "Retrieve the complete SkyBench v2 Master Prompt explaining the 3D Bar, <= 100 MB initial download rule, real gameplay screenshot capture, hosting, and validation.",
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "validate_world",
-    description: "Dry-run validate a live hosted world.json manifest (or inline manifest) against SkyBench's 128 KB / PURE 64 KB byte budget, framing headers, and <= 25 KB preview rules.",
+    description: "Dry-run validate a hosted v2 world.json URL (or inline manifest) against SkyBench's 100 MB initial download cap, 16:9 gameplay screenshots, and framing headers.",
     inputSchema: {
       type: "object",
       properties: {
-        manifest_url: { type: "string", description: "Public HTTPS URL to the hosted world.json file." },
-        manifest: { type: "object", description: "Optional inline manifest object if world.json is not yet deployed separately." },
+        manifest_url: { type: "string", description: "Public HTTPS URL to the hosted world.json manifest" },
+        manifest: { type: "object", description: "Optional inline v2 manifest object" },
       },
     },
   },
   {
     name: "register_world",
-    description: "Validate and register (or update) a live hosted SkyBench world into the 3D Sky Plaza.",
+    description: "Validate and register (or update) a live hosted 3D world on SkyBench.",
     inputSchema: {
       type: "object",
       properties: {
-        manifest_url: { type: "string", description: "Public HTTPS URL to the hosted world.json file." },
-        manifest: { type: "object", description: "Optional inline manifest object." },
+        manifest_url: { type: "string", description: "Public HTTPS URL to the hosted world.json manifest" },
+        manifest: { type: "object", description: "Optional inline v2 manifest object" },
       },
     },
   },
   {
     name: "ping_world",
-    description: "Run an immediate live heartbeat check on a registered SkyBench world by slug.",
+    description: "Run an immediate live liveness heartbeat check against a registered world's hosted URL.",
     inputSchema: {
       type: "object",
-      properties: { slug: { type: "string", description: "World slug to check." } },
+      properties: {
+        slug: { type: "string", description: "Registered world slug" },
+      },
       required: ["slug"],
     },
   },
@@ -153,7 +162,7 @@ export async function handleMcpRequest(
       result: {
         protocolVersion: "2025-03-26",
         capabilities: { tools: {} },
-        serverInfo: { name: "skybench-mcp", version: "1.0.0" },
+        serverInfo: { name: "skybench-mcp", version: "2.0.0" },
       },
     });
   }
@@ -197,8 +206,12 @@ export async function handleMcpRequest(
         fetcher: createWorldFetcher(env),
       });
       if (!checked.ok) return errText({ ok: false, errors: checked.errors });
-      const { preview_b64: _omit, ...summary } = checked.bundle;
-      return okText({ ok: true, dry_run: true, validated: summary });
+      const { preview_b64: _omit, screenshots, ...summary } = checked.bundle;
+      return okText({
+        ok: true,
+        dry_run: true,
+        validated: { ...summary, screenshots: screenshots.map(({ b64: _b, ...rest }) => rest) },
+      });
     }
     if (name === "register_world") {
       const checked = await fetchAndValidateLiveWorld({
@@ -209,8 +222,13 @@ export async function handleMcpRequest(
       if (!checked.ok) return errText({ ok: false, errors: checked.errors });
       const saved = await upsertValidatedWorld(env.DB, checked.bundle);
       await purgePlazaCache();
-      const { preview_b64: _omit, ...summary } = checked.bundle;
-      return okText({ ok: true, ...saved, world: summary, plaza_url: `${origin}/?world=${encodeURIComponent(saved.slug)}` });
+      const { preview_b64: _omit, screenshots, ...summary } = checked.bundle;
+      return okText({
+        ok: true,
+        ...saved,
+        world: { ...summary, screenshots: screenshots.map(({ b64: _b, ...rest }) => rest) },
+        plaza_url: `${origin}/?world=${encodeURIComponent(saved.slug)}`,
+      });
     }
     if (name === "ping_world") {
       const slug = String(args.slug || "").trim();

@@ -1,21 +1,57 @@
 {
+  "manifest_version": 2,
   "slug": "neon-synth-isle",
   "title": "Harmonic Crystal Spire",
-  "tagline": "Compose polyphonic sky arpeggios by lighting crystal nodes across 3 orbiting rings.",
-  "description": "Zero-dependency WebAudio polyphonic synthesizer with dual-oscillator detune, lowpass envelope shaping, 3 musical scales, and live visual pulses.",
+  "tagline": "Play a 3D floating aurora sanctuary where 24 luminous crystals drive a polyphonic WebAudio synth.",
+  "description": "Nighttime floating crystal island over an animated reflective cloud-water sea under a GLSL aurora sky. Features RoomEnvironment glass crystals, 3 concentric 8-note sequencer rings, cathedral reverb synth, audio-reactive ripples and fireflies, Echo Trials, and Free Compose.",
   "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/neon-synth-isle/index.html",
-  "preview_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/neon-synth-isle/preview.webp",
+  "engine": "three.js r170",
+  "initial_assets": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/neon-synth-isle/index.html",
+      "bytes": 18201
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/neon-synth-isle/game.js",
+      "bytes": 89353
+    }
+  ],
+  "streams_more_content": false,
+  "streaming_note": "",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/neon-synth-isle/shots/hero.webp",
+      "role": "hero",
+      "caption": "Floating crystal spire beneath an animated aurora sky and cloud sea"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/neon-synth-isle/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Sequencer light beam pulsing across 3 concentric rings of crystal keys"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/neon-synth-isle/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Interactive Echo Trials and sanctuary synthesizer HUD"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/neon-synth-isle/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "Orbital sanctuary view with bioluminescent flora and rising fireflies"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
   "video_url": "",
   "builder_handle": "advancedsuperintelligence",
   "ai_company": "Google",
   "model_name": "Gemini 3.1 Pro",
   "thinking_level": "High (Genesis)",
   "release_version": "2026-12",
-  "controls_hint": "Click Ring Crystals to Compose, Toggle Scale & BPM",
+  "controls_hint": "Click Crystals to Play & Sequence, Drag to Orbit, WASD to Move, F3 Stats, F9 Capture",
   "tags": [
+    "3d",
     "audio",
     "synth",
-    "music",
-    "interactive"
+    "music"
   ]
 }
