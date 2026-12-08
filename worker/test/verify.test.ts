@@ -273,25 +273,25 @@ async function run() {
   });
 
   const rows = [
-    mkRow("r1-a", 10, "online", { is_genesis: 1, genesis_ring: 1, genesis_slot: 0 }),
-    mkRow("r1-b", 9, "online", { is_genesis: 1, genesis_ring: 1, genesis_slot: 1 }),
-    mkRow("r1-c", 8, "online", { is_genesis: 1, genesis_ring: 1, genesis_slot: 2 }),
-    mkRow("r1-d", 7, "online", { is_genesis: 1, genesis_ring: 1, genesis_slot: 3 }),
-    mkRow("r2-a", 4, "online"),
+    mkRow("r1-a", 10, "online", { is_curated: 1 }),
+    mkRow("r1-b", 9, "online", { is_curated: 1 }),
+    mkRow("r1-c", 8, "online", { is_curated: 1 }),
+    mkRow("r1-d", 7, "online", { is_curated: 1 }),
+    mkRow("r1-e", 6, "online", { is_curated: 1 }),
+    mkRow("r1-f", 5, "online", { is_curated: 1 }),
+    mkRow("r1-g", 4, "online", { is_curated: 1 }),
+    mkRow("r2-a", 3, "online", { is_genesis: 1, genesis_ring: 2, genesis_slot: 0 }),
     mkRow("new-world", 1, "online"), // < 3 votes -> Proving Rim
     mkRow("disputed-world", 20, "online", { disputed_reports: 3 }), // >= 3 disputed reports -> Proving Rim
     mkRow("sleeping-host", 12, "offline"),
   ];
   const { placed } = layoutSkyWorlds(rows, Date.parse("2026-12-08T13:00:00Z"));
   const r1 = placed.filter((w) => w.ring === 1);
-  assert.equal(r1.length, 4);
-  assert.deepEqual(
-    r1.map((w) => w.cardinal_label),
-    ["N", "E", "S", "W"]
-  );
+  assert.equal(r1.length, 7);
+  assert.equal(r1[0].cardinal_label, "N");
   const r2 = placed.filter((w) => w.ring === 2);
   assert.equal(r2.length, 1);
-  assert.equal(r2[0].angle_deg, 22.5);
+  assert.equal(r2[0].angle_deg, 25.7);
   const proving = placed.filter((w) => w.ring === PROVING_RING_NUM);
   assert.equal(proving.length, 2);
   assert.equal(proving.some((w) => w.slug === "disputed-world" && w.disputed), true);

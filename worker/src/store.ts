@@ -12,10 +12,10 @@ import type {
 import { checkFrameHeaders, FEATHERWEIGHT_LIMIT_BYTES, FETCH_TIMEOUT_MS, type WorldFetchFn } from "./validator";
 
 export const RING_CONFIGS = [
-  { ring: 1, label: "Ring 1: Inner Crown (Top 4)", radius: 19, capacity: 4 },
-  { ring: 2, label: "Ring 2: Contenders (Ranks 5 to 12)", radius: 35, capacity: 8 },
-  { ring: 3, label: "Ring 3: Rising Horizon (Ranks 13 to 24)", radius: 53, capacity: 12 },
-  { ring: 4, label: "Ring 4: Outer Archipelago (Ranks 25 to 40)", radius: 72, capacity: 16 },
+  { ring: 1, label: "Ring 1: Inner Crown (Top 7)", radius: 25, capacity: 7 },
+  { ring: 2, label: "Ring 2: Contenders (Ranks 8 to 19)", radius: 44, capacity: 12 },
+  { ring: 3, label: "Ring 3: Rising Horizon (Ranks 20 to 35)", radius: 64, capacity: 16 },
+  { ring: 4, label: "Ring 4: Outer Archipelago (Ranks 36 to 55)", radius: 84, capacity: 20 },
 ];
 
 export const PROVING_RING_NUM = 50;
@@ -89,27 +89,29 @@ export function layoutSkyWorlds(
   }));
 
   scoredRanked.sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score;
+    // When votes or active play differ, live user engagement determines placement
     if (b.row.votes_count !== a.row.votes_count) return b.row.votes_count - a.row.votes_count;
+    if (b.row.active_play_seconds !== a.row.active_play_seconds) {
+      return b.row.active_play_seconds - a.row.active_play_seconds;
+    }
+    // Initial day-1 tiebreak before voting: Curated Spotlights lead Ring 1, then Genesis Ring 2
+    if (b.row.is_curated !== a.row.is_curated) return b.row.is_curated - a.row.is_curated;
     const aGen = a.row.genesis_ring ?? 999;
     const bGen = b.row.genesis_ring ?? 999;
     if (aGen !== bGen) return aGen - bGen;
     const aSlot = a.row.genesis_slot ?? 999;
     const bSlot = b.row.genesis_slot ?? 999;
     if (aSlot !== bSlot) return aSlot - bSlot;
+    if (b.score !== a.score) return b.score - a.score;
     return effectiveInitialBytes(a.row) - effectiveInitialBytes(b.row);
   });
 
   const ringAngles = (ring: number, slotInRing: number, capacity: number): number => {
-    if (ring === 1) return [0, 90, 180, 270][slotInRing % 4];
-    if (ring === 2) return [22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, 337.5][slotInRing % 8];
-    if (ring === 3) {
-      const order = [45, 135, 225, 315, 12, 78, 102, 168, 192, 258, 282, 348];
-      return order[slotInRing % 12];
-    }
     const step = 360 / capacity;
+    if (ring === 1) return Math.round(((slotInRing * step) % 360) * 10) / 10;
+    if (ring === 2) return Math.round((((slotInRing * step + 25.7) % 360)) * 10) / 10;
     const offset = (ring % 2) * (step / 2);
-    return (slotInRing * step + offset) % 360;
+    return Math.round(((slotInRing * step + offset) % 360) * 10) / 10;
   };
 
   const placed: PlacedSkyWorld[] = [];
