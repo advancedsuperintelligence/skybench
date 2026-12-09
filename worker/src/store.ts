@@ -354,6 +354,7 @@ function toPlaced(
     preview_bytes: row.preview_bytes,
     screenshots,
     video_url: row.video_url,
+    preview_clip_url: row.preview_clip_url || "",
     builder_handle: row.builder_handle,
     ai_company: row.ai_company,
     model_name: row.model_name,
@@ -443,7 +444,7 @@ export async function loadPlazaSnapshot(db: D1Database): Promise<PlazaSnapshot> 
     db
       .prepare(
         `SELECT id, slug, title, tagline, description, world_url, manifest_url, preview_url,
-                preview_mime, preview_bytes, video_url, builder_handle, ai_company, model_name,
+                preview_mime, preview_bytes, video_url, preview_clip_url, builder_handle, ai_company, model_name,
                 thinking_level, release_version, world_bytes, initial_download_bytes,
                 streams_more_content, streaming_note, engine, disputed_reports, manifest_version,
                 played_votes_count, controls_hint, tags_json, content_hash, status, consecutive_misses,
@@ -546,7 +547,7 @@ export async function upsertValidatedWorld(
       .prepare(
         `UPDATE worlds SET
            title = ?, tagline = ?, description = ?, world_url = ?, manifest_url = ?,
-           preview_url = ?, preview_mime = ?, preview_b64 = ?, preview_bytes = ?, video_url = ?,
+           preview_url = ?, preview_mime = ?, preview_b64 = ?, preview_bytes = ?, video_url = ?, preview_clip_url = ?,
            builder_handle = ?, ai_company = ?, model_name = ?, thinking_level = ?, release_version = ?,
            world_bytes = ?, is_pure_64kb = 0, uses_external_cdn = 0, cdn_libs_json = '[]',
            initial_download_bytes = ?, streams_more_content = ?, streaming_note = ?, engine = ?,
@@ -575,6 +576,7 @@ export async function upsertValidatedWorld(
         bundle.preview_b64,
         bundle.preview_bytes,
         bundle.video_url,
+        bundle.preview_clip_url || "",
         bundle.builder_handle,
         bundle.ai_company,
         bundle.model_name,
@@ -607,14 +609,14 @@ export async function upsertValidatedWorld(
       .prepare(
         `INSERT INTO worlds (
            id, slug, title, tagline, description, world_url, manifest_url,
-           preview_url, preview_mime, preview_b64, preview_bytes, video_url,
+           preview_url, preview_mime, preview_b64, preview_bytes, video_url, preview_clip_url,
            builder_handle, ai_company, model_name, thinking_level, release_version,
            world_bytes, is_pure_64kb, uses_external_cdn, cdn_libs_json,
            initial_download_bytes, streams_more_content, streaming_note, engine,
            manifest_version, disputed_reports, played_votes_count,
            controls_hint, tags_json, content_hash, status, consecutive_misses,
            last_http_status, last_latency_ms, is_genesis, is_curated, source_repo_url, license_spdx, genesis_ring, genesis_slot
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, '[]', ?, ?, ?, ?, 2, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, '[]', ?, ?, ?, ?, 2, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         id,
@@ -629,6 +631,7 @@ export async function upsertValidatedWorld(
         bundle.preview_b64,
         bundle.preview_bytes,
         bundle.video_url,
+        bundle.preview_clip_url || "",
         bundle.builder_handle,
         bundle.ai_company,
         bundle.model_name,

@@ -66,6 +66,7 @@ export interface WorldManifestInput {
   screenshots?: ScreenshotInput[];
   screenshots_are_real_gameplay?: boolean;
   video_url?: string;
+  preview_clip_url?: string;
   builder_handle: string;
   ai_company: string;
   model_name: string;
@@ -97,6 +98,7 @@ export interface ValidatedWorldBundle {
   preview_b64: string;
   preview_bytes: number;
   video_url: string;
+  preview_clip_url?: string;
   builder_handle: string;
   ai_company: string;
   model_name: string;
@@ -123,6 +125,7 @@ export interface WorldRow {
   preview_mime: string;
   preview_bytes: number;
   video_url: string;
+  preview_clip_url?: string;
   builder_handle: string;
   ai_company: string;
   model_name: string;
@@ -171,6 +174,7 @@ export interface PlacedSkyWorld {
   preview_bytes: number;
   screenshots: ScreenshotMeta[];
   video_url: string;
+  preview_clip_url: string;
   builder_handle: string;
   ai_company: string;
   model_name: string;

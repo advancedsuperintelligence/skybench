@@ -798,6 +798,123 @@ const distantGroup = new THREE.Group();
 }
 scene.add(distantGroup);
 
+// ---------- Living 3D Stylized Sky Bird Flocks (depth & gentle motion) ----------
+const birdGroup = new THREE.Group();
+const birdBodyMat = new THREE.MeshStandardMaterial({ color: 0xf4f7fc, roughness: 0.7, metalness: 0.05 });
+const birdWingMat = new THREE.MeshStandardMaterial({ color: 0xd4dfee, roughness: 0.72, metalness: 0.05, side: THREE.DoubleSide });
+const birdBodyGeo = new THREE.ConeGeometry(0.09, 0.52, 5);
+birdBodyGeo.rotateX(Math.PI / 2);
+const birdWingGeo = new THREE.PlaneGeometry(0.46, 0.22);
+birdWingGeo.translate(0.23, 0, 0);
+const skyBirds = [];
+{
+  const rnd = seededRand(8080);
+  const flockDefs = [
+    { radius: 34, yBase: 10.5, speed: 0.14, count: 7, dir: 1, ecc: 1.18 },
+    { radius: 56, yBase: 15.0, speed: 0.10, count: 6, dir: -1, ecc: 0.88 },
+    { radius: 22, yBase: -3.2, speed: 0.17, count: 5, dir: 1, ecc: 1.08 },
+  ];
+  for (let f = 0; f < flockDefs.length; f++) {
+    const fl = flockDefs[f];
+    const baseAngle = f * 2.1;
+    for (let b = 0; b < fl.count; b++) {
+      const bird = new THREE.Group();
+      const body = new THREE.Mesh(birdBodyGeo, birdBodyMat);
+      bird.add(body);
+      const wingL = new THREE.Mesh(birdWingGeo, birdWingMat);
+      const wingR = new THREE.Mesh(birdWingGeo, birdWingMat);
+      wingR.scale.x = -1;
+      bird.add(wingL, wingR);
+      const sc = 0.85 + rnd() * 0.45;
+      bird.scale.setScalar(sc);
+      birdGroup.add(bird);
+      skyBirds.push({
+        group: bird,
+        wingL,
+        wingR,
+        radius: fl.radius + (b - fl.count / 2) * 1.1 + (rnd() - 0.5) * 1.6,
+        yBase: fl.yBase + (rnd() - 0.5) * 2.2,
+        speed: fl.speed * (0.96 + rnd() * 0.08),
+        dir: fl.dir,
+        ecc: fl.ecc,
+        phase: baseAngle + b * 0.13 + (rnd() - 0.5) * 0.06,
+        flapRate: 4.8 + rnd() * 1.6,
+        flapPhase: rnd() * Math.PI * 2,
+      });
+    }
+  }
+}
+scene.add(birdGroup);
+
+// ---------- Shared Single-Video Preview Engine (Focus + Hover on 3D Portals) ----------
+const previewVideo = document.createElement("video");
+previewVideo.muted = true;
+previewVideo.loop = true;
+previewVideo.playsInline = true;
+previewVideo.crossOrigin = "anonymous";
+previewVideo.preload = "auto";
+const previewVideoTex = new THREE.VideoTexture(previewVideo);
+previewVideoTex.colorSpace = THREE.SRGBColorSpace;
+previewVideoTex.minFilter = THREE.LinearFilter;
+previewVideoTex.magFilter = THREE.LinearFilter;
+let activeVideoSlug = null;
+let activeVideoUrl = "";
+let previewVideoReady = false;
+previewVideo.addEventListener("loadeddata", () => {
+  previewVideoReady = true;
+});
+previewVideo.addEventListener("playing", () => {
+  previewVideoReady = true;
+});
+previewVideo.addEventListener("error", () => {
+  previewVideoReady = false;
+});
+
+function syncActivePreviewVideo() {
+  if (activePortalWorld) {
+    if (!previewVideo.paused) previewVideo.pause();
+    return;
+  }
+  const hoverItem = hoveredWorldSlug ? islandEntries.find((it) => it.world.slug === hoveredWorldSlug) : null;
+  const focusItem = selectedWorld ? islandEntries.find((it) => it.world.slug === selectedWorld.slug) : null;
+  const targetItem =
+    (hoverItem && hoverItem.world.preview_clip_url && hoverItem.world.playable ? hoverItem : null) ||
+    (focusItem && focusItem.world.preview_clip_url && focusItem.world.playable ? focusItem : null);
+
+  const desiredSlug = targetItem ? targetItem.world.slug : null;
+  const desiredUrl = targetItem ? targetItem.world.preview_clip_url : "";
+
+  if (desiredSlug !== activeVideoSlug || desiredUrl !== activeVideoUrl) {
+    activeVideoSlug = desiredSlug;
+    activeVideoUrl = desiredUrl;
+    previewVideoReady = false;
+    if (desiredUrl) {
+      previewVideo.src = desiredUrl;
+      previewVideo.currentTime = 0;
+      previewVideo.play().catch(() => {});
+    } else {
+      previewVideo.pause();
+      previewVideo.removeAttribute("src");
+    }
+  } else if (desiredUrl && previewVideo.paused && !document.hidden) {
+    previewVideo.play().catch(() => {});
+  }
+
+  for (const it of islandEntries) {
+    const showVid = Boolean(
+      activeVideoSlug &&
+      it.world.slug === activeVideoSlug &&
+      previewVideoReady &&
+      previewVideo.readyState >= 2
+    );
+    const wantedMap = showVid ? previewVideoTex : it.staticTex || null;
+    if (it.prevMat && it.prevMat.map !== wantedMap) {
+      it.prevMat.map = wantedMap;
+      it.prevMat.needsUpdate = true;
+    }
+  }
+}
+
 // Groups for dynamic islands (ringGroup kept for compatibility; ring lines intentionally removed)
 const ringGroup = new THREE.Group();
 const islandGroup = new THREE.Group();
@@ -845,6 +962,8 @@ function applyThemeToScene() {
   lanternGlowMat.opacity = P.lanternGlow;
   mistMat.opacity = P.mist;
   waterfallMat.color.set(P.waterfall);
+  birdBodyMat.color.set(night ? 0xa9bce0 : 0xf4f7fc);
+  birdWingMat.color.set(night ? 0x6f85b0 : 0xd0dced);
   themeHaloBase = P.halo;
 }
 
@@ -996,14 +1115,27 @@ function createSkyIsland(world, index = 0) {
     polygonOffsetUnits: -2,
   });
   if (world.playable) prevMat.color.setScalar(1.18);
+  const entry = {
+    world,
+    group: g,
+    accentMat: null,
+    prevMat,
+    staticTex: null,
+    playBtnMesh: null,
+    baseY,
+    baseAccentOpacity: 1.0,
+  };
   const heroShot = (world.screenshots && world.screenshots.find((s) => s.role === "hero")) || null;
   texLoader.load(heroShot ? heroShot.url : world.preview_endpoint, (tex) => {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = maxAniso;
     tex.generateMipmaps = true;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
-    prevMat.map = tex;
-    prevMat.needsUpdate = true;
+    entry.staticTex = tex;
+    if (prevMat.map !== previewVideoTex) {
+      prevMat.map = tex;
+      prevMat.needsUpdate = true;
+    }
   });
   const prevPlane = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), prevMat);
   prevPlane.position.set(0, cy, 0.09);
@@ -1064,23 +1196,38 @@ function createSkyIsland(world, index = 0) {
   plinth.userData.world = world;
   clickableMeshes.push(prevPlane, prevBack, back, top, bottom, labelPlane, rock, plinth);
 
+  entry.accentMat = accentMat;
+  entry.playBtnMesh = playBtnMesh;
   islandGroup.add(g);
-  islandEntries.push({
-    world,
-    group: g,
-    accentMat,
-    playBtnMesh,
-    baseY,
-    baseAccentOpacity: 1.0,
-  });
+  islandEntries.push(entry);
 }
 
-// Per-frame scene effects: clouds and waterfalls drift; islands stay perfectly still
+// Per-frame scene effects: clouds, waterfalls, and 3D sky bird flocks; islands stay perfectly still
 function updateSceneFx(dt, t) {
   skyUniforms.uTime.value = t;
   cloudSeaUniforms.uTime.value = t;
   puffGroup.rotation.y = t * 0.0018;
   waterfallTex.offset.y = (waterfallTex.offset.y + dt * 0.55) % 1;
+
+  for (const b of skyBirds) {
+    const a = b.phase + t * b.speed * b.dir;
+    const x = Math.cos(a) * b.radius * b.ecc;
+    const z = Math.sin(a) * b.radius;
+    const y = b.yBase + Math.sin(a * 2.0 + b.flapPhase) * 0.9;
+    const dx = -Math.sin(a) * b.radius * b.ecc * b.dir;
+    const dz = Math.cos(a) * b.radius * b.dir;
+    b.group.position.set(x, y, z);
+    b.group.rotation.y = Math.atan2(dx, dz);
+    b.group.rotation.z = -0.22 * b.dir;
+    // Alternate graceful flaps with brief soaring glides
+    const glide = Math.sin(t * 0.55 + b.flapPhase) > -0.35 ? 1.0 : 0.12;
+    const flap = Math.sin(t * b.flapRate + b.flapPhase) * 0.58 * glide;
+    b.wingL.rotation.z = flap;
+    b.wingR.rotation.z = -flap;
+  }
+
+  syncActivePreviewVideo();
+
   for (const item of islandEntries) {
     const mult = item.baseAccentOpacity == null ? 1 : Math.min(1, item.baseAccentOpacity * 1.8);
     const hovered = hoveredWorldSlug === item.world.slug || (selectedWorld && selectedWorld.slug === item.world.slug);
@@ -1123,7 +1270,8 @@ function populatePlaza(data) {
     const online = data.worlds.filter((w) => w.playable);
     if (online.length > 0) {
       const pick = online[Math.floor(Math.random() * online.length)];
-      const jitter = (Math.random() - 0.5) * 28;
+      selectedWorld = pick;
+      const jitter = (Math.random() - 0.5) * 18;
       const deg = (pick.angle_deg + jitter + 360) % 360;
       state.yaw = state.targetYaw = (-deg * Math.PI) / 180;
     } else {
@@ -1267,7 +1415,11 @@ function renderInspectCard(w) {
     <div class="badges">
       ${curatedBadge}${rankBadge}${sizeBadge}${licenseBadge}${w.streams_more_content ? `<span class="badge">Streams More</span>` : ""}${statusBadge}
     </div>
-    <img class="inspect-img" id="ic-hero-img" src="${escapeHtml(heroShot.url)}" alt="${escapeHtml(heroShot.caption || w.title)}" title="Click to enlarge">
+    ${
+      w.preview_clip_url
+        ? `<video class="inspect-img" id="ic-hero-img" src="${escapeHtml(w.preview_clip_url)}" poster="${escapeHtml(heroShot.url)}" autoplay loop muted playsinline title="Click to view full-res screenshot"></video>`
+        : `<img class="inspect-img" id="ic-hero-img" src="${escapeHtml(heroShot.url)}" alt="${escapeHtml(heroShot.caption || w.title)}" title="Click to enlarge">`
+    }
     <div class="inspect-actions" style="margin:6px 0 8px;">
       <button class="btn primary" id="btn-enter" ${w.playable ? "" : "disabled"}>
         ${w.playable ? "&#9654; Dive Into Playable World" : "Host Offline (Unplayable)"}

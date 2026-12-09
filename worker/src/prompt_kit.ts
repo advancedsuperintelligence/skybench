@@ -26,6 +26,7 @@ export function buildSubmitExistingPrompt(origin: string): string {
        { "url": "https://<YOUR-HOST>/shots/play-2.webp", "role": "gameplay", "caption": "<caption 3>" }
      ],
      "screenshots_are_real_gameplay": true,
+     "preview_clip_url": "https://<YOUR-HOST>/shots/preview.mp4",
      "builder_handle": "<your_handle>",
      "ai_company": "<Anthropic / OpenAI / Google / xAI / Local>",
      "model_name": "<Exact Model Name>",
@@ -87,6 +88,7 @@ REQUIRED FORMATS:
 - 1 "hero" screenshot: 16:9 (within 2%), at least 1280x720, WebP/PNG/JPEG, <= 400 KB.
 - 2 to 4 "gameplay" screenshots: 16:9 (within 2%), at least 1280x720, WebP/PNG/JPEG, <= 400 KB each.
 - Optional 1 "thumb": 512x512 WebP, <= 40 KB (if omitted, SkyBench crops the hero).
+- Optional "preview_clip_url": direct HTTPS link to a short muted looping 4-5s H.264 MP4 or WebM clip (640x360, <= 800 KB, CORS-enabled) that auto-plays on your 3D island and inspect card when focused or hovered.
 - No duplicate hashes across screenshots.
 
 CAPTURE METHOD A (In-Game F9 Key):

@@ -102,6 +102,20 @@ export function isPublicHttpsUrl(raw: string): { ok: true; url: URL } | { ok: fa
   return { ok: true, url: u };
 }
 
+export function validatePreviewClipUrl(
+  raw: string | undefined
+): { ok: true; value: string } | { ok: false; error: string } {
+  const s = String(raw ?? "").trim();
+  if (!s) return { ok: true, value: "" };
+  const checked = isPublicHttpsUrl(s);
+  if (!checked.ok) return { ok: false, error: `preview_clip_url: ${checked.error}` };
+  const isDirectClip = /\.(mp4|webm)(\?.*)?$/i.test(checked.url.pathname);
+  if (!isDirectClip) {
+    return { ok: false, error: "preview_clip_url must be a direct HTTPS .mp4 or .webm link." };
+  }
+  return { ok: true, value: checked.url.toString() };
+}
+
 export function validateVideoUrl(raw: string | undefined): { ok: true; value: string } | { ok: false; error: string } {
   const s = String(raw ?? "").trim();
   if (!s) return { ok: true, value: "" };
@@ -378,6 +392,9 @@ export function validateManifestFields(
   const vidCheck = validateVideoUrl(typeof m.video_url === "string" ? m.video_url : "");
   if (!vidCheck.ok) errors.push(vidCheck.error);
 
+  const clipCheck = validatePreviewClipUrl(typeof m.preview_clip_url === "string" ? m.preview_clip_url : "");
+  if (!clipCheck.ok) errors.push(clipCheck.error);
+
   const rawRepoUrl = String(m.source_repo_url ?? "").trim();
   let source_repo_url = "";
   if (rawRepoUrl) {
@@ -423,6 +440,7 @@ export function validateManifestFields(
       screenshots,
       screenshots_are_real_gameplay: true,
       video_url: vidCheck.ok ? vidCheck.value : "",
+      preview_clip_url: clipCheck.ok ? clipCheck.value : "",
       builder_handle,
       ai_company,
       model_name,
@@ -772,6 +790,7 @@ export async function fetchAndValidateLiveWorld(opts: {
       preview_b64: previewShot.b64,
       preview_bytes: previewShot.bytes,
       video_url: m.video_url,
+      preview_clip_url: m.preview_clip_url || "",
       builder_handle: m.builder_handle,
       ai_company: m.ai_company,
       model_name: m.model_name,
