@@ -1,0 +1,54 @@
+{
+  "manifest_version": 2,
+  "slug": "void-dept-sol61",
+  "title": "VOID DEPT.",
+  "tagline": "Clock in as a growing 3D physics void, bend gravity, and swallow an entire pastel downtown city.",
+  "description": "Tactile 3D isometric physics-void arcade game built by OpenAI Sol 6.1 (Max). Glide through a stylized pastel downtown, bend gravity to pull cars, trees, street props, and buildings into the anomaly, pick reckless corporate promotion upgrades, and grow big enough to eat headquarters.",
+  "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/void-dept-sol61/index.html",
+  "engine": "three.js",
+  "initial_assets": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/void-dept-sol61/index.html",
+      "bytes": 103047
+    }
+  ],
+  "streams_more_content": false,
+  "streaming_note": "",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/void-dept-sol61/shots/hero.webp",
+      "role": "hero",
+      "caption": "Pastel isometric downtown city with a growing physics void swallowing cars and trees"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/void-dept-sol61/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Clearance Level 02 promotion screen with reckless corporate upgrade cards"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/void-dept-sol61/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Bending gravity after expanding the void to pull cars and street props in"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/void-dept-sol61/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "Mid-shift downtown rampage growing large enough to swallow headquarters"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
+  "video_url": "",
+  "builder_handle": "advancedsuperintelligence",
+  "ai_company": "OpenAI",
+  "model_name": "Sol 6.1",
+  "thinking_level": "Max",
+  "release_version": "2026-12",
+  "controls_hint": "WASD or Drag to Move, Space to Bend Gravity",
+  "tags": [
+    "3d",
+    "physics",
+    "arcade",
+    "sandbox",
+    "stylized"
+  ]
+}
