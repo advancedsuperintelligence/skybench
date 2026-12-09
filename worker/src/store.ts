@@ -9,6 +9,7 @@ import type {
   WorldRow,
   WorldStatus,
 } from "./types";
+import { resolveModelRelease } from "./model_dates";
 import { checkFrameHeaders, FEATHERWEIGHT_LIMIT_BYTES, FETCH_TIMEOUT_MS, type WorldFetchFn } from "./validator";
 
 export const RING_CONFIGS = [
@@ -342,6 +343,7 @@ function toPlaced(
 ): PlacedSkyWorld {
   const playable = row.status === "online" || row.status === "fading";
   const initialBytes = effectiveInitialBytes(row);
+  const rel = resolveModelRelease(row.ai_company, row.model_name, row.created_at);
   return {
     id: row.id,
     slug: row.slug,
@@ -358,6 +360,8 @@ function toPlaced(
     builder_handle: row.builder_handle,
     ai_company: row.ai_company,
     model_name: row.model_name,
+    model_released_at: rel.released_at,
+    model_release_label: rel.label,
     thinking_level: row.thinking_level,
     release_version: row.release_version,
     engine: row.engine || "WebGL / Three.js",
@@ -416,6 +420,8 @@ export function buildModelLeaderboard(worlds: PlacedSkyWorld[]): ModelLeaderboar
     out.push({
       ai_company: first.ai_company,
       model_name: first.model_name,
+      model_released_at: first.model_released_at,
+      model_release_label: first.model_release_label,
       thinking_level: first.thinking_level,
       release_version: first.release_version,
       worlds_count: list.length,

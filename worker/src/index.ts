@@ -12,7 +12,7 @@ import {
   upsertValidatedWorld,
 } from "./store";
 import type { Env, WorldManifestInput, WorldStatus } from "./types";
-import { renderAboutPage, renderCreatePage, renderLeaderboardPage, renderPlazaPage } from "./ui";
+import { renderAboutPage, renderCreatePage, renderGridPage, renderLeaderboardPage, renderPlazaPage } from "./ui";
 import { createWorldFetcher, fetchAndValidateLiveWorld, sha256Hex } from "./validator";
 
 const PLAZA_CACHE_TTL_SEC = 60;
@@ -105,12 +105,13 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders() });
     }
 
-    // Static assets (favicon.svg, styles.css, skyplaza.js, camera_math.js)
+    // Static assets (favicon.svg, styles.css, skyplaza.js, grid.js, camera_math.js)
     if (
       method === "GET" &&
       (path === "/favicon.svg" ||
         path === "/styles.css" ||
         path === "/skyplaza.js" ||
+        path === "/grid.js" ||
         path === "/camera_math.js" ||
         path === "/robots.txt")
     ) {
@@ -362,6 +363,10 @@ export default {
     if (method === "GET" && path === "/") {
       const snap = await getCachedPlazaSnapshot(env, origin);
       return htmlResp(renderPlazaPage(snap, sponsorEmail), 200, { "Cache-Control": "public, max-age=30" });
+    }
+    if (method === "GET" && path === "/grid") {
+      const snap = await getCachedPlazaSnapshot(env, origin);
+      return htmlResp(renderGridPage(snap, sponsorEmail), 200, { "Cache-Control": "public, max-age=30" });
     }
     if (method === "GET" && path === "/leaderboard") {
       const snap = await getCachedPlazaSnapshot(env, origin);

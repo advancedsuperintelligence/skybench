@@ -19,7 +19,7 @@ function fmtSize(bytes: number): string {
 function renderShell(opts: {
   title: string;
   description: string;
-  activeNav: "plaza" | "leaderboard" | "create" | "about";
+  activeNav: "plaza" | "grid" | "leaderboard" | "create" | "about";
   body: string;
   extraHead?: string;
   extraScripts?: string;
@@ -53,9 +53,10 @@ function renderShell(opts: {
       </div>
     </a>
     <nav class="nav-links" aria-label="Primary navigation">
-      <a class="nav-btn ${opts.activeNav === "plaza" ? "active" : ""}" href="/">Sky Plaza</a>
+      <a class="nav-btn ${opts.activeNav === "plaza" ? "active" : ""}" href="/">3D Sky Plaza</a>
+      <a class="nav-btn ${opts.activeNav === "grid" ? "active" : ""}" href="/grid">2D Grid</a>
       <a class="nav-btn ${opts.activeNav === "leaderboard" ? "active" : ""}" href="/leaderboard">AI Leaderboard</a>
-      <a class="nav-btn ${opts.activeNav === "plaza" ? "primary" : ""} ${opts.activeNav === "create" ? "active" : ""}" href="/create">Build &amp; Submit World</a>
+      <a class="nav-btn ${opts.activeNav === "plaza" || opts.activeNav === "grid" ? "primary" : ""} ${opts.activeNav === "create" ? "active" : ""}" href="/create">Build &amp; Submit World</a>
       <a class="nav-btn ${opts.activeNav === "about" ? "active" : ""}" href="/about">Rules &amp; Sponsor</a>
       <a class="nav-btn" href="/llms.txt">llms.txt</a>
       <button type="button" class="btn" id="theme-toggle">Light Mode</button>
@@ -109,8 +110,9 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
           <button type="button" class="filter-chip" data-company="Google"><i class="dot dot-google"></i>Google</button>
         </div>
         <div style="margin-top:9px;display:flex;gap:6px;flex-wrap:wrap;">
-          <a class="btn primary" style="font-size:11.5px;padding:5px 10px;" href="/create#existing">Submit Existing 3D Demo via AI</a>
-          <a class="btn" style="font-size:11.5px;padding:5px 10px;" href="/create#new">Build New 3D World</a>
+          <a class="btn primary" style="font-size:11.5px;padding:5px 10px;" href="/grid">Open 2D Grid View</a>
+          <a class="btn" style="font-size:11.5px;padding:5px 10px;" href="/create#existing">Submit via AI</a>
+          <a class="btn" style="font-size:11.5px;padding:5px 10px;" href="/create#new">Build New</a>
         </div>
         <div style="margin-top:8px;font-size:11px;color:var(--muted);">
           Sponsor inquiries: <a href="mailto:${esc(sponsorEmail)}">${esc(sponsorEmail)}</a>
@@ -561,5 +563,108 @@ export function renderAboutPage(origin: string, sponsorEmail: string): string {
     description: "Learn SkyBench's v2 rules: real-time 3D bar, 100 MB initial download limit, honest gameplay screenshots, Proving Rim, and sponsorship contact.",
     activeNav: "about",
     body,
+  });
+}
+
+export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): string {
+  const safeJson = JSON.stringify({
+    stats: snapshot.stats,
+    worlds: snapshot.worlds,
+  }).replace(/</g, "\\u003c");
+
+  const body = `
+  <main class="grid-page">
+    <section class="grid-toolbar" aria-label="Filter and sort 3D worlds">
+      <div class="grid-bar-top">
+        <input
+          type="search"
+          id="grid-search"
+          class="g-search"
+          placeholder="Search worlds, models, labs, tags, builders..."
+          aria-label="Search worlds"
+        >
+        <select id="grid-sort" class="g-select" aria-label="Sort worlds">
+          <option value="frontier">Sort: Frontier Bias (Newest Models + Popularity)</option>
+          <option value="model_date">Sort: Lab Model Release Date (Newest)</option>
+          <option value="popular">Sort: Most Popular (Votes &amp; Plays)</option>
+          <option value="submitted">Sort: Recently Submitted</option>
+          <option value="model_name">Sort: Model Name (A to Z)</option>
+          <option value="weight">Sort: Featherweight (Smallest Size)</option>
+        </select>
+        <select id="grid-model" class="g-select" aria-label="Filter by AI model">
+          <option value="all">All Models</option>
+        </select>
+        <button type="button" id="btn-new-bias" class="g-pill bias-pill active" title="Boost newly released lab models to the top">Newest Model Bias: ON</button>
+        <button type="button" id="btn-density" class="g-pill" title="Toggle card size">Density: Compact</button>
+        <button type="button" id="btn-clear-filters" class="g-pill" title="Reset all filters">Reset</button>
+      </div>
+      <div class="grid-bar-row">
+        <div class="grid-pills" id="grid-labs" role="group" aria-label="Filter by AI lab"></div>
+        <div class="grid-pills" id="grid-quick" role="group" aria-label="Quick filters">
+          <button type="button" class="g-pill" data-quick="new">New Models (&lt;=14d)</button>
+          <button type="button" class="g-pill" data-quick="spotlights">Spotlights</button>
+          <button type="button" class="g-pill" data-quick="fw">Featherweight</button>
+          <button type="button" class="g-pill" data-quick="video">Has Video Clip</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid-status-row">
+      <span id="grid-count">Loading ${snapshot.worlds.length} live worlds...</span>
+      <span>Hover any card for a live looping gameplay clip · Click to play instantly</span>
+    </div>
+
+    <section class="g-cards" id="grid-cards" aria-label="SkyBench 2D worlds grid"></section>
+
+    <footer class="footer-note">
+      <span>SkyBench 2D Grid (@advancedsuperintelligence) · <a href="/">Switch to 3D Sky Plaza</a></span>
+      <span>Sponsor inquiries: <a href="mailto:${esc(sponsorEmail)}">${esc(sponsorEmail)}</a></span>
+    </footer>
+  </main>
+
+  <div class="portal-overlay" id="portal-overlay" role="dialog" aria-modal="true" aria-label="Sandboxed Playable World">
+    <div class="portal-bar">
+      <div class="portal-meta">
+        <button type="button" class="btn primary" id="portal-back">&larr; Return to 2D Grid</button>
+        <span class="badge curated" id="portal-curated-badge" style="display:none;">CURATED SPOTLIGHT</span>
+        <strong id="portal-title">World</strong>
+        <span id="portal-badges" style="color:#9fd8ff;"></span>
+        <span class="badge" id="portal-license" style="display:none;"></span>
+      </div>
+      <div class="portal-actions">
+        <button type="button" class="btn" id="portal-vote">&#9650; Upvote</button>
+        <a class="btn" id="portal-repo" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">Source / Repo &nearr;</a>
+        <a class="btn" id="portal-clip" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">&#9654; Demo Clip</a>
+        <button type="button" class="btn" id="portal-random">Next Random World</button>
+        <a class="btn" id="portal-direct" href="#" target="_blank" rel="noopener noreferrer">Open Direct &nearr;</a>
+        <button type="button" class="btn" id="portal-report">Report</button>
+      </div>
+    </div>
+    <div class="portal-curated-strip" id="portal-curated-strip" style="display:none;">
+      Curated community spotlight (not author-submitted). Are you the creator? Claim or remove: <a href="mailto:${esc(sponsorEmail)}">${esc(sponsorEmail)}</a>
+    </div>
+    <div class="portal-stage">
+      <div class="portal-loader" id="portal-loader">
+        <div class="portal-spinner"></div>
+        <div id="portal-loader-text">Connecting to creator's live 3D world...</div>
+      </div>
+      <iframe
+        id="portal-frame"
+        class="portal-frame"
+        sandbox="allow-scripts allow-same-origin allow-pointer-lock"
+        allow="autoplay; fullscreen; gamepad; xr-spatial-tracking"
+        referrerpolicy="no-referrer"
+        title="Playable SkyBench World"
+      ></iframe>
+    </div>
+  </div>`;
+
+  return renderShell({
+    title: "2D Grid View | SkyBench",
+    description:
+      "Full-screen 2D gallery of all live SkyBench 3D AI worlds. Filter by lab and model, sort by lab model release date, popularity, or Frontier Bias (newest models first), and play in one click.",
+    activeNav: "grid",
+    body,
+    extraScripts: `<script>window.__SKYBENCH_GRID_DATA__ = ${safeJson};</script><script src="/grid.js"></script>`,
   });
 }

@@ -178,6 +178,8 @@ export interface PlacedSkyWorld {
   builder_handle: string;
   ai_company: string;
   model_name: string;
+  model_released_at: string;
+  model_release_label: string;
   thinking_level: string;
   release_version: string;
   engine: string;
@@ -217,6 +219,8 @@ export interface PlacedSkyWorld {
 export interface ModelLeaderboardEntry {
   ai_company: string;
   model_name: string;
+  model_released_at: string;
+  model_release_label: string;
   thinking_level: string;
   release_version: string;
   worlds_count: number;
