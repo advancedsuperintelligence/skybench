@@ -33,9 +33,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Per-world start actions & motion hints so every clip shows real live gameplay (zero loading screens)
 const WORLD_HOOKS = {
   "abyssal-garden": {
-    waitMs: 4500,
-    startJs: `Array.from(document.querySelectorAll("button")).find(b => /dive|enter|start|play/i.test(b.textContent || ""))?.click()`,
-    afterStartMs: 2500,
+    waitForJs: `(() => {
+      const b = Array.from(document.querySelectorAll("button")).find(x => {
+        const s = getComputedStyle(x);
+        const r = x.getBoundingClientRect();
+        return s.display !== "none" && s.visibility !== "hidden" && parseFloat(s.opacity) > 0.2 && r.width > 20 && r.height > 15;
+      });
+      return !!b;
+    })()`,
+    maxWaitMs: 30000,
+    startJs: `Array.from(document.querySelectorAll("button")).find(x => {
+      const s = getComputedStyle(x);
+      return s.display !== "none" && s.visibility !== "hidden" && parseFloat(s.opacity) > 0.2;
+    })?.click()`,
+    afterStartMs: 3500,
     motion: "orbit",
   },
   "the-golden-line": {
@@ -89,14 +100,23 @@ const WORLD_HOOKS = {
     motion: "orbit",
   },
   "horizon-drive": {
-    waitMs: 5500,
+    viewport: { width: 1280, height: 720 },
+    waitForJs: `!!document.querySelector("button.ms-start")`,
+    maxWaitMs: 20000,
     startJs: `(() => {
-      const b = Array.from(document.querySelectorAll("button, a, [role='button']")).find(x => /play|race|start|drive|go/i.test(x.textContent || ""));
-      if (b) b.click();
+      document.querySelector("button.ms-card")?.click();
+      setTimeout(() => document.querySelector("button.ms-start")?.click(), 250);
     })()`,
-    clickCenter: true,
-    afterStartMs: 3500,
-    motion: "wasd",
+    afterStartWaitForJs: `(() => {
+      const startBtn = document.querySelector("button.ms-start");
+      const startVis = startBtn && getComputedStyle(startBtn).display !== "none" && parseFloat(getComputedStyle(startBtn).opacity) > 0.1 && startBtn.getBoundingClientRect().width > 0;
+      const boot = document.getElementById("boot");
+      const bootVis = boot && getComputedStyle(boot).display !== "none" && parseFloat(getComputedStyle(boot).opacity) > 0.1;
+      return !startVis && !bootVis;
+    })()`,
+    afterStartMaxWaitMs: 20000,
+    afterStartMs: 4200,
+    motion: "drive",
   },
   "aether-glider": {
     waitMs: 3200,
@@ -239,8 +259,20 @@ for (const w of worlds) {
   fs.mkdirSync(frameDir, { recursive: true });
 
   try {
+    const vp = hook.viewport || { width: 640, height: 360 };
+    await send("Emulation.setDeviceMetricsOverride", { width: vp.width, height: vp.height, deviceScaleFactor: 1, mobile: false });
     await send("Page.navigate", { url: w.world_url });
-    await sleep(hook.waitMs || 4000);
+    if (hook.waitForJs) {
+      const deadline = Date.now() + (hook.maxWaitMs || 25000);
+      while (Date.now() < deadline) {
+        const res = await send("Runtime.evaluate", { expression: hook.waitForJs, returnByValue: true });
+        if (res.result?.value) break;
+        await sleep(500);
+      }
+      await sleep(500);
+    } else {
+      await sleep(hook.waitMs || 4000);
+    }
 
     if (hook.clickCenter) {
       await send("Input.dispatchMouseEvent", { type: "mousePressed", button: "left", buttons: 1, x: 320, y: 180, clickCount: 1 });
@@ -249,11 +281,25 @@ for (const w of worlds) {
     if (hook.startJs) {
       await send("Runtime.evaluate", { expression: `(() => { try { ${hook.startJs}; } catch(e) {} })()` });
     }
+    if (hook.afterStartWaitForJs) {
+      await sleep(700);
+      const deadline = Date.now() + (hook.afterStartMaxWaitMs || 20000);
+      while (Date.now() < deadline) {
+        const res = await send("Runtime.evaluate", { expression: hook.afterStartWaitForJs, returnByValue: true });
+        if (res.result?.value) break;
+        await sleep(500);
+      }
+    }
     await sleep(hook.afterStartMs || 1200);
 
     // Start gentle gameplay input during capture
-    if (hook.motion === "wasd") {
+    if (hook.motion === "wasd" || hook.motion === "drive") {
       await send("Input.dispatchKeyEvent", { type: "keyDown", code: "KeyW", key: "w" });
+      if (hook.motion === "drive") {
+        await send("Input.dispatchKeyEvent", { type: "keyDown", code: "ArrowUp", key: "ArrowUp" });
+        // Accelerate up to speed past the start line before frame 0
+        await sleep(1600);
+      }
     } else if (hook.motion === "pinball") {
       await send("Input.dispatchKeyEvent", { type: "keyDown", code: "Space", key: " " });
       await sleep(350);
@@ -288,6 +334,8 @@ for (const w of worlds) {
 
     // Release any held keys
     await send("Input.dispatchKeyEvent", { type: "keyUp", code: "KeyW", key: "w" }).catch(() => {});
+    await send("Input.dispatchKeyEvent", { type: "keyUp", code: "ArrowUp", key: "ArrowUp" }).catch(() => {});
+    await send("Input.dispatchKeyEvent", { type: "keyUp", code: "KeyA", key: "a" }).catch(() => {});
     await send("Input.dispatchKeyEvent", { type: "keyUp", code: "KeyD", key: "d" }).catch(() => {});
     await send("Input.dispatchKeyEvent", { type: "keyUp", code: "Space", key: " " }).catch(() => {});
 
@@ -297,6 +345,7 @@ for (const w of worlds) {
         "-y",
         "-framerate", "15",
         "-i", path.join(frameDir, "f_%04d.jpg"),
+        "-vf", "scale=640:360",
         "-c:v", "libx264",
         "-pix_fmt", "yuv420p",
         "-crf", "26",
