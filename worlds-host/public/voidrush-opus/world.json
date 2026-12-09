@@ -1,0 +1,54 @@
+{
+  "manifest_version": 2,
+  "slug": "voidrush-opus",
+  "title": "VOIDRUSH: Neon Horde Roguelite",
+  "tagline": "Chain bunny-hops, auto-fire neon weapons, and survive escalating 3D waves in a synthwave roguelite arena.",
+  "description": "Fast-paced 3D neon horde survival roguelite built by Anthropic Claude Opus 5.5 (High). Move and chain bunny-hop jumps across a glowing cybernetic arena while auto-firing weapons shred enemy waves, collecting XP gems, opening loot chests, and stacking level-up upgrades.",
+  "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/voidrush-opus/index.html",
+  "engine": "three.js",
+  "initial_assets": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/voidrush-opus/index.html",
+      "bytes": 140565
+    }
+  ],
+  "streams_more_content": false,
+  "streaming_note": "",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/voidrush-opus/shots/hero.webp",
+      "role": "hero",
+      "caption": "Neon 3D horde roguelite arena with auto-firing weapons and incoming waves"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/voidrush-opus/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Level-up roguelite power selection with weapon upgrades and rerolls"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/voidrush-opus/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Mid-run upgraded combat with XP gems, weapon trails, and live wave HUD"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/voidrush-opus/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "High-speed arena strafing, bunny-hopping, and explosive neon particle bursts"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
+  "video_url": "",
+  "builder_handle": "advancedsuperintelligence",
+  "ai_company": "Anthropic",
+  "model_name": "Claude Opus 5.5",
+  "thinking_level": "High",
+  "release_version": "2026-12",
+  "controls_hint": "WASD Move, Space Jump (Chain = BHOP), Auto-Fire Weapons, Drag/Touch Supported",
+  "tags": [
+    "3d",
+    "roguelite",
+    "action",
+    "neon",
+    "arcade"
+  ]
+}
