@@ -1147,19 +1147,7 @@ function createSkyIsland(world, index = 0) {
   prevBack.userData.world = world;
   g.add(prevBack);
 
-  // Soft company-tinted halo behind the portal (brightens smoothly on hover; never flickers)
-  const accentMat = new THREE.SpriteMaterial({
-    map: softGlowTex,
-    color: !world.playable ? 0x64748b : world.disputed ? 0xff6b8b : isProving ? 0x64c8e8 : coCol,
-    transparent: true,
-    opacity: themeHaloBase,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-  const halo = new THREE.Sprite(accentMat);
-  halo.position.set(0, cy, -0.6);
-  halo.scale.set(11, 7.5, 1);
-  g.add(halo);
+  // Portal colored halos and flanking lantern lights removed so screen displays stay crisp and unobstructed.
 
   // Nameplate
   const labelPlane = new THREE.Mesh(
@@ -1169,10 +1157,6 @@ function createSkyIsland(world, index = 0) {
   labelPlane.position.set(0, cy + sh / 2 + 1.0, 0.05);
   labelPlane.userData.world = world;
   g.add(labelPlane);
-
-  // Lanterns flanking the plinth
-  addLantern(g, -3.25, 0.95, islandTopHeight(3.4, R));
-  addLantern(g, 3.25, 0.95, islandTopHeight(3.4, R));
 
   // 1-click PLAY NOW on the front step
   let playBtnMesh = null;
@@ -1196,7 +1180,6 @@ function createSkyIsland(world, index = 0) {
   plinth.userData.world = world;
   clickableMeshes.push(prevPlane, prevBack, back, top, bottom, labelPlane, rock, plinth);
 
-  entry.accentMat = accentMat;
   entry.playBtnMesh = playBtnMesh;
   islandGroup.add(g);
   islandEntries.push(entry);
@@ -1227,13 +1210,6 @@ function updateSceneFx(dt, t) {
   }
 
   syncActivePreviewVideo();
-
-  for (const item of islandEntries) {
-    const mult = item.baseAccentOpacity == null ? 1 : Math.min(1, item.baseAccentOpacity * 1.8);
-    const hovered = hoveredWorldSlug === item.world.slug || (selectedWorld && selectedWorld.slug === item.world.slug);
-    const target = themeHaloBase * mult * (hovered ? 2.0 : 1.0);
-    item.accentMat.opacity = expDamp(item.accentMat.opacity, target, 8, dt);
-  }
 }
 // ===== SCENE END =====
 
