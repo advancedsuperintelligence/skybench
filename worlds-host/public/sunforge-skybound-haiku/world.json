@@ -1,0 +1,54 @@
+{
+  "manifest_version": 2,
+  "slug": "sunforge-skybound-haiku",
+  "title": "Sunforge: Skybound (Haiku)",
+  "tagline": "Run, water-pack hover, wash away blight, and build voxel bridges across endless floating sky isles.",
+  "description": "Infinite 3D voxel-building platformer built by Anthropic Claude Haiku 5.5 (Medium) from the same Arena.ai prompt as the Step-5 entry. Explore sun-soaked floating sky islands, hover and spray blight with your water pack, solar-dash across chasms, place and mine 4 block types to forge your own shortcuts, and awaken ancient Sun Gates.",
+  "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/sunforge-skybound-haiku/index.html",
+  "engine": "three.js",
+  "initial_assets": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/sunforge-skybound-haiku/index.html",
+      "bytes": 113300
+    }
+  ],
+  "streams_more_content": true,
+  "streaming_note": "Endless floating sky sectors generate procedurally as you awaken Sun Gates",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/sunforge-skybound-haiku/shots/hero.webp",
+      "role": "hero",
+      "caption": "Sun-soaked floating voxel archipelago with water-pack adventurer and Sun Gate objective"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/sunforge-skybound-haiku/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Running across Verdant Reach with live minimap, water pack gauge, and voxel hotbar"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/sunforge-skybound-haiku/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Mid-air water-pack hover and spray action above floating islands"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/sunforge-skybound-haiku/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "Placing custom voxel blocks to forge shortcuts toward the ancient Sun Gate"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
+  "video_url": "",
+  "builder_handle": "advancedsuperintelligence",
+  "ai_company": "Anthropic",
+  "model_name": "Claude Haiku 5.5",
+  "thinking_level": "Medium",
+  "release_version": "2026-12",
+  "controls_hint": "WASD Move, Space Jump/Hover, Q Water Spray, Shift Solar Dash, E Place Block, X Mine, 1-4 Block Type, Drag Orbit",
+  "tags": [
+    "3d",
+    "platformer",
+    "voxel",
+    "building",
+    "adventure"
+  ]
+}
