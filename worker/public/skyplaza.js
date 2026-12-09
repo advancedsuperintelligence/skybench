@@ -89,8 +89,8 @@ try {
 const state = {
   yaw: 0,
   targetYaw: 0,
-  pitch: -0.04,
-  targetPitch: -0.04,
+  pitch: -0.03,
+  targetPitch: -0.03,
   fov: 54,
   targetFov: 54,
   dragging: false,
@@ -107,233 +107,690 @@ function isLightMode() {
   return document.documentElement.getAttribute("data-theme") === "light";
 }
 
-// ---------- Three.js Scene + PMREM + Controlled Bloom ----------
+// ---------- Three.js Renderer + Soft Shadows + PMREM + Subtle Bloom ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.04;
+renderer.toneMappingExposure = 1.02;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const maxAniso = Math.min(16, renderer.capabilities.getMaxAnisotropy());
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(54, 1, 0.2, 460);
-camera.position.set(0, 6.2, 0);
+const fog = new THREE.FogExp2(0x1f355c, 0.0044);
+scene.fog = fog;
+
+const camera = new THREE.PerspectiveCamera(54, 1, 0.2, 520);
+camera.position.set(0, 5.4, 0);
 let arrivalElapsed = 0;
 
-// PMREM RoomEnvironment for crisp metallic sheen on brass portal frames and observatory rings
+// PMREM RoomEnvironment for subtle realistic specular reflections on brushed brass and carved stone
 const pmrem = new THREE.PMREMGenerator(renderer);
 const roomEnv = new RoomEnvironment();
 scene.environment = pmrem.fromScene(roomEnv, 0.04).texture;
+scene.environmentIntensity = 0.45;
 roomEnv.dispose();
 pmrem.dispose();
 
-// Controlled EffectComposer + UnrealBloomPass (glows emissives without washing out screenshots)
+// Controlled EffectComposer + UnrealBloomPass (high threshold so screenshots stay razor-sharp)
 const composer = new EffectComposer(renderer);
 const renderPass = new RenderPass(scene, camera);
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.28, 0.42, 0.9);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.18, 0.35, 0.94);
 const outputPass = new OutputPass();
 composer.addPass(renderPass);
 composer.addPass(bloomPass);
 composer.addPass(outputPass);
 
-// Lights
-const hemiLight = new THREE.HemisphereLight(0xc2e4ff, 0x2c3668, 1.45);
+// Atmospheric Lighting Rig (dynamically tuned for Moonlit Night Sky vs Golden-Hour Daylight Sky)
+const hemiLight = new THREE.HemisphereLight(0x88b4e8, 0x1a2844, 1.05);
 scene.add(hemiLight);
-const keyLight = new THREE.DirectionalLight(0xffe6b8, 1.65);
-keyLight.position.set(24, 38, 18);
+
+const keyLight = new THREE.DirectionalLight(0xd4e6ff, 1.45);
+keyLight.position.set(34, 48, -56);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.near = 10;
+keyLight.shadow.camera.far = 160;
+keyLight.shadow.camera.left = -56;
+keyLight.shadow.camera.right = 56;
+keyLight.shadow.camera.top = 56;
+keyLight.shadow.camera.bottom = -56;
+keyLight.shadow.bias = -0.0004;
+keyLight.shadow.normalBias = 0.03;
 scene.add(keyLight);
-const rimLight = new THREE.DirectionalLight(0x64ecff, 1.0);
-rimLight.position.set(-28, 14, -24);
+
+const rimLight = new THREE.DirectionalLight(0x7aa8e8, 0.55);
+rimLight.position.set(-40, 18, 36);
 scene.add(rimLight);
-const underBounce = new THREE.DirectionalLight(0x74b4ff, 0.95);
-underBounce.position.set(0, -24, 6);
-scene.add(underBounce);
 
-// Animated Aurora & Sunlit Sky Dome Shader
-const skyUniforms = {
-  uTop: { value: new THREE.Color(0x040718) },
-  uMid: { value: new THREE.Color(0x111c45) },
-  uHorizon: { value: new THREE.Color(0x28275a) },
-  uTime: { value: 0 },
-  uLightMode: { value: 0 },
-};
-const skyGeo = new THREE.SphereGeometry(240, 40, 24);
-const skyMat = new THREE.ShaderMaterial({
-  side: THREE.BackSide,
-  depthWrite: false,
-  uniforms: skyUniforms,
-  vertexShader: `varying vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `
-    uniform vec3 uTop, uMid, uHorizon;
-    uniform float uTime, uLightMode;
-    varying vec3 vPos;
-    void main(){
-      vec3 d = normalize(vPos);
-      float h = d.y;
-      vec3 c = h > 0.0
-        ? mix(uHorizon, mix(uMid, uTop, smoothstep(0.08, 0.72, h)), smoothstep(0.0, 0.4, h))
-        : mix(uHorizon, uTop * 0.72, smoothstep(0.0, -0.55, h));
-      if (uLightMode < 0.5 && h > 0.02) {
-        float wave1 = sin(d.x * 5.0 + d.z * 3.2 + uTime * 0.14) * cos(d.z * 4.5 - uTime * 0.11);
-        float wave2 = sin(d.x * 8.5 - d.z * 6.0 - uTime * 0.18);
-        float band = smoothstep(0.08, 0.34, h) * smoothstep(0.74, 0.26, h);
-        float aurora = max(0.0, wave1 * 0.65 + wave2 * 0.35) * band;
-        c += vec3(0.08, 0.42, 0.48) * aurora * 0.34;
-        c += vec3(0.32, 0.14, 0.52) * max(0.0, -wave1) * band * 0.24;
-      } else if (uLightMode >= 0.5) {
-        vec3 sunDir = normalize(vec3(0.45, 0.26, -0.85));
-        float sunAmt = max(dot(d, sunDir), 0.0);
-        c += vec3(1.0, 0.86, 0.58) * pow(sunAmt, 16.0) * 0.42;
-      }
-      gl_FragColor = vec4(c, 1.0);
-    }
-  `,
-});
-scene.add(new THREE.Mesh(skyGeo, skyMat));
+const cloudBounce = new THREE.DirectionalLight(0x4b6fa8, 0.65);
+cloudBounce.position.set(0, -32, 8);
+scene.add(cloudBounce);
 
-// Multi-colored 2,000-star cosmic starfield
-const starCount = 2000;
-const starPos = new Float32Array(starCount * 3);
-const starCols = new Float32Array(starCount * 3);
-const palette = [new THREE.Color(0xeef5ff), new THREE.Color(0xffdfa8), new THREE.Color(0x9cecff), new THREE.Color(0xd2b8ff)];
-for (let i = 0; i < starCount; i++) {
-  const th = Math.random() * Math.PI * 2;
-  const ph = Math.acos(2 * Math.random() - 1);
-  const r = 145 + Math.random() * 75;
-  starPos[i * 3] = r * Math.sin(ph) * Math.cos(th);
-  starPos[i * 3 + 1] = r * Math.cos(ph);
-  starPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
-  const sc = palette[i % palette.length];
-  starCols[i * 3] = sc.r;
-  starCols[i * 3 + 1] = sc.g;
-  starCols[i * 3 + 2] = sc.b;
+// ---------- High-Resolution Procedural PBR Textures ----------
+function seededRand(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
 }
-const starGeo = new THREE.BufferGeometry();
-starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
-starGeo.setAttribute("color", new THREE.BufferAttribute(starCols, 3));
-const starMat = new THREE.PointsMaterial({ vertexColors: true, size: 0.78, transparent: true, opacity: 0.9 });
-const starField = new THREE.Points(starGeo, starMat);
-scene.add(starField);
 
-// Drifting 3D sky motes floating around the observatory and islands for tactile parallax
-const moteCount = 320;
-const motePos = new Float32Array(moteCount * 3);
-for (let i = 0; i < moteCount; i++) {
-  const a = Math.random() * Math.PI * 2;
-  const r = 6 + Math.random() * 68;
-  motePos[i * 3] = Math.cos(a) * r;
-  motePos[i * 3 + 1] = -5 + Math.random() * 20;
-  motePos[i * 3 + 2] = Math.sin(a) * r;
-}
-const moteGeo = new THREE.BufferGeometry();
-moteGeo.setAttribute("position", new THREE.BufferAttribute(motePos, 3));
-const moteMat = new THREE.PointsMaterial({ color: 0xffe4a0, size: 0.22, transparent: true, opacity: 0.55 });
-const skyMotes = new THREE.Points(moteGeo, moteMat);
-scene.add(skyMotes);
+function makeTravertineMaps() {
+  const size = 512;
+  const cCol = document.createElement("canvas");
+  const cBump = document.createElement("canvas");
+  cCol.width = cBump.width = size;
+  cCol.height = cBump.height = size;
+  const g = cCol.getContext("2d");
+  const gb = cBump.getContext("2d");
+  const rnd = seededRand(104729);
 
-// Soft radial-gradient volumetric cloud puffs far below the floating islands
-function makeCloudPuffTexture() {
-  const c = document.createElement("canvas");
-  c.width = 128;
-  c.height = 128;
-  const g = c.getContext("2d");
-  const grad = g.createRadialGradient(64, 64, 6, 64, 64, 62);
-  grad.addColorStop(0, "rgba(255,255,255,0.85)");
-  grad.addColorStop(0.5, "rgba(220,235,255,0.38)");
-  grad.addColorStop(1, "rgba(255,255,255,0)");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 128, 128);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-const cloudGroup = new THREE.Group();
-const cloudMat = new THREE.MeshBasicMaterial({
-  map: makeCloudPuffTexture(),
-  color: 0x3b5298,
-  transparent: true,
-  opacity: 0.26,
-  depthWrite: false,
-});
-for (let i = 0; i < 48; i++) {
-  const sz = 16 + Math.random() * 28;
-  const cm = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz), cloudMat);
-  cm.rotation.x = -Math.PI / 2;
-  const a = Math.random() * Math.PI * 2;
-  const rad = 12 + Math.random() * 108;
-  cm.position.set(Math.cos(a) * rad, -10 - Math.random() * 12, Math.sin(a) * rad);
-  cloudGroup.add(cm);
-}
-scene.add(cloudGroup);
+  g.fillStyle = "#d9d4c7";
+  g.fillRect(0, 0, size, size);
+  gb.fillStyle = "#808080";
+  gb.fillRect(0, 0, size, size);
 
-// Grand Central Observatory Platform with Engraved Brass Compass Rose & Astrolabe Rings
-function makeCompassRoseTexture() {
-  const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 512;
-  const g = c.getContext("2d");
-  const gr = g.createRadialGradient(256, 256, 24, 256, 256, 252);
-  gr.addColorStop(0, "#1c2a54");
-  gr.addColorStop(0.75, "#111a38");
-  gr.addColorStop(1, "#0b1126");
-  g.fillStyle = gr;
-  g.fillRect(0, 0, 512, 512);
-  g.strokeStyle = "rgba(255, 212, 122, 0.55)";
-  g.lineWidth = 3;
-  for (const r of [90, 165, 230]) {
-    g.beginPath();
-    g.arc(256, 256, r, 0, Math.PI * 2);
-    g.stroke();
+  // Subtle horizontal travertine veining
+  for (let i = 0; i < 420; i++) {
+    const y = rnd() * size;
+    const h = 1 + rnd() * 5;
+    const v = 195 + Math.floor(rnd() * 38);
+    g.fillStyle = `rgba(${v},${v - 5},${v - 14},0.16)`;
+    g.fillRect(0, y, size, h);
+    const bv = 110 + Math.floor(rnd() * 36);
+    gb.fillStyle = `rgba(${bv},${bv},${bv},0.22)`;
+    gb.fillRect(0, y, size, h);
   }
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    g.strokeStyle = i % 4 === 0 ? "rgba(255, 212, 122, 0.8)" : "rgba(110, 244, 255, 0.3)";
-    g.lineWidth = i % 4 === 0 ? 3 : 1.5;
+
+  // Fine mineral grain speckles
+  for (let i = 0; i < 3600; i++) {
+    const x = rnd() * size;
+    const y = rnd() * size;
+    const r = 0.6 + rnd() * 1.8;
+    const dark = rnd() > 0.5;
+    g.fillStyle = dark ? "rgba(95,88,78,0.09)" : "rgba(255,252,244,0.12)";
+    g.fillRect(x, y, r, r);
+    gb.fillStyle = dark ? "rgba(70,70,70,0.16)" : "rgba(185,185,185,0.14)";
+    gb.fillRect(x, y, r, r);
+  }
+
+  // Dressed ashlar masonry joints
+  const rows = 8;
+  const rowH = size / rows;
+  g.strokeStyle = "rgba(85, 80, 72, 0.24)";
+  g.lineWidth = 2;
+  gb.strokeStyle = "rgba(38, 38, 38, 0.65)";
+  gb.lineWidth = 3;
+  for (let r = 0; r < rows; r++) {
+    const y = r * rowH;
     g.beginPath();
-    g.moveTo(256 + Math.cos(a) * 90, 256 + Math.sin(a) * 90);
-    g.lineTo(256 + Math.cos(a) * 230, 256 + Math.sin(a) * 230);
+    g.moveTo(0, y);
+    g.lineTo(size, y);
     g.stroke();
+    gb.beginPath();
+    gb.moveTo(0, y);
+    gb.lineTo(size, y);
+    gb.stroke();
+    const cols = 4;
+    const offset = (r % 2) * (size / (cols * 2));
+    for (let c = 0; c < cols; c++) {
+      const x = (c * (size / cols) + offset) % size;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x, y + rowH);
+      g.stroke();
+      gb.beginPath();
+      gb.moveTo(x, y);
+      gb.lineTo(x, y + rowH);
+      gb.stroke();
+    }
+  }
+
+  const map = new THREE.CanvasTexture(cCol);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(2, 2);
+  map.anisotropy = maxAniso;
+
+  const bumpMap = new THREE.CanvasTexture(cBump);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.repeat.set(2, 2);
+  bumpMap.anisotropy = maxAniso;
+
+  return { map, bumpMap };
+}
+
+function makeCliffStrataMaps() {
+  const size = 512;
+  const cCol = document.createElement("canvas");
+  const cBump = document.createElement("canvas");
+  cCol.width = cBump.width = size;
+  cCol.height = cBump.height = size;
+  const g = cCol.getContext("2d");
+  const gb = cBump.getContext("2d");
+  const rnd = seededRand(88213);
+
+  const grad = g.createLinearGradient(0, 0, 0, size);
+  grad.addColorStop(0, "#7c946b");
+  grad.addColorStop(0.14, "#b2a896");
+  grad.addColorStop(0.5, "#948d82");
+  grad.addColorStop(1, "#6d6c6e");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, size, size);
+
+  gb.fillStyle = "#808080";
+  gb.fillRect(0, 0, size, size);
+
+  // Horizontal geological rock strata bands
+  for (let i = 0; i < 160; i++) {
+    const y = rnd() * size;
+    const h = 2 + rnd() * 14;
+    const shade = 112 + Math.floor(rnd() * 72);
+    g.fillStyle = `rgba(${shade},${shade - 2},${shade - 6},0.22)`;
+    g.fillRect(0, y, size, h);
+    const bShade = 50 + Math.floor(rnd() * 150);
+    gb.fillStyle = `rgba(${bShade},${bShade},${bShade},0.34)`;
+    gb.fillRect(0, y, size, h);
+  }
+
+  // Deep crevice lines and fractured mineral faces
+  for (let i = 0; i < 240; i++) {
+    const x = rnd() * size;
+    const y = rnd() * size;
+    const len = 18 + rnd() * 75;
+    const ang = (rnd() - 0.5) * 0.45;
+    g.strokeStyle = rnd() > 0.4 ? "rgba(28, 32, 40, 0.34)" : "rgba(175, 178, 184, 0.16)";
+    g.lineWidth = 1 + rnd() * 2.4;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+    g.stroke();
+
+    gb.strokeStyle = rnd() > 0.4 ? "rgba(22, 22, 22, 0.55)" : "rgba(215, 215, 215, 0.32)";
+    gb.lineWidth = 1.5 + rnd() * 2.5;
+    gb.beginPath();
+    gb.moveTo(x, y);
+    gb.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+    gb.stroke();
+  }
+
+  const map = new THREE.CanvasTexture(cCol);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(3, 1.5);
+  map.anisotropy = maxAniso;
+
+  const bumpMap = new THREE.CanvasTexture(cBump);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.repeat.set(3, 1.5);
+  bumpMap.anisotropy = maxAniso;
+
+  return { map, bumpMap };
+}
+
+function makeBrushedMetalBump() {
+  const size = 256;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d");
+  const rnd = seededRand(5150);
+  g.fillStyle = "#808080";
+  g.fillRect(0, 0, size, size);
+  for (let i = 0; i < 900; i++) {
+    const y = rnd() * size;
+    const v = 95 + Math.floor(rnd() * 65);
+    g.fillStyle = `rgba(${v},${v},${v},0.25)`;
+    g.fillRect(0, y, size, 1);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  return tex;
+}
+
+function makeBillowyCloudTexture() {
+  const size = 256;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d");
+  g.clearRect(0, 0, size, size);
+
+  // Multi-lobe painterly cumulus silhouette (lit top crest + softly shaded base)
+  const lobes = [
+    { x: 128, y: 126, r: 72, a: 0.72, top: true },
+    { x: 82, y: 138, r: 54, a: 0.62, top: false },
+    { x: 174, y: 138, r: 52, a: 0.62, top: false },
+    { x: 112, y: 100, r: 48, a: 0.68, top: true },
+    { x: 152, y: 106, r: 44, a: 0.64, top: true },
+    { x: 54, y: 152, r: 38, a: 0.44, top: false },
+    { x: 204, y: 152, r: 36, a: 0.44, top: false },
+  ];
+  for (const lb of lobes) {
+    const grad = g.createRadialGradient(lb.x, lb.y - lb.r * 0.22, lb.r * 0.08, lb.x, lb.y, lb.r);
+    if (lb.top) {
+      grad.addColorStop(0, `rgba(255,255,255,${lb.a})`);
+      grad.addColorStop(0.55, `rgba(232,240,252,${lb.a * 0.55})`);
+      grad.addColorStop(1, "rgba(210,224,244,0)");
+    } else {
+      grad.addColorStop(0, `rgba(218,228,244,${lb.a})`);
+      grad.addColorStop(0.6, `rgba(182,198,224,${lb.a * 0.48})`);
+      grad.addColorStop(1, "rgba(170,190,220,0)");
+    }
+    g.fillStyle = grad;
+    g.beginPath();
+    g.arc(lb.x, lb.y, lb.r, 0, Math.PI * 2);
+    g.fill();
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
+const travertineMaps = makeTravertineMaps();
+const cliffMaps = makeCliffStrataMaps();
+const metalBump = makeBrushedMetalBump();
+const billowCloudTex = makeBillowyCloudTexture();
+
+// ---------- Realistic Physical Sky Dome Shader (Moonlit Night Sky vs Golden-Hour Alpine Sky) ----------
+const skyUniforms = {
+  uTop: { value: new THREE.Color(0x0b1630) },
+  uMid: { value: new THREE.Color(0x182c54) },
+  uHorizon: { value: new THREE.Color(0x314e7a) },
+  uBelow: { value: new THREE.Color(0x142442) },
+  uCelestialDir: { value: new THREE.Vector3(0.45, 0.34, -0.82).normalize() },
+  uTime: { value: 0 },
+  uLightMode: { value: 0 },
+};
+
+const skyGeo = new THREE.SphereGeometry(280, 64, 36);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  fog: false,
+  uniforms: skyUniforms,
+  vertexShader: `
+    varying vec3 vDir;
+    void main() {
+      vDir = normalize(position);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uTop, uMid, uHorizon, uBelow, uCelestialDir;
+    uniform float uTime, uLightMode;
+    varying vec3 vDir;
+
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+    }
+    float noise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+        u.y
+      );
+    }
+    float fbm(vec2 p) {
+      float v = 0.0;
+      float a = 0.5;
+      mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+      for (int i = 0; i < 4; i++) {
+        v += a * noise(p);
+        p = rot * p * 2.04;
+        a *= 0.5;
+      }
+      return v;
+    }
+
+    void main() {
+      vec3 d = normalize(vDir);
+      float h = d.y;
+
+      // Smooth atmospheric vertical gradient (horizon haze -> mid sky -> zenith, cloud-sea glow below)
+      vec3 col;
+      if (h >= 0.0) {
+        vec3 upper = mix(uMid, uTop, smoothstep(0.12, 0.78, h));
+        col = mix(uHorizon, upper, smoothstep(0.0, 0.38, h));
+      } else {
+        col = mix(uHorizon, uBelow, smoothstep(0.0, -0.35, h));
+      }
+
+      // Soft horizon atmospheric mist band
+      float horizonGlow = exp(-abs(h) * 8.5);
+      col = mix(col, uHorizon * 1.12, horizonGlow * 0.42);
+
+      // High-altitude wispy cirrus clouds projected onto sky canopy (above horizon only)
+      if (h > 0.02) {
+        vec2 uv = d.xz / (h + 0.22);
+        vec2 drift = vec2(uTime * 0.0045, uTime * 0.0018);
+        float c1 = fbm(uv * 0.95 + drift);
+        float c2 = fbm(uv * 2.1 - drift * 1.4 + vec2(3.7, 1.9));
+        float cirrus = smoothstep(0.52, 0.82, c1 * 0.68 + c2 * 0.32);
+        float horizonFade = smoothstep(0.02, 0.22, h) * smoothstep(0.95, 0.38, h);
+        vec3 cirrusCol = uLightMode > 0.5 ? vec3(1.0, 0.98, 0.95) : vec3(0.36, 0.5, 0.72);
+        float cAlpha = uLightMode > 0.5 ? 0.34 : 0.22;
+        col = mix(col, cirrusCol, cirrus * horizonFade * cAlpha);
+      }
+
+      // Celestial body: Crisp Sun in Light Mode, Luminous Full Moon in Dark Mode
+      float celDot = max(dot(d, normalize(uCelestialDir)), 0.0);
+      if (uLightMode > 0.5) {
+        // Golden solar atmospheric scattering + bright sun disk
+        col += vec3(1.0, 0.84, 0.58) * pow(celDot, 6.0) * 0.26;
+        col += vec3(1.0, 0.94, 0.80) * pow(celDot, 42.0) * 0.45;
+        float sunDisk = smoothstep(0.9988, 0.9994, celDot);
+        col = mix(col, vec3(1.0, 0.99, 0.94), sunDisk);
+      } else {
+        // Silver-blue lunar atmospheric halo + crisp moon disk with subtle lunar mare texture
+        col += vec3(0.32, 0.48, 0.76) * pow(celDot, 7.0) * 0.28;
+        col += vec3(0.68, 0.80, 0.96) * pow(celDot, 54.0) * 0.38;
+        float moonDisk = smoothstep(0.9990, 0.99945, celDot);
+        if (moonDisk > 0.001) {
+          float mare = fbm(d.xy * 120.0 + d.z * 40.0);
+          vec3 moonCol = mix(vec3(0.84, 0.89, 0.96), vec3(0.99, 0.98, 0.95), smoothstep(0.32, 0.68, mare));
+          col = mix(col, moonCol, moonDisk);
+        }
+      }
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+// ---------- Realistic Upper-Sky Night Stars (ONLY above horizon, fading cleanly into atmospheric haze) ----------
+const starCount = 900;
+const starPos = new Float32Array(starCount * 3);
+const starCols = new Float32Array(starCount * 3);
+const starAlpha = new Float32Array(starCount);
+const starRnd = seededRand(202612);
+const starTints = [
+  new THREE.Color(0xf4f8ff),
+  new THREE.Color(0xdbe8ff),
+  new THREE.Color(0xfff1dc),
+  new THREE.Color(0xcadfff),
+];
+for (let i = 0; i < starCount; i++) {
+  const th = starRnd() * Math.PI * 2;
+  // Upper hemisphere only (altitude 8 deg to 88 deg above horizon)
+  const elev = 0.14 + Math.pow(starRnd(), 0.75) * (Math.PI * 0.48 - 0.14);
+  const r = 235 + starRnd() * 20;
+  starPos[i * 3] = r * Math.cos(elev) * Math.cos(th);
+  starPos[i * 3 + 1] = r * Math.sin(elev);
+  starPos[i * 3 + 2] = r * Math.cos(elev) * Math.sin(th);
+  const sc = starTints[i % starTints.length];
+  const brightness = 0.45 + starRnd() * 0.55;
+  const horizonAtten = clamp((elev - 0.14) / 0.34, 0, 1);
+  starCols[i * 3] = sc.r * brightness * horizonAtten;
+  starCols[i * 3 + 1] = sc.g * brightness * horizonAtten;
+  starCols[i * 3 + 2] = sc.b * brightness * horizonAtten;
+  starAlpha[i] = brightness * horizonAtten;
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+starGeo.setAttribute("color", new THREE.BufferAttribute(starCols, 3));
+const starMat = new THREE.PointsMaterial({
+  vertexColors: true,
+  size: 1.05,
+  sizeAttenuation: true,
+  transparent: true,
+  opacity: 0.78,
+  depthWrite: false,
+  fog: false,
+});
+const starField = new THREE.Points(starGeo, starMat);
+scene.add(starField);
+
+// ---------- Sculpted 3D Lit Cumulus Cloud Clusters & Lower Cloud Sea ----------
+const cloudGroup = new THREE.Group();
+const cloudDeckMat = new THREE.MeshBasicMaterial({
+  map: billowCloudTex,
+  color: 0x3b5685,
+  transparent: true,
+  opacity: 0.34,
+  depthWrite: false,
+});
+const cloudHorizonMat = new THREE.MeshBasicMaterial({
+  map: billowCloudTex,
+  color: 0x4b6a9c,
+  transparent: true,
+  opacity: 0.36,
+  depthWrite: false,
+});
+const cloud3DMat = new THREE.MeshStandardMaterial({
+  color: 0x4e6b9c,
+  emissive: 0x162442,
+  emissiveIntensity: 0.45,
+  roughness: 0.96,
+  metalness: 0.0,
+});
+
+const cloudRnd = seededRand(44921);
+const puffGeo = new THREE.IcosahedronGeometry(1, 2);
+
+// 1. Sculpted 3D lit cumulus banks ringing the sky horizon and drifting below
+for (let i = 0; i < 28; i++) {
+  const bank = new THREE.Group();
+  const a = (i / 28) * Math.PI * 2 + (cloudRnd() - 0.5) * 0.16;
+  const isLower = i % 2 === 0;
+  const rad = isLower ? 38 + cloudRnd() * 65 : 78 + cloudRnd() * 52;
+  const by = isLower ? -11 - cloudRnd() * 9 : -4 + cloudRnd() * 14;
+  bank.position.set(Math.cos(a) * rad, by, Math.sin(a) * rad);
+
+  const puffCount = 4 + Math.floor(cloudRnd() * 4);
+  for (let p = 0; p < puffCount; p++) {
+    const m = new THREE.Mesh(puffGeo, cloud3DMat);
+    const sx = 5.5 + cloudRnd() * 6.5;
+    const sy = 2.8 + cloudRnd() * 3.4;
+    const sz = 4.5 + cloudRnd() * 5.5;
+    m.scale.set(sx, sy, sz);
+    m.position.set(
+      (p - (puffCount - 1) * 0.5) * 5.2 + (cloudRnd() - 0.5) * 2.5,
+      (cloudRnd() - 0.35) * 2.4,
+      (cloudRnd() - 0.5) * 4.5
+    );
+    bank.add(m);
+  }
+  bank.lookAt(0, by, 0);
+  cloudGroup.add(bank);
+}
+
+// 2. Soft lower cloud sea mist layer far beneath the 3D cumulus banks
+for (let i = 0; i < 44; i++) {
+  const w = 42 + cloudRnd() * 52;
+  const h = 30 + cloudRnd() * 36;
+  const cm = new THREE.Mesh(new THREE.PlaneGeometry(w, h), cloudDeckMat);
+  cm.rotation.x = -Math.PI / 2;
+  cm.rotation.z = cloudRnd() * Math.PI * 2;
+  const a = cloudRnd() * Math.PI * 2;
+  const rad = 12 + Math.pow(cloudRnd(), 0.75) * 140;
+  cm.position.set(Math.cos(a) * rad, -16 - cloudRnd() * 12, Math.sin(a) * rad);
+  cloudGroup.add(cm);
+}
+scene.add(cloudGroup);
+
+// ---------- Shared Theme-Responsive Architectural Materials ----------
+const sharedStoneDeckMat = new THREE.MeshStandardMaterial({
+  map: travertineMaps.map,
+  bumpMap: travertineMaps.bumpMap,
+  bumpScale: 0.045,
+  color: 0xbac6dc,
+  roughness: 0.76,
+  metalness: 0.06,
+});
+
+const sharedPlinthMat = new THREE.MeshStandardMaterial({
+  map: travertineMaps.map,
+  bumpMap: travertineMaps.bumpMap,
+  bumpScale: 0.055,
+  color: 0x8e9cb5,
+  roughness: 0.84,
+  metalness: 0.08,
+});
+
+const sharedCliffMat = new THREE.MeshStandardMaterial({
+  map: cliffMaps.map,
+  bumpMap: cliffMaps.bumpMap,
+  bumpScale: 0.16,
+  vertexColors: true,
+  color: 0xc2cde0,
+  roughness: 0.92,
+  metalness: 0.04,
+});
+
+const sharedOfflineCliffMat = new THREE.MeshStandardMaterial({
+  map: cliffMaps.map,
+  bumpMap: cliffMaps.bumpMap,
+  bumpScale: 0.14,
+  vertexColors: true,
+  color: 0x677287,
+  roughness: 0.95,
+  metalness: 0.04,
+});
+
+const sharedRing1BrassMat = new THREE.MeshStandardMaterial({
+  color: 0xd4b06a,
+  bumpMap: metalBump,
+  bumpScale: 0.015,
+  metalness: 0.82,
+  roughness: 0.28,
+});
+
+const sharedRing2SteelMat = new THREE.MeshStandardMaterial({
+  color: 0xa2b6d1,
+  bumpMap: metalBump,
+  bumpScale: 0.015,
+  metalness: 0.78,
+  roughness: 0.3,
+});
+
+const sharedBackingSlateMat = new THREE.MeshStandardMaterial({
+  color: 0x161d2e,
+  roughness: 0.65,
+  metalness: 0.25,
+});
+
+const sharedLanternGlowMat = new THREE.MeshStandardMaterial({
+  color: 0xffe4ad,
+  emissive: 0xffb85c,
+  emissiveIntensity: 1.4,
+  roughness: 0.2,
+  metalness: 0.0,
+});
+
+// ---------- Grand Central Sky Observatory (Carved Marble & Inlaid Brass Deck) ----------
+function makeCompassRoseTexture() {
+  const size = 1024;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d");
+  const cx = size / 2;
+  const cy = size / 2;
+
+  const gr = g.createRadialGradient(cx, cy, 40, cx, cy, 500);
+  gr.addColorStop(0, "#d8d4c8");
+  gr.addColorStop(0.55, "#c2beb2");
+  gr.addColorStop(0.86, "#a6a49d");
+  gr.addColorStop(1, "#858890");
+  g.fillStyle = gr;
+  g.fillRect(0, 0, size, size);
+
+  // Subtle concentric stone rings
+  for (const r of [110, 210, 325, 435, 476]) {
+    g.strokeStyle = r === 476 ? "rgba(182, 138, 62, 0.9)" : "rgba(155, 118, 56, 0.55)";
+    g.lineWidth = r === 476 ? 8 : 3.5;
+    g.beginPath();
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.stroke();
+  }
+
+  // Degree ticks around outer brass inlay
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    const major = i % 9 === 0;
+    const mid = i % 3 === 0;
+    const r0 = major ? 395 : mid ? 415 : 424;
+    g.strokeStyle = major ? "rgba(176, 130, 52, 0.92)" : "rgba(96, 86, 68, 0.45)";
+    g.lineWidth = major ? 4 : 1.8;
+    g.beginPath();
+    g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+    g.lineTo(cx + Math.cos(a) * 435, cy + Math.sin(a) * 435);
+    g.stroke();
+  }
+
+  // 8-point engraved compass star
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+    const len = i % 2 === 0 ? 320 : 225;
+    g.strokeStyle = i % 2 === 0 ? "rgba(176, 130, 52, 0.85)" : "rgba(120, 102, 74, 0.5)";
+    g.lineWidth = i % 2 === 0 ? 5 : 2.5;
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len);
+    g.stroke();
+  }
+
+  // Cardinal markers
+  g.fillStyle = "#5c4218";
+  g.font = "800 44px Georgia, serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("N", cx, cy - 360);
+  g.fillText("S", cx, cy + 360);
+  g.fillText("E", cx + 360, cy);
+  g.fillText("W", cx - 360, cy);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
 const obsGroup = new THREE.Group();
-const obsDisc = new THREE.Mesh(
-  new THREE.CylinderGeometry(4.6, 3.4, 0.85, 40),
-  new THREE.MeshStandardMaterial({ map: makeCompassRoseTexture(), metalness: 0.5, roughness: 0.38 })
-);
-obsDisc.position.y = -1.6;
+const obsDeckMat = new THREE.MeshStandardMaterial({
+  map: makeCompassRoseTexture(),
+  bumpMap: travertineMaps.bumpMap,
+  bumpScale: 0.03,
+  color: 0xc8d2e4,
+  roughness: 0.68,
+  metalness: 0.14,
+});
+const obsDisc = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 4.4, 0.72, 64), obsDeckMat);
+obsDisc.position.y = -1.65;
+obsDisc.receiveShadow = true;
 obsGroup.add(obsDisc);
-const obsRim = new THREE.Mesh(
-  new THREE.TorusGeometry(4.65, 0.09, 14, 64),
-  new THREE.MeshStandardMaterial({ color: 0xffd47a, emissive: 0xffb84d, emissiveIntensity: 0.45, metalness: 0.85, roughness: 0.22 })
-);
+
+const obsLower = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 2.2, 1.85, 48), sharedPlinthMat);
+obsLower.position.y = -2.9;
+obsGroup.add(obsLower);
+
+const obsRim = new THREE.Mesh(new THREE.TorusGeometry(5.22, 0.09, 16, 72), sharedRing1BrassMat);
 obsRim.rotation.x = Math.PI / 2;
-obsRim.position.y = -1.16;
+obsRim.position.y = -1.28;
 obsGroup.add(obsRim);
-const obsAstrolabe1 = new THREE.Mesh(
-  new THREE.TorusGeometry(5.3, 0.04, 10, 64),
-  new THREE.MeshBasicMaterial({ color: 0x6ef4ff, transparent: true, opacity: 0.45 })
-);
-obsAstrolabe1.rotation.x = Math.PI / 2;
-obsAstrolabe1.position.y = -1.32;
-obsGroup.add(obsAstrolabe1);
-const obsAstrolabe2 = new THREE.Mesh(
-  new THREE.TorusGeometry(5.75, 0.03, 10, 64),
-  new THREE.MeshBasicMaterial({ color: 0xffd47a, transparent: true, opacity: 0.3 })
-);
-obsAstrolabe2.rotation.x = Math.PI / 2;
-obsAstrolabe2.position.y = -1.48;
-obsGroup.add(obsAstrolabe2);
-for (let i = 0; i < 4; i++) {
-  const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-  const lantern = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.18, 0),
-    new THREE.MeshBasicMaterial({ color: 0x6ef4ff })
-  );
-  lantern.position.set(Math.cos(a) * 4.5, -0.92, Math.sin(a) * 4.5);
-  obsGroup.add(lantern);
+
+// Classical low parapet pillars + 4 warm architectural lanterns around the observatory rim
+for (let i = 0; i < 12; i++) {
+  const a = (i / 12) * Math.PI * 2;
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.56, 16), sharedPlinthMat);
+  post.position.set(Math.cos(a) * 4.95, -1.02, Math.sin(a) * 4.95);
+  post.castShadow = true;
+  post.receiveShadow = true;
+  obsGroup.add(post);
+
+  if (i % 3 === 0) {
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.08, 16), sharedRing1BrassMat);
+    cap.position.set(Math.cos(a) * 4.95, -0.71, Math.sin(a) * 4.95);
+    obsGroup.add(cap);
+    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), sharedLanternGlowMat);
+    globe.position.set(Math.cos(a) * 4.95, -0.58, Math.sin(a) * 4.95);
+    obsGroup.add(globe);
+  }
 }
 scene.add(obsGroup);
 
@@ -345,31 +802,105 @@ scene.add(islandGroup);
 
 const clickableMeshes = [];
 const islandEntries = [];
+const ringMats = [];
 const texLoader = new THREE.TextureLoader();
 
 function applyThemeToScene() {
   if (isLightMode()) {
-    skyUniforms.uTop.value.set(0x2e6fc8);
-    skyUniforms.uMid.value.set(0x74bcf7);
-    skyUniforms.uHorizon.value.set(0xffe5ba);
+    // Crisp Golden-Hour Alpine Daylight Sky
+    skyUniforms.uTop.value.set(0x1f5bb6);
+    skyUniforms.uMid.value.set(0x63aee8);
+    skyUniforms.uHorizon.value.set(0xdcedfa);
+    skyUniforms.uBelow.value.set(0xb2cfe8);
+    skyUniforms.uCelestialDir.value.set(0.45, 0.34, -0.82).normalize();
     skyUniforms.uLightMode.value = 1;
-    starMat.opacity = 0.08;
-    cloudMat.color.set(0xffffff);
-    cloudMat.opacity = 0.44;
-    moteMat.color.set(0xfff0b5);
-    moteMat.opacity = 0.48;
-    bloomPass.strength = 0.2;
+
+    fog.color.set(0xd2e6f7);
+    fog.density = 0.0028;
+
+    starField.visible = false;
+
+    cloudDeckMat.color.set(0xffffff);
+    cloudDeckMat.opacity = 0.52;
+    cloudHorizonMat.color.set(0xf5f9ff);
+    cloudHorizonMat.opacity = 0.54;
+    cloud3DMat.color.set(0xffffff);
+    cloud3DMat.emissive.set(0xc8def4);
+    cloud3DMat.emissiveIntensity = 0.28;
+
+    hemiLight.color.set(0xbce0ff);
+    hemiLight.groundColor.set(0x9ab8d6);
+    hemiLight.intensity = 1.35;
+
+    keyLight.color.set(0xfff1d6);
+    keyLight.intensity = 2.15;
+    keyLight.position.set(42, 46, -68);
+
+    rimLight.color.set(0xa6d2ff);
+    rimLight.intensity = 0.65;
+    cloudBounce.color.set(0xe4f1ff);
+    cloudBounce.intensity = 1.15;
+
+    sharedStoneDeckMat.color.set(0xf4efe4);
+    sharedPlinthMat.color.set(0xe2dcd0);
+    sharedCliffMat.color.set(0xf0eadf);
+    obsDeckMat.color.set(0xf2ede2);
+    sharedLanternGlowMat.emissiveIntensity = 0.25;
+
+    scene.environmentIntensity = 0.62;
+    bloomPass.strength = 0.12;
+    bloomPass.threshold = 0.96;
+    renderer.toneMappingExposure = 1.04;
+
+    for (const rm of ringMats) rm.opacity = rm.userData.lightOpacity;
   } else {
-    skyUniforms.uTop.value.set(0x040718);
-    skyUniforms.uMid.value.set(0x111c45);
-    skyUniforms.uHorizon.value.set(0x28275a);
+    // Atmospheric Moonlit Midnight Sky (NOT outer space!)
+    skyUniforms.uTop.value.set(0x0b1630);
+    skyUniforms.uMid.value.set(0x182c54);
+    skyUniforms.uHorizon.value.set(0x314e7a);
+    skyUniforms.uBelow.value.set(0x142442);
+    skyUniforms.uCelestialDir.value.set(0.45, 0.34, -0.82).normalize();
     skyUniforms.uLightMode.value = 0;
-    starMat.opacity = 0.9;
-    cloudMat.color.set(0x3b5298);
-    cloudMat.opacity = 0.26;
-    moteMat.color.set(0xffe4a0);
-    moteMat.opacity = 0.55;
-    bloomPass.strength = 0.28;
+
+    fog.color.set(0x22395f);
+    fog.density = 0.0034;
+
+    starField.visible = true;
+    starMat.opacity = 0.78;
+
+    cloudDeckMat.color.set(0x3b5685);
+    cloudDeckMat.opacity = 0.34;
+    cloudHorizonMat.color.set(0x4b6a9c);
+    cloudHorizonMat.opacity = 0.38;
+    cloud3DMat.color.set(0x526fa0);
+    cloud3DMat.emissive.set(0x162647);
+    cloud3DMat.emissiveIntensity = 0.42;
+
+    hemiLight.color.set(0x88b4e8);
+    hemiLight.groundColor.set(0x203254);
+    hemiLight.intensity = 1.12;
+
+    keyLight.color.set(0xd2e4ff);
+    keyLight.intensity = 1.55;
+    keyLight.position.set(42, 46, -68);
+
+    rimLight.color.set(0x7aa8e8);
+    rimLight.intensity = 0.62;
+    cloudBounce.color.set(0x567ab4);
+    cloudBounce.intensity = 0.85;
+
+    sharedStoneDeckMat.color.set(0xc2cee2);
+    sharedPlinthMat.color.set(0x98a6bf);
+    sharedCliffMat.color.set(0xc4d0e4);
+    obsDeckMat.color.set(0xc8d2e4);
+    sharedLanternGlowMat.emissiveIntensity = 1.5;
+
+    scene.environmentIntensity = 0.45;
+    bloomPass.strength = 0.18;
+    bloomPass.threshold = 0.94;
+    renderer.toneMappingExposure = 1.02;
+
+    for (const rm of ringMats) rm.opacity = rm.userData.darkOpacity;
   }
 }
 
@@ -380,25 +911,56 @@ function fmtSize(bytes) {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+// Crisp High-DPI Architectural Nameplate (1024x256)
 function makeLabelTexture(world) {
   const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 148;
+  c.width = 1024;
+  c.height = 256;
   const g = c.getContext("2d");
 
   const isProving = world.ring === 50;
-  g.fillStyle = world.playable ? "rgba(9, 14, 34, 0.88)" : "rgba(24, 28, 42, 0.82)";
-  g.strokeStyle = !world.playable ? "#64748b" : world.disputed ? "#ff6b8b" : isProving ? "#6ef4ff" : world.is_featherweight ? "#ffd47a" : "#6ef4ff";
-  g.lineWidth = 4;
-  roundRect(g, 6, 6, 500, 136, 20);
+  const accent = companyAccentHex(world.ai_company);
+
+  // Frosted slate-glass architectural plaque background
+  const bg = g.createLinearGradient(0, 0, 0, 256);
+  bg.addColorStop(0, world.playable ? "rgba(13, 21, 38, 0.93)" : "rgba(28, 33, 46, 0.88)");
+  bg.addColorStop(1, world.playable ? "rgba(9, 14, 28, 0.96)" : "rgba(20, 24, 34, 0.92)");
+  g.fillStyle = bg;
+  roundRect(g, 12, 12, 1000, 232, 28);
   g.fill();
+
+  // Subtle brass/silver hairline border
+  g.strokeStyle = !world.playable
+    ? "rgba(130, 145, 170, 0.55)"
+    : world.disputed
+    ? "#ff6b8b"
+    : world.ring === 1
+    ? "rgba(224, 186, 112, 0.85)"
+    : "rgba(155, 185, 224, 0.72)";
+  g.lineWidth = 4;
   g.stroke();
 
+  // Left company accent bar
+  g.fillStyle = world.playable ? accent : "#64748b";
+  roundRect(g, 28, 36, 10, 184, 5);
+  g.fill();
+
+  // Live status dot
   const statusCol =
     world.status === "online" ? (world.disputed ? "#ff6b8b" : "#4ef2a6") : world.status === "fading" ? "#ffb85c" : "#8090b0";
   g.fillStyle = statusCol;
   g.beginPath();
-  g.arc(34, 38, 8, 0, Math.PI * 2);
+  g.arc(68, 66, 11, 0, Math.PI * 2);
   g.fill();
 
   const sz = fmtSize(world.initial_download_bytes || world.world_bytes || 0);
@@ -412,61 +974,53 @@ function makeLabelTexture(world) {
     : world.is_curated
     ? `SPOTLIGHT · RING ${world.ring} · ${world.cardinal_label} · ${sz}`
     : `RING ${world.ring} · ${world.cardinal_label} · ${sz} · ${eng}`;
-  g.fillStyle = world.playable ? (isProving ? "#6ef4ff" : "#ffd47a") : "#9aa8c7";
-  g.font = "700 19px system-ui, -apple-system, sans-serif";
-  g.fillText(topMeta, 52, 45);
+  g.fillStyle = world.playable ? (isProving ? "#8cd8ff" : "#e5c37a") : "#9aa8c7";
+  g.font = "700 32px system-ui, -apple-system, sans-serif";
+  g.fillText(topMeta, 96, 76);
 
-  g.fillStyle = "#ffffff";
-  g.font = "800 32px system-ui, -apple-system, sans-serif";
+  g.fillStyle = "#f8fbff";
+  g.font = "800 58px system-ui, -apple-system, sans-serif";
   const title = world.title.length > 26 ? world.title.slice(0, 25) + "..." : world.title;
-  g.fillText(title, 26, 88);
+  g.fillText(title, 58, 150);
 
-  g.fillStyle = "#9fd8ff";
-  g.font = "600 21px system-ui, -apple-system, sans-serif";
+  g.fillStyle = "#adc8e8";
+  g.font = "600 36px system-ui, -apple-system, sans-serif";
   const prov = `${world.ai_company} · ${world.model_name} (${world.thinking_level})`;
-  g.fillText(prov.length > 42 ? prov.slice(0, 41) + "..." : prov, 26, 122);
+  g.fillText(prov.length > 44 ? prov.slice(0, 43) + "..." : prov, 58, 208);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
   return tex;
-}
-
-function roundRect(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
 }
 
 function buildRingGuides(rings) {
   while (ringGroup.children.length) ringGroup.remove(ringGroup.children[0]);
+  ringMats.length = 0;
 
   for (const r of rings) {
     const isOff = r.ring === 99;
     const isProv = r.ring === 50;
-    const col = r.ring === 1 ? 0xffd47a : r.ring === 2 ? 0x6ef4ff : isProv ? 0x3ec8e8 : isOff ? 0x5c6b8c : 0x8b9be0;
+    const col = r.ring === 1 ? 0xd8b46e : r.ring === 2 ? 0x8eaed4 : isProv ? 0x6ea6c9 : isOff ? 0x5c6b8c : 0x8b9be0;
+    const darkOp = isOff ? 0.14 : isProv ? 0.2 : r.ring === 1 ? 0.34 : 0.2;
+    const lightOp = isOff ? 0.18 : isProv ? 0.24 : r.ring === 1 ? 0.42 : 0.24;
+    const mat = new THREE.MeshBasicMaterial({
+      color: col,
+      transparent: true,
+      opacity: isLightMode() ? lightOp : darkOp,
+      depthWrite: false,
+    });
+    mat.userData.darkOpacity = darkOp;
+    mat.userData.lightOpacity = lightOp;
+    ringMats.push(mat);
+
     const torus = new THREE.Mesh(
-      new THREE.TorusGeometry(r.radius, r.ring === 1 ? 0.085 : 0.055, 10, 96),
-      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: isOff ? 0.22 : isProv ? 0.28 : r.ring === 1 ? 0.55 : 0.3 })
+      new THREE.TorusGeometry(r.radius, r.ring === 1 ? 0.065 : 0.045, 12, 128),
+      mat
     );
     torus.rotation.x = Math.PI / 2;
-    torus.position.y = -1.6;
+    torus.position.y = -1.62;
     ringGroup.add(torus);
-  }
-
-  // Subtle N / E / S / W radial sky spokes
-  const maxR = Math.max(60, ...rings.map((r) => r.radius));
-  const spokeMat = new THREE.LineBasicMaterial({ color: 0x7694cc, transparent: true, opacity: 0.22 });
-  for (const deg of [0, 90, 180, 270]) {
-    const rad = (deg * Math.PI) / 180;
-    const pts = [
-      new THREE.Vector3(Math.sin(rad) * 4.5, -1.58, -Math.cos(rad) * 4.5),
-      new THREE.Vector3(Math.sin(rad) * maxR, -1.58, -Math.cos(rad) * maxR),
-    ];
-    ringGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), spokeMat));
   }
 }
 
@@ -474,37 +1028,42 @@ let playBtnTexCache = null;
 function getPlayButtonTexture() {
   if (playBtnTexCache) return playBtnTexCache;
   const c = document.createElement("canvas");
-  c.width = 320;
-  c.height = 96;
+  c.width = 512;
+  c.height = 136;
   const g = c.getContext("2d");
-  const grad = g.createLinearGradient(0, 0, 320, 96);
-  grad.addColorStop(0, "#ffd47a");
-  grad.addColorStop(1, "#6ef4ff");
+
+  const grad = g.createLinearGradient(0, 0, 512, 136);
+  grad.addColorStop(0, "#f5cc7a");
+  grad.addColorStop(1, "#e2a84b");
   g.fillStyle = grad;
-  roundRect(g, 6, 6, 308, 84, 42);
+  roundRect(g, 10, 10, 492, 116, 58);
   g.fill();
-  g.strokeStyle = "#ffffff";
+
+  g.strokeStyle = "rgba(255, 252, 240, 0.92)";
   g.lineWidth = 4;
   g.stroke();
-  g.fillStyle = "#071022";
-  g.font = "900 36px system-ui, -apple-system, sans-serif";
+
+  g.fillStyle = "#101828";
+  g.font = "900 50px system-ui, -apple-system, sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText("\u25B6  PLAY NOW", 160, 50);
+  g.fillText("\u25B6  PLAY NOW", 256, 70);
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
   playBtnTexCache = tex;
   return tex;
 }
 
-function makeCraggyIslandGeometry(seed = 1) {
-  const geo = new THREE.ConeGeometry(3.4, 4.4, 14, 5);
-  geo.rotateX(Math.PI);
+// High-resolution organically sculpted multi-strata floating cliff monolith (36x14 smooth strata)
+function makeSculptedCliffGeometry(seed = 1) {
+  const geo = new THREE.CylinderGeometry(3.52, 0.42, 4.9, 36, 14, false);
   const pos = geo.attributes.position;
   const cols = new Float32Array(pos.count * 3);
-  const topCol = new THREE.Color(0x3a4d84);
-  const midCol = new THREE.Color(0x283660);
-  const tipCol = new THREE.Color(0x182342);
+  const topCol = new THREE.Color(0xe5e0d4);
+  const midCol = new THREE.Color(0xc4beb2);
+  const tipCol = new THREE.Color(0x908c84);
   const tmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -512,20 +1071,35 @@ function makeCraggyIslandGeometry(seed = 1) {
     let y = pos.getY(i);
     let z = pos.getZ(i);
     const r = Math.hypot(x, z);
-    if (r > 0.15) {
+    const hNorm = clamp((y + 2.45) / 4.9, 0, 1);
+
+    if (r > 0.1) {
       const ang = Math.atan2(z, x);
-      const n =
-        0.16 * Math.sin(ang * 3 + seed * 1.7 + y * 0.9) +
-        0.11 * Math.cos(ang * 5 - seed * 2.3 + y * 1.4) +
-        0.07 * Math.sin(y * 2.4 + seed);
-      const scale = 1 + n;
-      x *= scale;
-      z *= scale;
-      if (y < 1.8) y += n * 0.45;
+      // Organic geological ledges + terraced cliff profile
+      const profile = Math.pow(hNorm, 0.62);
+      const strata = 0.065 * Math.sin(hNorm * Math.PI * 6.0 + seed * 0.7);
+      const ridge =
+        0.13 * Math.sin(ang * 3 + seed * 1.9 + hNorm * 2.1) +
+        0.09 * Math.cos(ang * 5 - seed * 2.7 + hNorm * 3.4) +
+        0.05 * Math.sin(ang * 8 + seed * 1.1);
+      const edgeTaper = smoothstepJS(0.05, 0.96, hNorm) * (1 - smoothstepJS(0.92, 1.0, hNorm) * 0.65);
+      const scale = (0.35 + 0.68 * profile) * (1 + (ridge + strata) * edgeTaper);
+      const baseR = 3.52 * hNorm + 0.42 * (1 - hNorm);
+      const targetR = Math.max(0.28, baseR * scale);
+      const ratio = targetR / r;
+      x *= ratio;
+      z *= ratio;
+      if (hNorm < 0.92) y += ridge * 0.28;
     }
     pos.setXYZ(i, x, y, z);
-    const hNorm = clamp((y + 2.2) / 4.4, 0, 1);
-    tmp.copy(tipCol).lerp(midCol, clamp(hNorm * 1.6, 0, 1)).lerp(topCol, clamp((hNorm - 0.5) * 2, 0, 1));
+
+    // Subtle vertex ambient occlusion under the terrace overhang and toward the tapered base
+    const overhangAO = 1.0 - smoothstepJS(0.84, 1.0, hNorm) * 0.22;
+    tmp
+      .copy(tipCol)
+      .lerp(midCol, clamp(hNorm * 1.5, 0, 1))
+      .lerp(topCol, clamp((hNorm - 0.55) * 2.2, 0, 1))
+      .multiplyScalar(overhangAO);
     cols[i * 3] = tmp.r;
     cols[i * 3 + 1] = tmp.g;
     cols[i * 3 + 2] = tmp.b;
@@ -535,119 +1109,132 @@ function makeCraggyIslandGeometry(seed = 1) {
   return geo;
 }
 
+function smoothstepJS(edge0, edge1, x) {
+  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
 function createSkyIsland(world, index = 0) {
   const g = new THREE.Group();
-  const baseY = world.ring === 1 ? 0.15 : world.ring === 2 ? 0.55 : 0.9;
+  const baseY = world.ring === 1 ? 0.0 : world.ring === 2 ? 0.55 : 0.9;
   g.position.set(world.x, baseY, world.z);
   g.lookAt(0, baseY, 0);
 
   const scale = world.ring === 1 ? 1.08 : world.ring === 2 ? 1.0 : 0.94;
   g.scale.setScalar(scale);
 
-  // 1. Sculpted craggy floating rock island underside
-  const rockGeo = makeCraggyIslandGeometry(index + 1);
-  const rockMat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    color: world.playable ? 0xffffff : 0x5c6680,
-    emissive: world.playable ? 0x0d1632 : 0x04060d,
-    emissiveIntensity: 0.45,
-    roughness: 0.82,
-    metalness: 0.18,
-    flatShading: true,
-  });
-  const rock = new THREE.Mesh(rockGeo, rockMat);
-  rock.position.y = -2.3;
+  // 1. High-resolution sculpted stratified cliff underside
+  const rockGeo = makeSculptedCliffGeometry(index + 1);
+  const rock = new THREE.Mesh(rockGeo, world.playable ? sharedCliffMat : sharedOfflineCliffMat);
+  rock.position.y = -2.85;
+  rock.receiveShadow = true;
   g.add(rock);
 
-  // Sculpted upper terrace deck + glowing trim ledge
-  const deckGeo = new THREE.CylinderGeometry(3.55, 3.25, 0.38, 12);
-  const deckMat = new THREE.MeshStandardMaterial({
-    color: world.playable ? 0x263a70 : 0x1f263a,
-    emissive: world.playable ? 0x0e1f48 : 0x050812,
-    emissiveIntensity: 0.38,
-    roughness: 0.42,
-    metalness: 0.48,
-    flatShading: true,
-  });
-  const deck = new THREE.Mesh(deckGeo, deckMat);
-  deck.position.y = -0.18;
-  g.add(deck);
+  // 2. Stepped Architectural Carved Travertine Plaza Terrace (two-tier plinth + inlaid deck)
+  const lowerPlinth = new THREE.Mesh(new THREE.CylinderGeometry(3.86, 3.48, 0.36, 48), sharedPlinthMat);
+  lowerPlinth.position.y = -0.36;
+  lowerPlinth.receiveShadow = true;
+  g.add(lowerPlinth);
 
-  // Orbiting miniature satellite rocklets around the floating island
-  const rocklets = [];
-  const rockletMat = new THREE.MeshStandardMaterial({
-    color: world.playable ? 0x455890 : 0x2a3145,
-    roughness: 0.85,
-    metalness: 0.15,
-    flatShading: true,
-  });
-  for (let i = 0; i < 3; i++) {
-    const rMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32 + (i % 2) * 0.14, 0), rockletMat);
-    const orbitR = 4.2 + i * 0.55;
-    const ang = (i / 3) * Math.PI * 2 + index;
-    rMesh.position.set(Math.cos(ang) * orbitR, -1.6 - i * 0.45, Math.sin(ang) * orbitR);
-    g.add(rMesh);
-    rocklets.push({ mesh: rMesh, orbitR, baseAng: ang, y: rMesh.position.y, speed: 0.25 + i * 0.08 });
-  }
+  const upperDeck = new THREE.Mesh(new THREE.CylinderGeometry(3.72, 3.8, 0.22, 48), sharedStoneDeckMat);
+  upperDeck.position.y = -0.08;
+  upperDeck.receiveShadow = true;
+  g.add(upperDeck);
 
-  // Glowing crystal shards beneath the floating island (company-tinted accent)
+  // Refined brushed metallic deck perimeter trim ring
   const isProving = world.ring === 50;
   const coCol = companyAccentInt(world.ai_company);
-  const crystalCol = !world.playable ? 0x485670 : isProving ? 0x3ec8e8 : coCol;
-  const crysMat = new THREE.MeshBasicMaterial({ color: crystalCol, transparent: true, opacity: world.playable ? (isProving ? 0.5 : 0.9) : 0.35 });
-  for (let i = 0; i < 5; i++) {
-    const ca = (i / 5) * Math.PI * 2 + 0.3;
-    const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), crysMat);
-    shard.scale.set(0.62, 1.95, 0.62);
-    shard.position.set(Math.cos(ca) * 1.55, -2.65 - (i % 2) * 0.55, Math.sin(ca) * 1.55);
-    g.add(shard);
-  }
+  const frameMetalMat = !world.playable
+    ? sharedOfflineCliffMat
+    : world.ring === 1
+    ? sharedRing1BrassMat
+    : sharedRing2SteelMat;
 
-  // Orbiting glowing halo ring around island deck
-  const haloCol = !world.playable ? 0x52607d : world.disputed ? 0xff6b8b : isProving ? 0x3ec8e8 : world.ring === 1 ? 0xffd47a : coCol;
-  const haloMat = new THREE.MeshBasicMaterial({ color: haloCol, transparent: true, opacity: world.playable ? (isProving ? 0.45 : 0.85) : 0.25 });
-  const halo = new THREE.Mesh(new THREE.TorusGeometry(3.82, 0.065, 10, 48), haloMat);
-  halo.rotation.x = Math.PI / 2;
-  halo.position.y = -0.04;
-  g.add(halo);
+  const trimRing = new THREE.Mesh(new THREE.TorusGeometry(3.75, 0.045, 16, 64), frameMetalMat);
+  trimRing.rotation.x = Math.PI / 2;
+  trimRing.position.y = 0.02;
+  g.add(trimRing);
 
-  // Subtle vertical sky beacon rising behind Ring 1 islands for depth hierarchy
-  if (world.playable && world.ring === 1) {
-    const beamMat = new THREE.MeshBasicMaterial({
-      color: coCol,
-      transparent: true,
-      opacity: 0.08,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 1.4, 24, 12, 1, true), beamMat);
-    beam.position.set(0, 12.5, -0.9);
-    g.add(beam);
-  }
-
-  // 2. Ornate Sculpted Widescreen 16:9 Portal Archway with glowing crystal corner finials
-  const frameMat = new THREE.MeshStandardMaterial({
-    color: !world.playable ? 0x444e66 : isProving ? 0x3888a8 : world.ring === 1 ? 0xe0b254 : 0x5cc4e8,
-    emissive: world.playable ? (world.ring === 1 ? 0x362408 : 0x0a2538) : 0x000000,
-    emissiveIntensity: 0.35,
-    metalness: 0.82,
-    roughness: 0.22,
+  // Subtle hover accent ring (softly illuminates on pointer hover without bobbing the island)
+  const accentMat = new THREE.MeshBasicMaterial({
+    color: !world.playable ? 0x64748b : world.disputed ? 0xff6b8b : isProving ? 0x64c8e8 : coCol,
+    transparent: true,
+    opacity: world.playable ? 0.52 : 0.18,
   });
-  const frameOuter = new THREE.Mesh(new THREE.BoxGeometry(6.42, 3.82, 0.24), frameMat);
-  frameOuter.position.set(0, 2.28, 0);
-  g.add(frameOuter);
+  const accentRing = new THREE.Mesh(new THREE.TorusGeometry(3.83, 0.024, 10, 64), accentMat);
+  accentRing.rotation.x = Math.PI / 2;
+  accentRing.position.y = 0.04;
+  g.add(accentRing);
 
-  const finialMat = new THREE.MeshBasicMaterial({ color: world.playable ? coCol : 0x52607d });
-  for (const [fx, fy] of [[-3.22, 4.18], [3.22, 4.18], [-3.22, 0.38], [3.22, 0.38]]) {
-    const fin = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), finialMat);
-    fin.position.set(fx, fy, 0.14);
-    g.add(fin);
+  // Two warm architectural terrace lanterns flanking the gallery walkway
+  for (const lx of [-2.85, 2.85]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.42, 16), sharedPlinthMat);
+    post.position.set(lx, 0.24, 1.35);
+    post.castShadow = true;
+    g.add(post);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.06, 16), frameMetalMat);
+    cap.position.set(lx, 0.47, 1.35);
+    g.add(cap);
+    if (world.playable) {
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), sharedLanternGlowMat);
+      bulb.position.set(lx, 0.56, 1.35);
+      g.add(bulb);
+    }
   }
 
+  // 3. Architectural Gallery Portal Archway (carved stone pedestals + beveled metallic frame + crown cornice)
+  // Two solid carved stone pedestals anchoring the portal onto the plaza deck
+  for (const px of [-2.45, 2.45]) {
+    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.56, 0.68), sharedPlinthMat);
+    ped.position.set(px, 0.28, 0);
+    ped.castShadow = true;
+    ped.receiveShadow = true;
+    g.add(ped);
+  }
+
+  // Structural dark backing panel (front at z = +0.08, back at z = -0.08)
+  const backPanel = new THREE.Mesh(new THREE.BoxGeometry(6.22, 3.6, 0.16), sharedBackingSlateMat);
+  backPanel.position.set(0, 2.38, 0);
+  backPanel.castShadow = true;
+  g.add(backPanel);
+
+  // Four distinct beveled architectural frame rails (top lintel, bottom sill, left & right pilasters)
+  const topLintel = new THREE.Mesh(new THREE.BoxGeometry(6.62, 0.26, 0.34), frameMetalMat);
+  topLintel.position.set(0, 4.24, 0);
+  topLintel.castShadow = true;
+  g.add(topLintel);
+
+  const crownCornice = new THREE.Mesh(new THREE.BoxGeometry(6.92, 0.14, 0.44), frameMetalMat);
+  crownCornice.position.set(0, 4.42, 0);
+  crownCornice.castShadow = true;
+  g.add(crownCornice);
+
+  const bottomSill = new THREE.Mesh(new THREE.BoxGeometry(6.68, 0.26, 0.4), frameMetalMat);
+  bottomSill.position.set(0, 0.54, 0);
+  bottomSill.castShadow = true;
+  g.add(bottomSill);
+
+  for (const sx of [-3.18, 3.18]) {
+    const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.68, 0.32), frameMetalMat);
+    pilaster.position.set(sx, 2.38, 0);
+    pilaster.castShadow = true;
+    g.add(pilaster);
+  }
+
+  // Sleek recessed company-accent strip inlaid along the front of the bottom sill
+  const sillStrip = new THREE.Mesh(
+    new THREE.BoxGeometry(5.96, 0.055, 0.04),
+    accentMat
+  );
+  sillStrip.position.set(0, 0.54, 0.205);
+  g.add(sillStrip);
+
+  // Razor-sharp 16:9 live gameplay window (front z = +0.13, back z = -0.13: clean 0.05 clearance from backPanel)
   const prevMat = new THREE.MeshBasicMaterial({
     color: world.playable ? 0xffffff : 0x7685a3,
     transparent: !world.playable,
     opacity: world.playable ? 1.0 : 0.55,
+    toneMapped: false,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
@@ -656,62 +1243,63 @@ function createSkyIsland(world, index = 0) {
   const portalImgUrl = heroShot ? heroShot.url : world.preview_endpoint;
   texLoader.load(portalImgUrl, (tex) => {
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    tex.anisotropy = maxAniso;
     prevMat.map = tex;
     prevMat.needsUpdate = true;
   });
 
   const prevPlane = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 3.38), prevMat);
-  prevPlane.position.set(0, 2.28, 0.2);
+  prevPlane.position.set(0, 2.38, 0.13);
   prevPlane.userData.world = world;
   g.add(prevPlane);
 
   const prevBack = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 3.38), prevMat);
-  prevBack.position.set(0, 2.28, -0.2);
+  prevBack.position.set(0, 2.38, -0.13);
   prevBack.rotation.y = Math.PI;
   prevBack.userData.world = world;
   g.add(prevBack);
 
-  // 3. Crisp floating nameplate banner above portal
+  // 4. Crisp High-DPI Architectural Nameplate above cornice
   const labelTex = makeLabelTexture(world);
   const labelPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.8, 1.68),
-    new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, side: THREE.DoubleSide })
+    new THREE.PlaneGeometry(5.85, 1.46),
+    new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, side: THREE.DoubleSide, toneMapped: false })
   );
-  labelPlane.position.set(0, 5.18, 0.1);
+  labelPlane.position.set(0, 5.42, 0.08);
   labelPlane.userData.world = world;
   g.add(labelPlane);
 
-  // 4. Direct 1-click 3D "PLAY NOW" badge floating right in front of the island deck
+  // 5. Direct 1-click 3D "PLAY NOW" badge mounted cleanly on the front terrace ledge
   let playBtnMesh = null;
   if (world.playable) {
     playBtnMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.65, 0.8),
-      new THREE.MeshBasicMaterial({ map: getPlayButtonTexture(), transparent: true, side: THREE.DoubleSide })
+      new THREE.PlaneGeometry(2.55, 0.68),
+      new THREE.MeshBasicMaterial({ map: getPlayButtonTexture(), transparent: true, side: THREE.DoubleSide, toneMapped: false })
     );
-    playBtnMesh.position.set(0, 0.15, 1.45);
+    playBtnMesh.position.set(0, 0.24, 1.72);
+    playBtnMesh.rotation.x = -0.12;
     playBtnMesh.userData.world = world;
     playBtnMesh.userData.action = "play";
     g.add(playBtnMesh);
     clickableMeshes.push(playBtnMesh);
   }
 
-  // Make rock and frame clickable too
-  frameOuter.userData.world = world;
+  // Clickable hit targets
+  backPanel.userData.world = world;
+  topLintel.userData.world = world;
+  bottomSill.userData.world = world;
   rock.userData.world = world;
-  clickableMeshes.push(prevPlane, prevBack, frameOuter, labelPlane, rock);
+  upperDeck.userData.world = world;
+  clickableMeshes.push(prevPlane, prevBack, backPanel, topLintel, bottomSill, labelPlane, rock, upperDeck);
 
   islandGroup.add(g);
   islandEntries.push({
     world,
     group: g,
-    halo,
-    haloMat,
-    rocklets,
+    accentMat,
     playBtnMesh,
     baseY,
-    hoverLift: 0,
-    phase: Math.random() * Math.PI * 2,
+    baseAccentOpacity: world.playable ? 0.52 : 0.18,
   });
 }
 
@@ -745,11 +1333,10 @@ function populatePlaza(data) {
   if (deep) {
     focusWorld(deep, true);
   } else {
-    // Pick a random 360-degree compass heading (jittered slightly near a random online island so first frame is immediately vivid!)
     const online = data.worlds.filter((w) => w.playable);
     if (online.length > 0) {
       const pick = online[Math.floor(Math.random() * online.length)];
-      const jitter = (Math.random() - 0.5) * 28; // random view angle showing island + neighboring horizon
+      const jitter = (Math.random() - 0.5) * 28;
       const deg = (pick.angle_deg + jitter + 360) % 360;
       state.yaw = state.targetYaw = (-deg * Math.PI) / 180;
     } else {
@@ -759,7 +1346,6 @@ function populatePlaza(data) {
 }
 
 function angleDegToYaw(angleDeg) {
-  // Convention: angle_deg=0 -> North (-Z, yaw=0), 90 -> East (+X, yaw=-PI/2), 180 -> South (+Z, yaw=-PI), 270 -> West (-X, yaw=-3PI/2)
   return (-angleDeg * Math.PI) / 180;
 }
 
@@ -1125,7 +1711,7 @@ if (companyFilterBar) {
       for (const item of islandEntries) {
         const match = activeCompanyFilter === "all" || item.world.ai_company === activeCompanyFilter;
         item.group.scale.setScalar(match ? (item.world.ring === 1 ? 1.08 : 1.0) : 0.72);
-        if (item.haloMat) item.haloMat.opacity = match ? 0.9 : 0.16;
+        item.baseAccentOpacity = match ? (item.world.playable ? 0.56 : 0.18) : 0.12;
       }
       if (activeCompanyFilter !== "all" && plaza) {
         const firstMatch = plaza.worlds.find((w) => w.ai_company === activeCompanyFilter && w.playable);
@@ -1246,7 +1832,7 @@ window.addEventListener("pointermove", (e) => {
     canvas.style.cursor = "pointer";
     if (hit.action === "play") {
       hoveredPlayMesh = hit.object;
-      hoveredPlayMesh.scale.setScalar(1.12);
+      hoveredPlayMesh.scale.setScalar(1.1);
       hoverTip.innerHTML = `<strong>\u25B6 Dive Into ${escapeHtml(hovered.title)}</strong>Click to launch immediately`;
     } else {
       hoverTip.innerHTML = `<strong>${escapeHtml(hovered.title)}</strong>${fmtSize(hovered.initial_download_bytes || hovered.world_bytes || 0)} · ${escapeHtml(hovered.ai_company)} ${escapeHtml(hovered.model_name)} · Click to inspect · Double-click to dive in`;
@@ -1353,34 +1939,31 @@ function drawRadar() {
   const sc = (W * 0.43) / maxR;
 
   radarCtx.clearRect(0, 0, W, H);
-  radarCtx.fillStyle = isLightMode() ? "rgba(232,242,255,0.9)" : "rgba(6,10,24,0.92)";
+  radarCtx.fillStyle = isLightMode() ? "rgba(232,242,255,0.9)" : "rgba(10,18,36,0.92)";
   radarCtx.fillRect(0, 0, W, H);
 
-  // Rings
   for (const r of plaza.rings) {
     radarCtx.strokeStyle =
       r.ring === 1
-        ? "rgba(255,212,122,0.55)"
+        ? "rgba(224,186,112,0.58)"
         : r.ring === 99
         ? "rgba(122,136,168,0.35)"
-        : "rgba(110,244,255,0.28)";
+        : "rgba(142,174,212,0.3)";
     radarCtx.lineWidth = r.ring === 1 ? 1.5 : 1;
     radarCtx.beginPath();
     radarCtx.arc(cx, cy, r.radius * sc, 0, Math.PI * 2);
     radarCtx.stroke();
   }
 
-  // Camera view cone
   const headingRad = -state.yaw - Math.PI / 2;
   const halfFov = ((camera.fov * Math.PI) / 180) * 0.55;
-  radarCtx.fillStyle = "rgba(110,244,255,0.18)";
+  radarCtx.fillStyle = isLightMode() ? "rgba(11,126,168,0.16)" : "rgba(142,188,236,0.18)";
   radarCtx.beginPath();
   radarCtx.moveTo(cx, cy);
   radarCtx.arc(cx, cy, W * 0.44, headingRad - halfFov, headingRad + halfFov);
   radarCtx.closePath();
   radarCtx.fill();
 
-  // Cardinal labels
   radarCtx.fillStyle = isLightMode() ? "#33476e" : "#9eb0d6";
   radarCtx.font = "700 10px system-ui";
   radarCtx.textAlign = "center";
@@ -1389,7 +1972,6 @@ function drawRadar() {
   radarCtx.fillText("E", W - 8, cy + 3);
   radarCtx.fillText("W", 9, cy + 3);
 
-  // Update live heading readout & active N/E/S/W compass dock button
   const degNow = Math.round((((-state.yaw * 180) / Math.PI) % 360 + 360) % 360);
   const dirs16 = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
   if (radarHeadingEl) {
@@ -1401,7 +1983,6 @@ function drawRadar() {
     btn.classList.toggle("active", diff < 28);
   });
 
-  // Island blips (color-coded by AI company)
   for (const w of plaza.worlds) {
     const px = cx + w.x * sc;
     const py = cy + w.z * sc;
@@ -1420,14 +2001,13 @@ function drawRadar() {
     radarCtx.arc(px, py, isSel ? 5.8 : 4.1, 0, Math.PI * 2);
     radarCtx.fill();
     if (isSel) {
-      radarCtx.strokeStyle = "#ffffff";
+      radarCtx.strokeStyle = isLightMode() ? "#0f1c38" : "#ffffff";
       radarCtx.lineWidth = 1.6;
       radarCtx.stroke();
     }
   }
   radarCtx.globalAlpha = 1.0;
-  // Center observatory dot
-  radarCtx.fillStyle = "#ffffff";
+  radarCtx.fillStyle = isLightMode() ? "#0f1c38" : "#ffffff";
   radarCtx.beginPath();
   radarCtx.arc(cx, cy, 2.8, 0, Math.PI * 2);
   radarCtx.fill();
@@ -1491,7 +2071,7 @@ async function refreshPlaza(resetCamera = true) {
 
 refreshPlaza(true);
 
-// Animation loop
+// Animation loop (rock-steady islands, gentle atmospheric cloud drift only)
 const clock = new THREE.Clock();
 let totalElapsed = 0;
 function animate() {
@@ -1535,33 +2115,20 @@ function animate() {
   camera.rotation.x = state.pitch;
 
   // Smooth cinematic arrival glide into the Central Observatory on load
-  if (arrivalElapsed < 1.35) {
+  if (arrivalElapsed < 1.2) {
     arrivalElapsed += dt;
-    const ap = easeInOutCubic(clamp(arrivalElapsed / 1.35, 0, 1));
-    camera.position.y = 6.2 + (2.6 - 6.2) * ap;
+    const ap = easeInOutCubic(clamp(arrivalElapsed / 1.2, 0, 1));
+    camera.position.y = 5.4 + (2.55 - 5.4) * ap;
   }
 
   skyUniforms.uTime.value = t;
-  obsAstrolabe1.rotation.z = t * 0.14;
-  obsAstrolabe2.rotation.z = -t * 0.09;
-  skyMotes.rotation.y = t * 0.012;
-  cloudGroup.rotation.y = t * 0.004;
+  cloudGroup.rotation.y = t * 0.0022;
 
-  // Gentle floating bob + hover elevation + orbiting satellite rocklets on sky islands
+  // Keep islands completely steady (zero vertical bobbing); smoothly accent hovered island trim only
   for (const item of islandEntries) {
-    const targetLift = hoveredWorldSlug === item.world.slug ? 0.55 : 0;
-    item.hoverLift = expDamp(item.hoverLift || 0, targetLift, 9, dt);
-    item.group.position.y = item.baseY + item.hoverLift + Math.sin(t * 1.15 + item.phase) * 0.24;
-    item.halo.rotation.z = t * 0.35;
-    if (item.rocklets) {
-      for (const rk of item.rocklets) {
-        const a = rk.baseAng + t * rk.speed;
-        rk.mesh.position.set(Math.cos(a) * rk.orbitR, rk.y + Math.sin(t * 1.4 + rk.baseAng) * 0.18, Math.sin(a) * rk.orbitR);
-        rk.mesh.rotation.y = t * 0.6;
-      }
-    }
+    const targetOp = hoveredWorldSlug === item.world.slug ? 0.96 : item.baseAccentOpacity;
+    item.accentMat.opacity = expDamp(item.accentMat.opacity, targetOp, 10, dt);
   }
-  starField.rotation.y = t * 0.004;
 
   composer.render();
   drawRadar();
