@@ -1,0 +1,2700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="theme-color" content="#080c1a" />
+<title>OUROBOROS — Infinite Scale Evolution</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js"}}</script>
+<style>
+:root{
+  --ink:#f6f0e4;
+  --muted:rgba(246,240,228,.62);
+  --gold:#f0c978;
+  --gold-soft:rgba(240,201,120,.28);
+  --teal:#68dfd1;
+  --coral:#f08476;
+  --glass:rgba(10,15,28,.56);
+  --glass-strong:rgba(10,14,26,.84);
+  --line:rgba(246,232,198,.16);
+}
+*{box-sizing:border-box}
+html,body{
+  margin:0;width:100%;height:100%;overflow:hidden;
+  background:#070b18;color:var(--ink);
+  font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;
+  -webkit-user-select:none;user-select:none;
+  overscroll-behavior:none;touch-action:none;
+}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:1.5px solid var(--gold);outline-offset:3px}
+.hidden{display:none!important}
+
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1;cursor:crosshair}
+#svgLayer{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:2;pointer-events:none;overflow:hidden}
+#vignette{
+  position:fixed;inset:0;z-index:3;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 50%,transparent 56%,rgba(4,7,16,.44) 100%);
+}
+#softTint{
+  position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;
+  transition:opacity 1.2s ease;
+  background:radial-gradient(circle at 50% 50%,transparent 52%,rgba(198,84,74,.24) 100%);
+}
+
+/* HUD */
+#hud{position:fixed;inset:0;z-index:10;pointer-events:none;opacity:0;transition:opacity .7s ease}
+#hud.on{opacity:1}
+
+.hud-tl{
+  position:absolute;left:max(18px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));
+  display:grid;gap:8px;width:236px;
+}
+.pill-row{display:flex;gap:7px;align-items:center}
+.glass{
+  background:var(--glass);border:1px solid var(--line);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-radius:13px;
+}
+.stat-card{padding:10px 13px}
+.mini-label{
+  display:flex;justify-content:space-between;align-items:center;
+  font-size:10px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);
+}
+.mini-label b{color:var(--gold);font-weight:800;letter-spacing:.08em}
+.track{height:5px;border-radius:99px;background:rgba(255,255,255,.1);margin-top:6px;overflow:hidden}
+.fill{height:100%;border-radius:99px;transition:width .22s ease,background .4s ease}
+#evoFill{background:linear-gradient(90deg,var(--teal),var(--gold))}
+#cohFill{background:linear-gradient(90deg,#e98973,#f0c978,#7de3c3)}
+#cohFill.low{background:linear-gradient(90deg,#d85d56,#f08d6c)}
+.stratum-row{display:flex;justify-content:space-between;align-items:baseline;margin-top:1px}
+.stratum-name{font-family:'Cinzel',Georgia,serif;font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--ink)}
+.stratum-stage{font-size:9px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--teal)}
+.badge{
+  padding:5px 10px;border-radius:99px;font-size:10px;font-weight:700;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--ink);display:inline-flex;align-items:center;gap:5px;
+}
+.badge b{color:var(--gold);font-family:'JetBrains Mono',monospace;font-size:11px}
+
+.hud-tc{
+  position:absolute;left:50%;top:max(14px,env(safe-area-inset-top));
+  transform:translateX(-50%);text-align:center;
+  padding:8px 20px 9px;border-radius:16px;
+  background:var(--glass);border:1px solid var(--line);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+}
+#scaleNum{
+  font-family:'JetBrains Mono',ui-monospace,monospace;
+  font-size:clamp(17px,2vw,22px);font-weight:700;letter-spacing:.02em;
+  color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.15;
+}
+#scaleNum sup{font-size:.66em;color:var(--gold);font-weight:700;margin-left:1px}
+#scaleSub{
+  font-size:10px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--muted);margin-top:2px;white-space:nowrap;
+}
+
+.hud-tr{
+  position:absolute;right:max(18px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));
+  display:flex;align-items:flex-start;gap:8px;
+}
+.score-box{padding:8px 14px;text-align:right;min-width:124px}
+.score-box small{display:block;font-size:9px;font-weight:700;letter-spacing:.2em;color:var(--muted);text-transform:uppercase}
+#scoreVal{font-family:'JetBrains Mono',monospace;font-size:19px;font-weight:700;color:var(--ink);line-height:1.2}
+#comboVal{font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--gold);height:13px;opacity:0;transition:opacity .35s}
+#comboVal.on{opacity:1}
+.ibtn{
+  pointer-events:auto;width:38px;height:38px;border-radius:11px;
+  display:grid;place-items:center;color:var(--ink);transition:border-color .2s,background .2s,transform .15s;
+}
+.ibtn:hover{border-color:rgba(240,201,120,.55);background:rgba(240,201,120,.1);transform:translateY(-1px)}
+
+/* Right-edge pure SVG Infinite Scale Spine */
+#spineWrap{
+  position:absolute;right:max(14px,env(safe-area-inset-right));top:50%;
+  transform:translateY(-46%);
+  pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:4px;
+  padding:8px 6px;border-radius:22px;
+  background:rgba(9,13,26,.48);border:1px solid var(--line);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  touch-action:none;
+}
+.zcap{
+  width:30px;height:24px;border-radius:9px;display:grid;place-items:center;
+  font-size:10px;font-weight:800;color:var(--gold);opacity:.82;transition:opacity .2s,background .2s;
+}
+.zcap:hover{opacity:1;background:rgba(240,201,120,.14)}
+#spineSvg{width:46px;height:330px;display:block;cursor:ns-resize;overflow:visible}
+.spine-node{cursor:pointer}
+.spine-node text{
+  font-family:'JetBrains Mono',monospace;font-size:7.5px;fill:rgba(246,240,228,.55);
+  text-anchor:end;dominant-baseline:central;transition:fill .25s,opacity .25s;opacity:0;
+}
+#spineWrap:hover .spine-node text,.spine-node.active text,.spine-node.alert text{opacity:1}
+.spine-node.active text{fill:var(--gold)}
+.spine-node.alert text{fill:var(--coral)}
+
+/* Gentle non-blocking floating banner */
+#banner{
+  position:absolute;left:50%;top:17%;transform:translate(-50%,6px);
+  text-align:center;opacity:0;pointer-events:none;
+  transition:opacity 1.1s ease,transform 1.1s cubic-bezier(.22,1,.36,1);
+}
+#banner.on{opacity:1;transform:translate(-50%,0)}
+#bannerTitle{
+  font-family:'Cinzel',Georgia,serif;font-weight:700;
+  font-size:clamp(22px,3.3vw,38px);letter-spacing:.14em;color:#fce6b3;
+  text-shadow:0 2px 18px rgba(0,0,0,.55);
+}
+.bline{width:120px;height:1px;margin:7px auto;background:linear-gradient(90deg,transparent,rgba(240,201,120,.7),transparent)}
+#bannerSub{font-size:12px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:rgba(246,240,228,.78)}
+
+/* Subtle bottom-center hint & status */
+#hintBar{
+  position:absolute;left:50%;bottom:max(20px,env(safe-area-inset-bottom));
+  transform:translateX(-50%);padding:8px 18px;border-radius:99px;
+  background:rgba(10,15,28,.58);border:1px solid var(--line);
+  font-size:11px;font-weight:600;letter-spacing:.06em;color:rgba(246,240,228,.78);
+  white-space:nowrap;opacity:0;transition:opacity .7s ease;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+#hintBar.on{opacity:1}
+#hintBar b{color:var(--gold);font-weight:700}
+
+.hud-bl{
+  position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));
+  font-size:10px;font-weight:600;line-height:1.75;letter-spacing:.05em;
+  color:rgba(246,240,228,.45);
+}
+.hud-bl b{color:rgba(246,240,228,.78)}
+body.touch .hud-bl{display:none}
+
+/* Subtle rift alert badge (clickable to glide straight to threatened scale!) */
+#riftJump{
+  pointer-events:auto;position:absolute;left:max(18px,env(safe-area-inset-left));
+  top:174px;padding:7px 12px;border-radius:11px;
+  background:rgba(46,20,24,.72);border:1px solid rgba(240,132,118,.48);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  display:flex;align-items:center;gap:8px;font-size:10px;font-weight:700;
+  letter-spacing:.12em;text-transform:uppercase;color:#ffd0c8;
+  opacity:0;transform:translateX(-8px);transition:opacity .5s,transform .5s,border-color .2s;
+  pointer-events:none;
+}
+#riftJump.on{opacity:1;transform:none;pointer-events:auto}
+#riftJump:hover{border-color:var(--coral)}
+#riftJump i{width:7px;height:7px;border-radius:50%;background:var(--coral);box-shadow:0 0 10px var(--coral)}
+
+/* Touch buttons */
+#touchPad{
+  position:fixed;left:max(20px,env(safe-area-inset-left));
+  bottom:max(24px,env(safe-area-inset-bottom));
+  z-index:12;display:none;gap:12px;pointer-events:none;
+}
+body.touch.playing #touchPad{display:flex}
+.tbtn{
+  pointer-events:auto;width:66px;height:66px;border-radius:50%;
+  background:rgba(10,15,28,.62);border:1.5px solid rgba(240,201,120,.48);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font-size:9px;font-weight:800;letter-spacing:.12em;color:var(--ink);
+  transition:transform .12s,background .15s;touch-action:none;
+}
+.tbtn.held{transform:scale(.93);background:rgba(240,201,120,.24)}
+.tbtn.wave{border-color:rgba(104,223,209,.55)}
+
+/* Screens */
+.screen{
+  position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;
+  padding:28px;opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .7s ease,visibility .7s ease;overflow-y:auto;touch-action:pan-y;
+}
+.screen.on{opacity:1;visibility:visible;pointer-events:auto}
+#titleScreen{
+  background:radial-gradient(ellipse at 65% 50%,rgba(7,11,24,.06) 0%,rgba(7,11,24,.48) 58%,rgba(6,9,20,.82) 100%);
+  align-items:flex-end;justify-content:flex-start;
+  padding:clamp(24px,5vw,68px);
+}
+.title-box{max-width:540px}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:10px;
+  font-size:10px;font-weight:700;letter-spacing:.32em;text-transform:uppercase;color:var(--gold);
+  margin-bottom:14px;
+}
+.eyebrow::before{content:"";width:26px;height:1px;background:var(--gold);opacity:.8}
+.logo{
+  font-family:'Cinzel',Georgia,serif;font-weight:700;margin:0;
+  font-size:clamp(46px,7.2vw,88px);line-height:.94;letter-spacing:.12em;
+  background:linear-gradient(180deg,#fffaf0 0%,#f7dfb0 58%,#d9a857 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 6px 28px rgba(0,0,0,.45));
+}
+.lead{
+  margin:16px 0 22px;font-size:clamp(14px,1.4vw,16px);line-height:1.68;
+  color:rgba(246,240,228,.78);font-weight:500;max-width:460px;
+}
+.mode-switch{
+  display:inline-flex;padding:3px;border-radius:99px;margin-bottom:20px;
+  background:rgba(10,15,28,.66);border:1px solid var(--line);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+}
+.mode-btn{
+  padding:6px 14px;border-radius:99px;font-size:10px;font-weight:700;
+  letter-spacing:.16em;text-transform:uppercase;color:var(--muted);transition:.2s;
+}
+.mode-btn.active{background:rgba(240,201,120,.2);color:var(--gold)}
+.cta-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.btn-gold{
+  padding:14px 28px;border-radius:99px;
+  font-family:'Cinzel',Georgia,serif;font-size:13px;font-weight:700;letter-spacing:.18em;
+  color:#1c1406;background:linear-gradient(180deg,#fff1ce,#efc875 60%,#cf9c46);
+  box-shadow:0 8px 28px rgba(0,0,0,.38),0 0 24px rgba(240,201,120,.22);
+  transition:transform .2s,box-shadow .2s,filter .2s;
+}
+.btn-gold:hover{transform:translateY(-2px);filter:brightness(1.06);box-shadow:0 12px 34px rgba(0,0,0,.45),0 0 32px rgba(240,201,120,.34)}
+.btn-gold:active{transform:translateY(1px)}
+.btn-ghost{
+  padding:13px 20px;border-radius:99px;
+  font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--ink);background:rgba(10,15,28,.55);border:1px solid var(--line);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:.2s;
+}
+.btn-ghost:hover{border-color:rgba(240,201,120,.55);color:var(--gold)}
+
+#scoresDrawer{
+  position:fixed;right:clamp(20px,4vw,52px);bottom:clamp(24px,5vw,68px);
+  width:min(340px,calc(100vw - 40px));padding:18px 20px;border-radius:18px;
+  background:var(--glass-strong);border:1px solid var(--line);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  box-shadow:0 24px 60px rgba(0,0,0,.45);
+  opacity:0;transform:translateY(12px);pointer-events:none;transition:.35s ease;
+}
+#scoresDrawer.on{opacity:1;transform:none;pointer-events:auto}
+.drawer-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.drawer-head span{font-family:'Cinzel',Georgia,serif;font-size:13px;font-weight:700;letter-spacing:.14em;color:var(--gold)}
+.srow{
+  display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;
+  padding:7px 9px;border-radius:9px;background:rgba(255,255,255,.04);margin-bottom:5px;font-size:12px;
+}
+.srow:first-child{background:rgba(240,201,120,.11);border:1px solid rgba(240,201,120,.26)}
+.srow .rk{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--gold);font-weight:700}
+.srow .meta{color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow .val{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--ink)}
+.empty-s{text-align:center;color:var(--muted);font-size:12px;padding:16px 6px;line-height:1.6}
+
+.modal-bg{background:rgba(6,9,19,.56);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.modal-card{
+  width:min(520px,100%);padding:30px 28px;border-radius:22px;text-align:center;
+  background:linear-gradient(180deg,rgba(18,25,44,.94),rgba(9,13,26,.96));
+  border:1px solid rgba(240,201,120,.24);box-shadow:0 28px 80px rgba(0,0,0,.55);
+}
+.modal-kicker{font-size:10px;font-weight:700;letter-spacing:.28em;text-transform:uppercase;color:var(--gold);margin-bottom:8px}
+.modal-title{font-family:'Cinzel',Georgia,serif;font-size:clamp(28px,4.5vw,38px);font-weight:700;letter-spacing:.08em;margin:0 0 8px}
+.modal-sub{font-size:13px;line-height:1.6;color:var(--muted);margin:0 auto 22px;max-width:390px}
+.sgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}
+.sbox{padding:11px 8px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.sbox b{display:block;font-family:'JetBrains Mono',monospace;font-size:18px;color:var(--gold)}
+.sbox span{font-size:9px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.sbox.wide{grid-column:span 3}
+.sbox.wide b{font-size:30px;color:var(--ink)}
+.modal-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.key-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;text-align:left;margin:0 0 20px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);font-size:11px;color:var(--muted)}
+.key-grid b{color:var(--ink);font-family:'JetBrains Mono',monospace;font-size:10px;margin-right:6px}
+.modal-scores{text-align:left;margin-top:12px;max-height:168px;overflow-y:auto}
+
+#loading{
+  position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#070b18;
+  transition:opacity .8s ease,visibility .8s ease;
+}
+#loading.done{opacity:0;visibility:hidden}
+#loadMsg{margin-top:14px;font-size:10px;font-weight:700;letter-spacing:.28em;text-transform:uppercase;color:var(--gold);text-align:center}
+
+@media (max-width:680px){
+  .hud-tl{width:172px;left:10px;top:max(10px,env(safe-area-inset-top));gap:5px}
+  .stat-card{padding:7px 10px}
+  .stratum-name{font-size:11px}
+  .hud-tc{top:max(10px,env(safe-area-inset-top));padding:6px 12px}
+  #scaleNum{font-size:14px}
+  #scaleSub{font-size:8px;letter-spacing:.14em}
+  .hud-tr{right:10px;top:max(10px,env(safe-area-inset-top));gap:5px}
+  .score-box{min-width:86px;padding:6px 9px}
+  #scoreVal{font-size:14px}
+  .ibtn{width:32px;height:32px;border-radius:9px}
+  #resetCamBtn{display:none}
+  #spineWrap{right:8px;padding:6px 4px}
+  #spineSvg{width:36px;height:256px}
+  .spine-node text{display:none}
+  #riftJump{left:10px;top:142px;font-size:9px;padding:5px 9px}
+  #hintBar{font-size:10px;max-width:74vw;white-space:normal;text-align:center;bottom:102px}
+  #titleScreen{padding:24px 20px 34px}
+  #scoresDrawer{bottom:20px;right:20px;left:20px;width:auto}
+  .key-grid{grid-template-columns:1fr}
+}
+@media (max-height:520px){
+  #spineSvg{height:210px}
+  .hud-tl .pill-row{display:none}
+  #banner{top:22%}
+}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Ouroboros infinite-scale 3D cosmos"></canvas>
+<svg id="svgLayer" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <radialGradient id="wellGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f0c978" stop-opacity="0.22" />
+      <stop offset="65%" stop-color="#68dfd1" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#68dfd1" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="riftGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#14091e" stop-opacity="0.55" />
+      <stop offset="70%" stop-color="#f08476" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#f08476" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <g id="svgAstrolabe"></g>
+  <g id="svgBlueprints"></g>
+  <g id="svgHyper"></g>
+  <g id="svgBonds"></g>
+  <g id="svgTethers"></g>
+  <g id="svgRifts"></g>
+  <g id="svgRipples"></g>
+  <g id="svgCatalyst"></g>
+  <g id="svgLabels"></g>
+</svg>
+<div id="vignette"></div>
+<div id="softTint"></div>
+
+<div id="loading">
+  <div style="text-align:center">
+    <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="#f0c978">
+      <circle cx="32" cy="32" r="24" stroke-width="1.2" stroke-opacity=".35"/>
+      <circle cx="32" cy="32" r="16" stroke-width="1.4" stroke-dasharray="38 14">
+        <animateTransform attributeName="transform" type="rotate" from="0 32 32" to="360 32 32" dur="4s" repeatCount="indefinite"/>
+      </circle>
+      <circle cx="32" cy="32" r="4" fill="#f0c978" stroke="none"/>
+    </svg>
+    <div id="loadMsg">WEAVING THE CONTINUUM</div>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="hud-tl">
+    <div class="glass stat-card">
+      <div class="stratum-row">
+        <span class="stratum-name" id="stratumTitle">LIVING WORLD</span>
+        <span class="stratum-stage" id="stratumStage">NASCENT</span>
+      </div>
+      <div class="track"><div class="fill" id="evoFill" style="width:12%"></div></div>
+      <div class="mini-label" style="margin-top:5px"><span>Evolution</span><b id="evoPct">12%</b></div>
+    </div>
+    <div class="glass stat-card" id="cohCard">
+      <div class="mini-label"><span>Coherence</span><b id="cohPct">100%</b></div>
+      <div class="track"><div class="fill" id="cohFill" style="width:100%"></div></div>
+    </div>
+    <div class="pill-row">
+      <div class="glass badge">EPOCH <b id="epochVal">I</b></div>
+      <div class="glass badge">CYCLE <b id="cycleVal">Ω⁰</b></div>
+      <div class="glass badge" title="Transcendent strata">✦ <b id="transVal">0</b></div>
+    </div>
+  </div>
+
+  <button id="riftJump" type="button" title="Zoom to active Entropy Rift">
+    <i></i><span id="riftJumpText">ENTROPY · ATOM</span>
+  </button>
+
+  <div class="hud-tc">
+    <div id="scaleNum">1.0 × 10<sup>7</sup> m</div>
+    <div id="scaleSub">PLANETARY · 10,000 KM</div>
+  </div>
+
+  <div class="hud-tr">
+    <div class="glass score-box">
+      <small>Resonance</small>
+      <div id="scoreVal">0</div>
+      <div id="comboVal">×1.0 HARMONY</div>
+    </div>
+    <button class="glass ibtn" id="resetCamBtn" title="Reset camera angle" aria-label="Reset camera angle">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+    </button>
+    <button class="glass ibtn" id="soundBtn" title="Toggle audio (M)" aria-label="Toggle audio">
+      <svg id="sndOn" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+      <svg id="sndOff" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M23 9l-6 6M17 9l6 6"/></svg>
+    </button>
+    <button class="glass ibtn" id="pauseBtn" title="Pause (P / Esc)" aria-label="Pause">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+    </button>
+  </div>
+
+  <div id="spineWrap" aria-label="Infinite scale control">
+    <button class="zcap" id="zoomOutBtn" title="Zoom out toward macro-cosmos (E / +)">▲∞</button>
+    <svg id="spineSvg" viewBox="-52 0 98 330" xmlns="http://www.w3.org/2000/svg"></svg>
+    <button class="zcap" id="zoomInBtn" title="Zoom in toward micro-cosmos (Q / -)">▼∞</button>
+  </div>
+
+  <div id="banner">
+    <div id="bannerTitle"></div>
+    <div class="bline"></div>
+    <div id="bannerSub"></div>
+  </div>
+
+  <div id="hintBar"><b>WASD / Drag</b> glide · <b>Hold Click / Space</b> pull &amp; fuse · <b>F / R-Click</b> wave · <b>Scroll / Q·E</b> zoom infinitely</div>
+
+  <div class="hud-bl">
+    <b>SCROLL / Q·E</b> scale ∞ &nbsp;·&nbsp; <b>R-DRAG</b> orbit<br>
+    <b>CLICK / SPACE</b> fuse &nbsp;·&nbsp; <b>F</b> resonance wave &nbsp;·&nbsp; <b>SHIFT</b> boost
+  </div>
+</div>
+
+<div id="touchPad">
+  <button class="tbtn" id="tFuse" type="button">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f0c978" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="4 3"/></svg>
+    <span>FUSE</span>
+  </button>
+  <button class="tbtn wave" id="tWave" type="button">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#68dfd1" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/></svg>
+    <span>WAVE</span>
+  </button>
+</div>
+
+<section class="screen on" id="titleScreen">
+  <div class="title-box">
+    <div class="eyebrow">Infinite Scale Evolution</div>
+    <h1 class="logo">OUROBOROS</h1>
+    <p class="lead">Zoom seamlessly from vibrating quarks to living planets, spiral galaxies, and a 4D hyperverse — endlessly looping into new universes. Pull, fuse, and awaken an entire evolving cosmos.</p>
+    <div class="mode-switch" role="group" aria-label="Game mode">
+      <button class="mode-btn active" data-mode="harmony" type="button">Harmony</button>
+      <button class="mode-btn" data-mode="zen" type="button">Zen Infinite</button>
+    </div>
+    <div class="cta-row">
+      <button class="btn-gold" id="startBtn" type="button">ENTER THE COSMOS</button>
+      <button class="btn-ghost" id="scoresToggleBtn" type="button">HIGH SCORES</button>
+    </div>
+  </div>
+  <div id="scoresDrawer">
+    <div class="drawer-head">
+      <span>COSMIC ARCHIVE</span>
+      <button id="closeScoresBtn" style="font-size:14px;color:var(--muted)" aria-label="Close scores">✕</button>
+    </div>
+    <div id="titleScores"></div>
+  </div>
+</section>
+
+<section class="screen modal-bg" id="pauseScreen">
+  <div class="modal-card">
+    <div class="modal-kicker">Continuum Suspended</div>
+    <h2 class="modal-title">PAUSED</h2>
+    <p class="modal-sub" id="pauseSub">The universe awaits your touch.</p>
+    <div class="key-grid">
+      <div><b>WASD / Drag</b>Glide Catalyst</div>
+      <div><b>Scroll / Q·E</b>Infinite Zoom (∞)</div>
+      <div><b>Hold LMB / Space</b>Pull &amp; Fuse Motes</div>
+      <div><b>F / R-Click</b>Resonance Wave</div>
+      <div><b>R-Drag / Alt-Drag</b>Orbit 3D Angle</div>
+      <div><b>Shift</b>Smooth Drift Boost</div>
+      <div><b>0–9</b>Glide to Stratum</div>
+      <div><b>M</b>Toggle Soundscape</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-gold" id="resumeBtn" type="button">RESUME</button>
+      <button class="btn-ghost" id="pauseRestartBtn" type="button">RESTART</button>
+      <button class="btn-ghost" id="pauseMenuBtn" type="button">TITLE</button>
+    </div>
+  </div>
+</section>
+
+<section class="screen modal-bg" id="overScreen">
+  <div class="modal-card">
+    <div class="modal-kicker">Entropy Reached Equilibrium</div>
+    <h2 class="modal-title" id="overTitle">HEAT DEATH</h2>
+    <p class="modal-sub" id="overSub">Every universe fades into stillness — so the next spark may begin anew.</p>
+    <div class="sgrid">
+      <div class="sbox wide"><b id="oScore">0</b><span>Final Resonance</span></div>
+      <div class="sbox"><b id="oEpoch">I</b><span>Epoch</span></div>
+      <div class="sbox"><b id="oFusions">0</b><span>Evolutions</span></div>
+      <div class="sbox"><b id="oTime">0:00</b><span>Duration</span></div>
+    </div>
+    <div class="modal-scores" id="overScores"></div>
+    <div class="modal-actions">
+      <button class="btn-gold" id="restartBtn" type="button">NEW BIG BANG</button>
+      <button class="btn-ghost" id="shareBtn" type="button">COPY SUMMARY</button>
+      <button class="btn-ghost" id="overMenuBtn" type="button">TITLE</button>
+    </div>
+  </div>
+</section>
+
+<script>
+window.addEventListener('error',function(e){
+  var ld=document.getElementById('loading');
+  if(ld&&!ld.classList.contains('done')){
+    document.getElementById('loadMsg').textContent='LOAD ERROR: '+(e.message||'UNKNOWN')+' — REFRESH TO RETRY';
+  }
+});
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ================= UTILITIES & CONSTANTS ================= */
+const $=id=>document.getElementById(id);
+const SVG_NS='http://www.w3.org/2000/svg';
+const svgEl=(tag,attrs)=>{const el=document.createElementNS(SVG_NS,tag);if(attrs)for(const k in attrs)el.setAttribute(k,attrs[k]);return el;};
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const damp=(a,b,l,dt)=>a+(b-a)*(1-Math.exp(-l*dt));
+const smoothstep=(e0,e1,x)=>{const t=clamp((x-e0)/(e1-e0),0,1);return t*t*(3-2*t);};
+const mod=(n,m)=>((n%m)+m)%m;
+const TAU=Math.PI*2;
+const STEP=14.0;
+const NUM_STRATA=10;
+const CYCLE_SPAN=60;
+const isTouch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
+if(isTouch)document.body.classList.add('touch');
+
+function hashSeed(a,b){let h=Math.imul(a|0,374761393)^Math.imul(b|0,668265263)^0x9e3779b9;h=Math.imul(h^(h>>>13),1274126177);return(h^(h>>>16))>>>0;}
+function makeRng(seed){let a=seed>>>0;return()=>{a+=0x6D2B79F5;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
+function fmtTime(s){s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+function fmtNum(n){return Math.round(n).toLocaleString();}
+function toRoman(n){const p=[[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];let r='',x=Math.max(1,n|0);for(const [v,s] of p)while(x>=v){r+=s;x-=v;}return r;}
+function fmtCycle(c){if(c===0)return 'Ω⁰';const sup={'-':'⁻','+':'⁺','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};const raw=(c>0?'+':'')+c;return 'Ω'+raw.split('').map(ch=>sup[ch]||ch).join('');}
+function formatSci(exp){const e=Math.floor(exp);const m=Math.pow(10,exp-e);if(m>=9.95)return{m:'1.0',e:e+1};return{m:m.toFixed(1),e};}
+
+const STRATA=[
+  {id:0,name:'QUARK FOAM',short:'QUARK',unit:'QUANTUM · 1 ATTOMETER',exp:-18,bgA:0x0b0a22,bgB:0x1d2556,accent:'#8ec5ff',motes:[0xff6b7d,0x4ce3a8,0x5cbaff],fusion:'HADRON',triad:'PROTON TRIAD',coreR:2.2,notes:[72,76,79,83,86]},
+  {id:1,name:'ATOMIC SHELL',short:'ATOM',unit:'ATOMIC · 1 ANGSTROM',exp:-10,bgA:0x081529,bgB:0x173a5c,accent:'#78d8ff',motes:[0xf5c56b,0x64d6ff,0xff8e7b],fusion:'ORBITAL',triad:'HEAVY ELEMENT',coreR:2.1,notes:[69,72,76,79,84]},
+  {id:2,name:'DOUBLE HELIX',short:'DNA',unit:'MOLECULAR · 10 NANOMETERS',exp:-8,bgA:0x08212b,bgB:0x144f5c,accent:'#68e3cf',motes:[0xf2c96d,0x5ce3c8,0xf27d8b],fusion:'AMINO LINK',triad:'CODON HELIX',coreR:2.3,notes:[67,71,74,79,83]},
+  {id:3,name:'LIVING CELL',short:'CELL',unit:'CELLULAR · 10 MICROMETERS',exp:-5,bgA:0x0d2622,bgB:0x225a4c,accent:'#8be8b5',motes:[0x84ebb4,0xf5cf76,0x67d8e6],fusion:'ORGANELLE',triad:'MITOSIS',coreR:2.7,notes:[64,67,71,74,79]},
+  {id:4,name:'SANCTUARY',short:'BIOME',unit:'BIOSPHERE · 10 METERS',exp:0,bgA:0x17353d,bgB:0x3f7b7d,accent:'#f3d386',motes:[0xf6d57a,0xff9eb8,0x7ce8d8],fusion:'BLOOM',triad:'NEW GROVE',coreR:3.2,notes:[60,64,67,72,76]},
+  {id:5,name:'LIVING WORLD',short:'PLANET',unit:'PLANETARY · 10,000 KM',exp:7,bgA:0x060d21,bgB:0x163869,accent:'#f0c978',motes:[0x6fe3f2,0xf4cb73,0x78e0a2],fusion:'BIOSPHERE',triad:'CITY LIGHTS',coreR:3.4,notes:[57,62,64,69,74]},
+  {id:6,name:'SOLAR SYSTEM',short:'STAR',unit:'STELLAR · 10 AU',exp:12,bgA:0x0b0916,bgB:0x2d1d17,accent:'#ffca7a',motes:[0xffcc6b,0x8ad8ff,0xf49372],fusion:'PROTOWORLD',triad:'DYSON ARC',coreR:2.6,notes:[55,59,62,67,71]},
+  {id:7,name:'SPIRAL GALAXY',short:'GALAXY',unit:'GALACTIC · 100,000 LY',exp:21,bgA:0x09081b,bgB:0x27193f,accent:'#e8b5ff',motes:[0xffe09c,0xf29cb8,0x8cc6ff],fusion:'STARBURST',triad:'NEBULA ARM',coreR:2.6,notes:[52,55,59,64,67]},
+  {id:8,name:'COSMIC WEB',short:'WEB',unit:'SUPERCLUSTER · 1 BILLION LY',exp:26,bgA:0x060513,bgB:0x18163b,accent:'#b9b5ff',motes:[0xf4d896,0xb6a8ff,0x78d9f0],fusion:'FILAMENT',triad:'SUPERCLUSTER',coreR:2.4,notes:[48,52,55,60,64]},
+  {id:9,name:'HYPERVERSE',short:'4D',unit:'EXTRA-DIMENSIONAL · ∞',exp:35,bgA:0x0f0b26,bgB:0x32215c,accent:'#f4d392',motes:[0xf7d688,0x85f0e2,0xe1a6ff],fusion:'MANIFOLD',triad:'NEW UNIVERSE',coreR:2.8,notes:[45,52,57,61,64]}
+];
+const STAGE_NAMES=['NASCENT','AWAKENING','THRIVING','TRANSCENDENT'];
+const stageOf=e=>e>=.9?3:e>=.55?2:e>=.25?1:0;
+
+function expAtK(k){const cy=Math.floor(k/NUM_STRATA);const idx=mod(k,NUM_STRATA);return STRATA[idx].exp+cy*CYCLE_SPAN;}
+function absExpAt(s){const fl=Math.floor(s);return lerp(expAtK(fl),expAtK(fl+1),s-fl);}
+
+/* ================= HIGH SCORES & STORAGE ================= */
+const STORE_KEY='ouroboros_cosmos_v1';
+function loadStore(){try{const d=JSON.parse(localStorage.getItem(STORE_KEY)||'{}');return{scores:Array.isArray(d.scores)?d.scores.slice(0,8):[],muted:!!d.muted};}catch(e){return{scores:[],muted:false};}}
+const store=loadStore();
+function saveStore(){try{localStorage.setItem(STORE_KEY,JSON.stringify(store));}catch(e){}}
+function recordScore(entry){store.scores.push(entry);store.scores.sort((a,b)=>b.score-a.score);store.scores=store.scores.slice(0,8);saveStore();}
+function renderScoreTable(elId){
+  const el=$(elId);if(!el)return;
+  if(!store.scores.length){el.innerHTML='<div class="empty-s">No universes archived yet.<br>Shape a cosmos to record your resonance.</div>';return;}
+  el.innerHTML=store.scores.map((s,i)=>`<div class="srow"><span class="rk">${i+1}</span><span class="meta">Epoch ${toRoman(s.epoch||1)} · ${s.fusions||0} evo · ${fmtTime(s.time||0)}</span><span class="val">${fmtNum(s.score)}</span></div>`).join('');
+}
+
+/* ================= PROCEDURAL COSMIC AUDIO ================= */
+const mtof=m=>440*Math.pow(2,(m-69)/12);
+class CosmosAudio{
+  constructor(){this.ctx=null;this.muted=store.muted;this.lastChime=0;this.lastNote=0;this.padTimer=0;this.lastBoundary=5;}
+  init(){
+    if(this.ctx){if(this.ctx.state==='suspended')this.ctx.resume();return;}
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    const c=this.ctx=new AC();
+    this.master=c.createGain();this.master.gain.value=this.muted?0:.52;this.master.connect(c.destination);
+    this.comp=c.createDynamicsCompressor();this.comp.threshold.value=-18;this.comp.ratio.value=3.5;this.comp.connect(this.master);
+    this.delay=c.createDelay(1.2);this.delay.delayTime.value=.38;
+    const fb=c.createGain();fb.gain.value=.36;const dlp=c.createBiquadFilter();dlp.type='lowpass';dlp.frequency.value=2400;
+    this.delay.connect(dlp);dlp.connect(fb);fb.connect(this.delay);dlp.connect(this.comp);
+    /* Soft zoom wind/breath */
+    const len=c.sampleRate*2;const nb=c.createBuffer(1,len,c.sampleRate);const d=nb.getChannelData(0);let b=0;
+    for(let i=0;i<len;i++){b=b*.96+(Math.random()*2-1)*.04;d[i]=b*4.5;}
+    const ws=c.createBufferSource();ws.buffer=nb;ws.loop=true;
+    this.zoomF=c.createBiquadFilter();this.zoomF.type='bandpass';this.zoomF.frequency.value=420;this.zoomF.Q.value=1.8;
+    this.zoomG=c.createGain();this.zoomG.gain.value=0;
+    ws.connect(this.zoomF);this.zoomF.connect(this.zoomG);this.zoomG.connect(this.comp);ws.start();
+    /* Warm ambient drone */
+    this.dOsc1=c.createOscillator();this.dOsc2=c.createOscillator();
+    this.dOsc1.type='sine';this.dOsc2.type='triangle';
+    this.dOsc1.frequency.value=110;this.dOsc2.frequency.value=164.81;
+    const df=c.createBiquadFilter();df.type='lowpass';df.frequency.value=480;
+    this.dGain=c.createGain();this.dGain.gain.value=.07;
+    this.dOsc1.connect(df);this.dOsc2.connect(df);df.connect(this.dGain);this.dGain.connect(this.comp);
+    this.dOsc1.start();this.dOsc2.start();
+  }
+  bell(midi,dur=1.2,vol=.08,delay=0,type='sine'){
+    if(!this.ctx||this.muted)return;
+    const c=this.ctx,t=c.currentTime+delay,o=c.createOscillator(),g=c.createGain();
+    o.type=type;o.frequency.setValueAtTime(mtof(midi),t);
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.018);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g);g.connect(this.comp);g.connect(this.delay);o.start(t);o.stop(t+dur+.05);
+  }
+  feed(idx,combo){
+    if(!this.ctx||this.muted)return;const t=this.ctx.currentTime;if(t-this.lastNote<.06)return;this.lastNote=t;
+    const sc=STRATA[idx].notes;const n=sc[Math.floor(combo*2)%sc.length]+12;
+    this.bell(n,.75,.055,0,'sine');
+  }
+  fuse(idx,isTriad,combo){
+    if(!this.ctx||this.muted)return;
+    const sc=STRATA[idx].notes;const shift=Math.min(12,Math.floor(combo/2)*2);
+    if(isTriad){[0,2,4,0].forEach((k,i)=>this.bell(sc[k]+(i===3?12:0)+shift,1.5,.075,i*.065,i===0?'triangle':'sine'));}
+    else{[0,2,3].forEach((k,i)=>this.bell(sc[k]+shift,1.0,.06,i*.055,'sine'));}
+  }
+  wave(idx){
+    if(!this.ctx||this.muted)return;
+    const base=STRATA[idx].notes[0];
+    this.bell(base-12,1.9,.11,0,'sine');this.bell(base-5,1.5,.06,.04,'triangle');this.bell(base+7,1.4,.045,.09,'sine');
+  }
+  purify(idx){
+    if(!this.ctx||this.muted)return;
+    const sc=STRATA[idx].notes;[0,1,2,3,4].forEach((k,i)=>this.bell(sc[k]+12,1.4,.065,i*.07,'sine'));
+  }
+  ascend(){
+    if(!this.ctx||this.muted)return;
+    [48,55,60,64,67,72,76,79].forEach((m,i)=>this.bell(m,2.6,.07,i*.09,i<2?'triangle':'sine'));
+  }
+  hurt(){
+    if(!this.ctx||this.muted)return;
+    this.bell(43,.8,.09,0,'triangle');this.bell(46,.7,.06,.04,'sine');
+  }
+  tick(dt,camScale,zoomSpeed,activeIdx,playing){
+    if(!this.ctx)return;
+    const c=this.ctx,now=c.currentTime;
+    const sp=clamp(Math.abs(zoomSpeed)/3.5,0,1);
+    const freq=zoomSpeed<0?650+sp*900:260+sp*360;
+    this.zoomF.frequency.setTargetAtTime(freq,now,.08);
+    this.zoomG.gain.setTargetAtTime(this.muted?0:sp*.09,now,.08);
+    const local=mod(camScale,NUM_STRATA)/9;
+    const baseMidi=lerp(57,36,local);
+    this.dOsc1.frequency.setTargetAtTime(mtof(baseMidi),now,.35);
+    this.dOsc2.frequency.setTargetAtTime(mtof(baseMidi+7),now,.35);
+    this.dGain.gain.setTargetAtTime(this.muted?0:(playing?.065:.04),now,.3);
+    /* Soft harp glissando across stratum boundaries */
+    const rk=Math.round(camScale);
+    if(rk!==this.lastBoundary&&now-this.lastChime>.09){
+      this.lastBoundary=rk;this.lastChime=now;
+      const sc=STRATA[mod(rk,NUM_STRATA)].notes;
+      this.bell(sc[2]+12,.9,.032,0,'sine');
+    }
+    /* Gentle evolving ambient arpeggio */
+    this.padTimer-=dt;
+    if(this.padTimer<=0){
+      this.padTimer=playing?1.65+Math.random()*1.4:2.4+Math.random()*1.6;
+      const sc=STRATA[activeIdx].notes;
+      const note=sc[Math.floor(Math.random()*sc.length)]+(Math.random()<.35?12:0);
+      this.bell(note,2.4,.026,0,'sine');
+    }
+  }
+  toggle(){this.muted=!this.muted;store.muted=this.muted;saveStore();if(this.ctx)this.master.gain.setTargetAtTime(this.muted?0:.52,this.ctx.currentTime,.1);syncSoundIcon();}
+}
+const audio=new CosmosAudio();
+function syncSoundIcon(){$('sndOn').classList.toggle('hidden',audio.muted);$('sndOff').classList.toggle('hidden',!audio.muted);}
+syncSoundIcon();
+
+/* ================= THREE.JS RENDERER & BACKDROP ================= */
+const canvas=$('scene');
+let curDpr=Math.min(devicePixelRatio||1,isTouch?1.5:1.85);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false});
+renderer.setPixelRatio(curDpr);
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.08;
+
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,0.12,280);
+camera.position.set(0,16.5,18.5);
+camera.lookAt(0,0,0);
+
+const hemi=new THREE.HemisphereLight(0xf3ebff,0x22304a,1.25);scene.add(hemi);
+const keyLight=new THREE.DirectionalLight(0xfff2da,2.1);keyLight.position.set(16,22,14);scene.add(keyLight);
+const rimLight=new THREE.DirectionalLight(0x7cc8ff,0.95);rimLight.position.set(-18,10,-16);scene.add(rimLight);
+const catLight=new THREE.PointLight(0xf6d388,16,16,1.8);scene.add(catLight);
+
+/* Smooth, morphing cosmic backdrop dome */
+const bgMat=new THREE.ShaderMaterial({
+  side:THREE.BackSide,depthWrite:false,
+  uniforms:{
+    uColA:{value:new THREE.Color(STRATA[5].bgA)},
+    uColB:{value:new THREE.Color(STRATA[5].bgB)},
+    uTime:{value:0},
+    uScale:{value:5.0}
+  },
+  vertexShader:`varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`
+    uniform vec3 uColA,uColB;uniform float uTime,uScale;varying vec3 vD;
+    float h(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
+    void main(){
+      float g=smoothstep(-0.75,0.65,vD.y*0.6-vD.z*0.45+0.12*sin(vD.x*3.0+uTime*0.18));
+      vec3 col=mix(uColA,uColB,g);
+      float nebula=sin(vD.x*2.4+uScale*0.7)*cos(vD.z*2.2-uTime*0.09)*0.5+0.5;
+      col+=uColB*nebula*0.22;
+      float band=exp(-pow(vD.y*2.2+sin(vD.x*2.0)*0.25,2.0));
+      col+=mix(uColB,vec3(0.45,0.38,0.62),0.3)*band*0.14;
+      vec3 cell=floor(vD*150.0);
+      float st=step(0.9965,h(cell));
+      float tw=0.45+0.55*sin(uTime*1.3+h(cell+4.0)*30.0);
+      col+=vec3(0.95,0.92,0.86)*st*tw*0.55;
+      gl_FragColor=vec4(col,1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+});
+const bgDome=new THREE.Mesh(new THREE.SphereGeometry(180,32,20),bgMat);
+bgDome.frustumCulled=false;bgDome.renderOrder=-20;scene.add(bgDome);
+
+/* Soft procedural radial glow & cloud sprites (zero external textures) */
+function makeGlowTex(inner=1,mid=.38){
+  const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+  const gr=g.createRadialGradient(64,64,0,64,64,64);
+  gr.addColorStop(0,`rgba(255,255,255,${inner})`);
+  gr.addColorStop(.28,`rgba(255,255,255,${mid})`);
+  gr.addColorStop(.62,`rgba(255,255,255,${mid*.22})`);
+  gr.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gr;g.fillRect(0,0,128,128);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+const GLOW_TEX=makeGlowTex(1,.42);
+const SOFT_TEX=makeGlowTex(.55,.22);
+
+function makeGlowSprite(hex,size,op=.55,tex=GLOW_TEX,add=true){
+  const m=new THREE.SpriteMaterial({map:tex,color:hex,transparent:true,opacity:op,depthWrite:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending});
+  m.userData={baseOp:op,solid:false};
+  const s=new THREE.Sprite(m);s.scale.set(size,size,1);return s;
+}
+function regMat(list,mat,baseOp=1,solid=false){
+  mat.transparent=true;mat.opacity=baseOp;
+  mat.userData={baseOp,solid,isShader:!!(mat.uniforms&&mat.uniforms.uAlpha)};
+  if(mat.userData.isShader)mat.uniforms.uAlpha.value=baseOp;
+  list.push(mat);return mat;
+}
+function applyStratumAlpha(view,alpha,cycleTint){
+  const vis=alpha>0.014;
+  view.group.visible=vis;
+  if(!vis)return;
+  for(const m of view.mats){
+    const u=m.userData;
+    const a=u.baseOp*alpha;
+    if(u.isShader){m.uniforms.uAlpha.value=a;if(m.uniforms.uHue)m.uniforms.uHue.value=cycleTint;}
+    else{m.opacity=a;}
+    if(u.solid)m.depthWrite=alpha>0.72;
+  }
+}
+
+/* Shared scratch math objects (zero GC churn) */
+const _dummy=new THREE.Object3D();
+const _v1=new THREE.Vector3(),_v2=new THREE.Vector3(),_v3=new THREE.Vector3();
+const _c1=new THREE.Color(),_c2=new THREE.Color(),_c3=new THREE.Color();
+const _hsl={h:0,s:0,l:0};
+function shiftHex(hex,hueShift,out){
+  out.setHex(hex);
+  if(Math.abs(hueShift)>0.001){out.getHSL(_hsl);out.setHSL(mod(_hsl.h+hueShift,1),_hsl.s,_hsl.l);}
+  return out;
+}
+
+/* ================= 4D HYPERCUBE (TESSERACT) MATH ================= */
+const TESS_VERTS=[];
+for(let i=0;i<16;i++)TESS_VERTS.push([(i&1)?1:-1,(i&2)?1:-1,(i&4)?1:-1,(i&8)?1:-1]);
+const TESS_EDGES=[];
+for(let i=0;i<16;i++)for(let j=i+1;j<16;j++){const x=i^j;if(x&&!(x&(x-1)))TESS_EDGES.push([i,j]);}
+const TESS_PROJ=Array.from({length:16},()=>new THREE.Vector3());
+function projectTesseract(t,scale=3.8){
+  const a=t*.34,b=t*.23,c=t*.17;
+  const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cc=Math.cos(c),sc=Math.sin(c);
+  for(let i=0;i<16;i++){
+    let [x,y,z,w]=TESS_VERTS[i];
+    /* XW rotation */
+    const x1=x*ca-w*sa,w1=x*sa+w*ca;x=x1;w=w1;
+    /* YZ rotation */
+    const y1=y*cb-z*sb,z1=y*sb+z*cb;y=y1;z=z1;
+    /* ZW rotation */
+    const z2=z*cc-w*sc,w2=z*sc+w*cc;z=z2;w=w2;
+    const p=scale/(2.75-w*.85);
+    TESS_PROJ[i].set(x*p,y*p,z*p);
+  }
+}
+
+/* ================= 10 PROCEDURAL 3D STRATA BUILDERS ================= */
+const sharedMoteGeos=[
+  new THREE.OctahedronGeometry(.28,0),
+  new THREE.IcosahedronGeometry(.27,1),
+  new THREE.DodecahedronGeometry(.27,0),
+  new THREE.SphereGeometry(.28,12,10),
+  new THREE.OctahedronGeometry(.28,1),
+  new THREE.IcosahedronGeometry(.27,1),
+  new THREE.DodecahedronGeometry(.28,0),
+  new THREE.OctahedronGeometry(.28,0),
+  new THREE.IcosahedronGeometry(.27,0),
+  new THREE.OctahedronGeometry(.3,0)
+];
+const sharedHaloGeo=new THREE.RingGeometry(.34,.42,20).rotateX(-Math.PI/2);
+const sharedRiftCoreGeo=new THREE.IcosahedronGeometry(.78,1);
+const sharedRiftRingGeo=new THREE.TorusGeometry(1.12,.065,8,32);
+
+function makeStratumView(id){
+  const group=new THREE.Group();
+  const core=new THREE.Group();
+  const entities=new THREE.Group();
+  group.add(core,entities);
+  const mats=[];
+  const addMat=(m,op=1,solid=false)=>regMat(mats,m,op,solid);
+  const addSprite=(hex,sz,op,tex=GLOW_TEX,add=true)=>{const s=makeGlowSprite(hex,sz,op,tex,add);mats.push(s.material);return s;};
+  const rng=makeRng(1000+id*7919);
+  let updateCore=()=>{};
+
+  if(id===0){
+    /* 0: QUARK FOAM — chromatic quark triad, gluon strings, superstring knot */
+    const qCols=[0xff6b7d,0x4ce3a8,0x5cbaff];
+    const quarks=[];
+    const qGeo=new THREE.SphereGeometry(.56,20,16);
+    for(let i=0;i<3;i++){
+      const m=addMat(new THREE.MeshStandardMaterial({color:qCols[i],emissive:qCols[i],emissiveIntensity:.75,roughness:.22,metalness:.2}),1,true);
+      const q=new THREE.Mesh(qGeo,m);
+      q.add(addSprite(qCols[i],2.4,.55));
+      core.add(q);quarks.push(q);
+    }
+    const knotMat=addMat(new THREE.MeshStandardMaterial({color:0xb8d4ff,emissive:0x6698ff,emissiveIntensity:.55,roughness:.3,metalness:.35}),.75,false);
+    const knot=new THREE.Mesh(new THREE.TorusKnotGeometry(2.05,.09,120,10,3,5),knotMat);
+    core.add(knot);
+    const waveMat=addMat(new THREE.MeshBasicMaterial({color:0x8ec5ff,wireframe:true,depthWrite:false}),.18,false);
+    const waveShell=new THREE.Mesh(new THREE.IcosahedronGeometry(3.4,2),waveMat);
+    core.add(waveShell);
+    const foamN=380,fPos=new Float32Array(foamN*3),fCol=new Float32Array(foamN*3);
+    for(let i=0;i<foamN;i++){
+      const r=2.5+rng()*14,a=rng()*TAU,y=(rng()-.5)*4.5;
+      fPos[i*3]=Math.cos(a)*r;fPos[i*3+1]=y;fPos[i*3+2]=Math.sin(a)*r;
+      _c1.setHex(qCols[i%3]);fCol[i*3]=_c1.r;fCol[i*3+1]=_c1.g;fCol[i*3+2]=_c1.b;
+    }
+    const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(fPos,3));fg.setAttribute('color',new THREE.BufferAttribute(fCol,3));
+    const fm=addMat(new THREE.PointsMaterial({vertexColors:true,size:.18,depthWrite:false,blending:THREE.AdditiveBlending}),.65,false);
+    const foam=new THREE.Points(fg,fm);core.add(foam);
+    /* Gluon flux line connecting the 3 quarks */
+    const lPos=new Float32Array(4*3);
+    const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(lPos,3));
+    const lm=addMat(new THREE.LineBasicMaterial({color:0xe8f3ff,depthWrite:false,blending:THREE.AdditiveBlending}),.7,false);
+    const gLine=new THREE.Line(lg,lm);core.add(gLine);
+    const halo=addSprite(0x6fa8ff,9,.32,SOFT_TEX);core.add(halo);
+    updateCore=(t,evo)=>{
+      const rad=lerp(1.55,1.05,clamp(evo,0,1));
+      for(let i=0;i<3;i++){
+        const a=t*1.1+i*TAU/3;
+        const x=Math.cos(a)*rad,y=Math.sin(t*1.9+i*2.1)*.42,z=Math.sin(a)*rad;
+        quarks[i].position.set(x,y,z);
+        lPos[i*3]=x;lPos[i*3+1]=y;lPos[i*3+2]=z;
+      }
+      lPos[9]=lPos[0];lPos[10]=lPos[1];lPos[11]=lPos[2];lg.attributes.position.needsUpdate=true;
+      knot.rotation.set(t*.28,t*.42,t*.16);
+      knot.scale.setScalar(.72+clamp(evo,0,1)*.48);
+      waveShell.rotation.y=-t*.14;waveShell.scale.setScalar(.85+clamp(evo,0,1)*.38+Math.sin(t*1.4)*.03);
+      foam.rotation.y=t*.05;
+    };
+  }
+  else if(id===1){
+    /* 1: ATOMIC SHELL — luminous nucleus & 4 tilted electron orbitals */
+    const nuc=new THREE.Group();core.add(nuc);
+    const pMat=addMat(new THREE.MeshStandardMaterial({color:0xf48c72,emissive:0xc9553e,emissiveIntensity:.5,roughness:.3}),1,true);
+    const nMat=addMat(new THREE.MeshStandardMaterial({color:0xf3cf82,emissive:0xa67c2e,emissiveIntensity:.4,roughness:.35}),1,true);
+    const nGeo=new THREE.SphereGeometry(.44,14,12);
+    const nucleons=[];
+    for(let i=0;i<16;i++){
+      const phi=Math.acos(1-2*(i+.5)/16),th=Math.PI*(1+Math.sqrt(5))*i;
+      const r=i<6?.48:.92;
+      const m=new THREE.Mesh(nGeo,i%2?pMat:nMat);
+      m.position.set(Math.sin(phi)*Math.cos(th)*r,Math.cos(phi)*r,Math.sin(phi)*Math.sin(th)*r);
+      nuc.add(m);nucleons.push(m);
+    }
+    core.add(addSprite(0xffbe7b,5.8,.4,SOFT_TEX));
+    const orbits=[],eGeo=new THREE.SphereGeometry(.22,12,10);
+    const eMat=addMat(new THREE.MeshBasicMaterial({color:0xa9e9ff}),1,false);
+    const oSpecs=[[2.8,.4,.2,1.2],[3.3,-.55,.6,-0.95],[3.9,.95,-.35,0.78],[4.8,.18,1.15,-0.62]];
+    oSpecs.forEach(([rad,rx,rz,sp],i)=>{
+      const g=new THREE.Group();g.rotation.set(rx,0,rz);
+      const rm=addMat(new THREE.MeshBasicMaterial({color:i===3?0xf3cf82:0x72d4ff,depthWrite:false,blending:THREE.AdditiveBlending}),.38,false);
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(rad,.028,6,72),rm);ring.rotation.x=Math.PI/2;g.add(ring);
+      const els=[];
+      for(let k=0;k<2;k++){const el=new THREE.Mesh(eGeo,eMat);el.add(addSprite(0x7be0ff,1.25,.6));g.add(el);els.push(el);}
+      core.add(g);orbits.push({g,els,rad,sp,req:i===3?.45:0});
+    });
+    updateCore=(t,evo)=>{
+      nuc.rotation.set(t*.25,t*.35,0);
+      const visN=Math.min(16,6+Math.floor(evo*11));
+      nucleons.forEach((m,i)=>{m.visible=i<visN;});
+      orbits.forEach((o,i)=>{
+        o.g.visible=evo>=o.req;
+        o.g.rotation.y=t*.08*(i%2?1:-1);
+        o.els.forEach((el,k)=>{const a=t*o.sp+k*Math.PI+i;el.position.set(Math.cos(a)*o.rad,0,Math.sin(a)*o.rad);});
+      });
+    };
+  }
+  else if(id===2){
+    /* 2: DOUBLE HELIX — twin molecular strands, base pairs & organic crystal field */
+    const helix=new THREE.Group();helix.rotation.set(.45,0,.62);core.add(helix);
+    const sMatA=addMat(new THREE.MeshStandardMaterial({color:0x5ce3c8,emissive:0x1f8c7a,emissiveIntensity:.45,roughness:.28}),1,true);
+    const sMatB=addMat(new THREE.MeshStandardMaterial({color:0x7bc2ff,emissive:0x2968a8,emissiveIntensity:.45,roughness:.28}),1,true);
+    const bpCols=[0xf2c96d,0xf27d8b,0x68e3cf,0xa8b8ff];
+    const bpMats=bpCols.map(hex=>addMat(new THREE.MeshStandardMaterial({color:hex,emissive:hex,emissiveIntensity:.35,roughness:.35}),1,true));
+    const ballG=new THREE.SphereGeometry(.26,12,10),rungG=new THREE.CylinderGeometry(.07,.07,2.5,8).rotateZ(Math.PI/2);
+    const rungs=[];const R_COUNT=20;
+    for(let i=0;i<R_COUNT;i++){
+      const u=(i/(R_COUNT-1))-.5;
+      const a=u*Math.PI*3.4,y=u*11.5;
+      const g=new THREE.Group();g.position.y=y;g.rotation.y=a;
+      const b1=new THREE.Mesh(ballG,sMatA);b1.position.x=-1.35;
+      const b2=new THREE.Mesh(ballG,sMatB);b2.position.x=1.35;
+      const r1=new THREE.Mesh(rungG,bpMats[i%4]);
+      g.add(b1,b2,r1);helix.add(g);rungs.push({g,dist:Math.abs(u)*2});
+    }
+    /* Delicate protein halo rings unfolding with evolution */
+    const pRing=new THREE.Mesh(new THREE.TorusKnotGeometry(3.3,.065,96,8,2,3),addMat(new THREE.MeshBasicMaterial({color:0xf2c96d,depthWrite:false,blending:THREE.AdditiveBlending}),.35,false));
+    core.add(pRing);core.add(addSprite(0x4fd1be,9.5,.28,SOFT_TEX));
+    updateCore=(t,evo)=>{
+      helix.rotation.y=t*.36;
+      const reach=lerp(.48,1.08,clamp(evo,0,1));
+      rungs.forEach(r=>{r.g.visible=r.dist<=reach;});
+      pRing.rotation.set(t*.16,-t*.22,0);
+      pRing.scale.setScalar(.55+clamp(evo,0,1)*.58);
+      pRing.visible=evo>.18;
+    };
+  }
+  else if(id===3){
+    /* 3: LIVING CELL — translucent membrane, nucleus, mitochondria & live mitosis budding */
+    const memMat=addMat(new THREE.MeshPhysicalMaterial({color:0x66e0b8,emissive:0x1a5f4d,emissiveIntensity:.3,roughness:.2,metalness:0,clearcoat:.7,depthWrite:false}),.28,false);
+    const cellA=new THREE.Mesh(new THREE.IcosahedronGeometry(3.2,3),memMat);
+    const nucMat=addMat(new THREE.MeshStandardMaterial({color:0xa88ef5,emissive:0x523c9c,emissiveIntensity:.55,roughness:.35}),.95,true);
+    const nucA=new THREE.Mesh(new THREE.SphereGeometry(1.18,20,16),nucMat);
+    const nucCore=new THREE.Mesh(new THREE.SphereGeometry(.55,14,12),addMat(new THREE.MeshBasicMaterial({color:0xf5d692}),.9,false));
+    nucA.add(nucCore);cellA.add(nucA);core.add(cellA);
+    /* Mitosis daughter cell budding gently as evo climbs past 0.55 */
+    const cellB=new THREE.Mesh(new THREE.IcosahedronGeometry(2.3,3),memMat);
+    const nucB=new THREE.Mesh(new THREE.SphereGeometry(.82,16,14),nucMat);
+    cellB.add(nucB);core.add(cellB);
+    /* Organelles orbiting inside cytoplasm */
+    const orgs=[],oGeo=new THREE.CapsuleGeometry(.22,.48,4,8);
+    const oCols=[0xf4cf76,0x67d8e6,0xf2958c,0x9ef0b8];
+    const oMats=oCols.map(hex=>addMat(new THREE.MeshStandardMaterial({color:hex,emissive:hex,emissiveIntensity:.4,roughness:.35}),.92,true));
+    for(let i=0;i<14;i++){
+      const m=new THREE.Mesh(oGeo,oMats[i%4]);
+      const rad=1.75+rng()*.95,a=i/14*TAU,y=(rng()-.5)*1.6;
+      m.rotation.set(rng()*3,rng()*3,0);
+      core.add(m);orgs.push({m,rad,a,y,sp:.25+rng()*.25,req:i/16});
+    }
+    core.add(addSprite(0x6fe3b5,10.5,.28,SOFT_TEX));
+    updateCore=(t,evo)=>{
+      const b=1+Math.sin(t*1.2)*.035;
+      const split=smoothstep(.55,.98,evo);
+      cellA.position.x=-split*1.55;
+      cellA.scale.set(b*(1+split*.08),1/b,b);
+      nucA.rotation.y=t*.22;
+      cellB.visible=split>.02;
+      cellB.position.set(split*2.55,Math.sin(t)*.15,0);
+      cellB.scale.setScalar(.3+split*.72);
+      orgs.forEach(o=>{o.m.visible=evo>=o.req*.8;const an=o.a+t*o.sp;o.m.position.set(cellA.position.x+Math.cos(an)*o.rad,o.y+Math.sin(t+o.a)*.2,Math.sin(an)*o.rad);o.m.rotation.y+=.008;});
+    };
+  }
+  else if(id===4){
+    /* 4: SANCTUARY BIOSPHERE — warm sunlit floating island, pond, World Tree, growing forest & lantern cottages */
+    const grassMat=addMat(new THREE.MeshStandardMaterial({color:0x68b058,roughness:.85,flatShading:true}),1,true);
+    const rockMat=addMat(new THREE.MeshStandardMaterial({color:0x7e6d5b,roughness:.92,flatShading:true}),1,true);
+    const waterMat=addMat(new THREE.MeshStandardMaterial({color:0x4ac8c4,emissive:0x1b6d72,emissiveIntensity:.35,roughness:.18,metalness:.2}),.9,false);
+    const top=new THREE.Mesh(new THREE.CylinderGeometry(4.6,4.2,.9,14),grassMat);top.position.y=-.45;core.add(top);
+    const base=new THREE.Mesh(new THREE.ConeGeometry(4.15,3.8,10),rockMat);base.rotation.x=Math.PI;base.position.y=-2.8;core.add(base);
+    const pond=new THREE.Mesh(new THREE.CylinderGeometry(1.45,1.45,.08,16),waterMat);pond.position.set(1.3,.02,.8);core.add(pond);
+    /* World Tree */
+    const woodMat=addMat(new THREE.MeshStandardMaterial({color:0x7a5235,roughness:.9,flatShading:true}),1,true);
+    const leafMat=addMat(new THREE.MeshStandardMaterial({color:0x4ea35c,roughness:.8,flatShading:true}),1,true);
+    const blossomMat=addMat(new THREE.MeshStandardMaterial({color:0xf7b2c4,emissive:0x9c4d66,emissiveIntensity:.25,roughness:.75,flatShading:true}),1,true);
+    const wt=new THREE.Group();wt.position.set(-0.85,0,-0.45);
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.26,.48,2.4,7),woodMat);trunk.position.y=1.2;wt.add(trunk);
+    const c1=new THREE.Mesh(new THREE.IcosahedronGeometry(1.35,1),leafMat);c1.position.set(0,2.7,0);wt.add(c1);
+    const c2=new THREE.Mesh(new THREE.IcosahedronGeometry(.95,1),blossomMat);c2.position.set(.75,3.1,.35);wt.add(c2);
+    const c3=new THREE.Mesh(new THREE.IcosahedronGeometry(.85,1),blossomMat);c3.position.set(-.7,3.0,-.25);wt.add(c3);
+    const wtGlow=addSprite(0xf6d57a,4.8,.3,SOFT_TEX);wtGlow.position.y=2.85;wt.add(wtGlow);
+    core.add(wt);
+    /* Growing mini trees + lantern cottages appearing as evo climbs */
+    const grove=[];
+    const tGeo=new THREE.ConeGeometry(.42,1.15,6),trGeo=new THREE.CylinderGeometry(.08,.12,.45,5);
+    for(let i=0;i<18;i++){
+      const a=i/18*TAU+rng()*.2,r=2.1+rng()*1.95;
+      const x=Math.cos(a)*r,z=Math.sin(a)*r;
+      if(Math.hypot(x-1.3,z-.8)<1.6||Math.hypot(x+.85,z+.45)<1.3)continue;
+      const g=new THREE.Group();g.position.set(x,0,z);
+      const tr=new THREE.Mesh(trGeo,woodMat);tr.position.y=.22;
+      const cr=new THREE.Mesh(tGeo,i%4===0?blossomMat:leafMat);cr.position.y=.9;
+      g.add(tr,cr);core.add(g);grove.push({g,s:.7+rng()*.55,req:i/20});
+    }
+    const wallMat=addMat(new THREE.MeshStandardMaterial({color:0xf3e5cc,roughness:.85,flatShading:true}),1,true);
+    const roofMat=addMat(new THREE.MeshStandardMaterial({color:0xc9654b,roughness:.8,flatShading:true}),1,true);
+    const huts=[];
+    [[2.5,-1.5,.45],[-2.3,1.9,.68],[0.4,2.85,.85]].forEach(([x,z,req],i)=>{
+      const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=i*1.3;
+      const w=new THREE.Mesh(new THREE.BoxGeometry(.78,.58,.68),wallMat);w.position.y=.29;
+      const rf=new THREE.Mesh(new THREE.ConeGeometry(.66,.52,4),roofMat);rf.rotation.y=Math.PI/4;rf.position.y=.84;
+      const gl=addSprite(0xffc970,1.4,.55);gl.position.y=.38;
+      g.add(w,rf,gl);core.add(g);huts.push({g,req});
+    });
+    updateCore=(t,evo)=>{
+      core.rotation.y=t*.07;
+      core.position.y=Math.sin(t*.8)*.16;
+      wt.scale.setScalar(lerp(.65,1.22,clamp(evo,0,1)));
+      grove.forEach(tr=>{const k=smoothstep(tr.req-.08,tr.req+.15,evo+.18);tr.g.visible=k>.02;tr.g.scale.setScalar(tr.s*k);});
+      huts.forEach(h=>{const k=smoothstep(h.req-.05,h.req+.15,evo);h.g.visible=k>.02;h.g.scale.setScalar(k);});
+    };
+  }
+  else if(id===5){
+    /* 5: LIVING WORLD — custom GLSL procedural planet (oceans, continents, clouds, city lights, Fresnel) + Moon + orbital ring */
+    const pMat=new THREE.ShaderMaterial({
+      transparent:true,depthWrite:true,
+      uniforms:{uTime:{value:0},uEvo:{value:.25},uAlpha:{value:1},uHue:{value:0},uSun:{value:new THREE.Vector3(.75,.55,.45).normalize()}},
+      vertexShader:`varying vec3 vN;varying vec3 vP;varying vec3 vW;
+        void main(){vP=normalize(position);vN=normalize(mat3(modelMatrix)*normal);vec4 wp=modelMatrix*vec4(position,1.0);vW=wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}`,
+      fragmentShader:`
+        uniform float uTime,uEvo,uAlpha,uHue;uniform vec3 uSun;
+        varying vec3 vN,vP,vW;
+        float hash(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+        float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+          return mix(mix(mix(hash(i+vec3(0,0,0)),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+                     mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+        float fbm(vec3 p){float v=0.0,a=0.5;for(int i=0;i<4;i++){v+=a*noise(p);p*=2.04;a*=0.5;}return v;}
+        vec3 hueRot(vec3 c,float h){float a=h*6.28318;vec3 k=vec3(0.57735);return c*cos(a)+cross(k,c)*sin(a)+k*dot(k,c)*(1.0-cos(a));}
+        void main(){
+          float h=fbm(vP*2.35+vec3(1.2,-0.7,0.4));
+          float seaLvl=0.50;
+          vec3 ocean=mix(vec3(0.05,0.22,0.46),vec3(0.14,0.58,0.68),smoothstep(0.32,seaLvl,h));
+          float lush=smoothstep(0.0,0.65,uEvo);
+          vec3 barren=mix(vec3(0.58,0.44,0.34),vec3(0.76,0.66,0.52),smoothstep(seaLvl,0.75,h));
+          vec3 green=mix(vec3(0.24,0.58,0.34),vec3(0.68,0.64,0.46),smoothstep(0.58,0.78,h));
+          vec3 land=mix(barren,green,lush);
+          vec3 base=mix(ocean,land,smoothstep(seaLvl-0.015,seaLvl+0.02,h));
+          float polar=smoothstep(0.76,0.90,abs(vP.y)+h*0.08);
+          base=mix(base,vec3(0.92,0.95,0.99),polar);
+          float cl=fbm(vP*3.6+vec3(uTime*0.08,0.0,-uTime*0.05));
+          float cloudMask=smoothstep(0.55,0.74,cl)*(0.35+0.65*lush);
+          base=mix(base,vec3(0.96,0.97,1.0),cloudMask*0.78);
+          base=hueRot(base,uHue);
+          float ndl=dot(normalize(vN),uSun);
+          float day=smoothstep(-0.22,0.28,ndl);
+          vec3 col=base*(0.16+0.96*day);
+          /* Golden city lights blooming on land at high evolution */
+          float cities=smoothstep(0.38,0.95,uEvo)*smoothstep(seaLvl+0.01,seaLvl+0.05,h)*(1.0-polar);
+          float cgrid=smoothstep(0.72,0.92,noise(vP*24.0));
+          col+=vec3(1.0,0.78,0.38)*cities*cgrid*(0.35+0.95*(1.0-day))*1.25;
+          /* Fresnel atmospheric rim */
+          vec3 V=normalize(cameraPosition-vW);
+          float fres=pow(1.0-max(dot(normalize(vN),V),0.0),3.0);
+          col+=hueRot(vec3(0.38,0.76,1.0),uHue)*fres*(0.65+0.4*day);
+          gl_FragColor=vec4(col,uAlpha);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`
+    });
+    addMat(pMat,1,true);
+    const planet=new THREE.Mesh(new THREE.SphereGeometry(3.25,48,36),pMat);
+    core.add(planet);
+    core.add(addSprite(0x63b8ff,11.8,.32,SOFT_TEX));
+    /* Orbiting moon */
+    const moon=new THREE.Mesh(new THREE.IcosahedronGeometry(.58,2),addMat(new THREE.MeshStandardMaterial({color:0xd8d2c6,roughness:.9,flatShading:true}),1,true));
+    core.add(moon);
+    /* Orbital civilization ring growing with evo */
+    const oRing=new THREE.Mesh(new THREE.TorusGeometry(4.45,.045,8,96),addMat(new THREE.MeshBasicMaterial({color:0xf4d288,depthWrite:false,blending:THREE.AdditiveBlending}),.65,false));
+    oRing.rotation.x=Math.PI/2-.22;core.add(oRing);
+    updateCore=(t,evo)=>{
+      pMat.uniforms.uTime.value=t;
+      pMat.uniforms.uEvo.value=clamp(evo,0,1.2);
+      planet.rotation.y=t*.16;
+      moon.position.set(Math.cos(t*.42)*5.3,Math.sin(t*.42)*.9,Math.sin(t*.42)*5.3);
+      moon.rotation.y=t*.5;
+      oRing.visible=evo>.52;
+      oRing.rotation.z=t*.22;
+      oRing.scale.setScalar(.88+smoothstep(.52,1,evo)*.14);
+    };
+  }
+  else if(id===6){
+    /* 6: SOLAR SYSTEM — custom GLSL plasma sun, 6 orbiting planets, Saturn rings, asteroid belt & Dyson arcs */
+    const sunMat=new THREE.ShaderMaterial({
+      transparent:true,depthWrite:true,
+      uniforms:{uTime:{value:0},uAlpha:{value:1},uHue:{value:0}},
+      vertexShader:`varying vec3 vP;varying vec3 vN;varying vec3 vW;void main(){vP=normalize(position);vN=normalize(mat3(modelMatrix)*normal);vec4 wp=modelMatrix*vec4(position,1.0);vW=wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}`,
+      fragmentShader:`
+        uniform float uTime,uAlpha,uHue;varying vec3 vP,vN,vW;
+        float h(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}
+        float n(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+        vec3 hueRot(vec3 c,float k){float a=k*6.28318;vec3 u=vec3(0.57735);return c*cos(a)+cross(u,c)*sin(a)+u*dot(u,c)*(1.0-cos(a));}
+        void main(){
+          float p=n(vP*4.5+uTime*0.35)*0.6+n(vP*9.0-uTime*0.5)*0.4;
+          vec3 col=mix(vec3(0.95,0.42,0.12),vec3(1.0,0.92,0.58),p);
+          vec3 V=normalize(cameraPosition-vW);
+          float rim=pow(1.0-max(dot(normalize(vN),V),0.0),2.2);
+          col+=vec3(1.0,0.68,0.28)*rim*0.75;
+          col=hueRot(col,uHue*0.35);
+          gl_FragColor=vec4(col,uAlpha);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`
+    });
+    addMat(sunMat,1,true);
+    const star=new THREE.Mesh(new THREE.SphereGeometry(1.85,36,28),sunMat);core.add(star);
+    core.add(addSprite(0xffb85c,10.5,.46,SOFT_TEX));
+    const specs=[[3.2,.24,0xc2b29f,1.05],[4.4,.36,0xe8b679,.76],[5.9,.44,0x4da8e8,.56],[7.4,.34,0xd96f4a,.42],[9.4,.72,0xe3b986,.26],[11.6,.58,0xdcc99c,.18,true]];
+    const planets=[];
+    const orbitLineMat=addMat(new THREE.MeshBasicMaterial({color:0xf5e0b8,depthWrite:false}),.13,false);
+    specs.forEach(([rad,sz,hex,sp,ringed],i)=>{
+      const tr=new THREE.Mesh(new THREE.RingGeometry(rad-.025,rad+.025,96).rotateX(-Math.PI/2),orbitLineMat);core.add(tr);
+      const pm=new THREE.Mesh(new THREE.SphereGeometry(sz,18,14),addMat(new THREE.MeshStandardMaterial({color:hex,emissive:hex,emissiveIntensity:.18,roughness:.65}),1,true));
+      if(ringed){const rg=new THREE.Mesh(new THREE.RingGeometry(sz*1.35,sz*2.25,40).rotateX(-Math.PI/2+.25),addMat(new THREE.MeshBasicMaterial({color:0xe8d4a2,side:THREE.DoubleSide,depthWrite:false}),.58,false));pm.add(rg);}
+      core.add(pm);planets.push({m:pm,rad,sp,ph:i*1.37});
+    });
+    /* Asteroid belt */
+    const beltN=190,bPos=new Float32Array(beltN*3);
+    for(let i=0;i<beltN;i++){const a=rng()*TAU,r=8.1+rng()*.65;bPos[i*3]=Math.cos(a)*r;bPos[i*3+1]=(rng()-.5)*.28;bPos[i*3+2]=Math.sin(a)*r;}
+    const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(bPos,3));
+    const belt=new THREE.Points(bg,addMat(new THREE.PointsMaterial({color:0xc9b99c,size:.12,depthWrite:false}),.55,false));core.add(belt);
+    /* Dyson harmonic arcs assembling around the sun as evo rises */
+    const dyson=new THREE.Group();
+    const dm=addMat(new THREE.MeshBasicMaterial({color:0xffe49e,depthWrite:false,blending:THREE.AdditiveBlending}),.55,false);
+    for(let i=0;i<3;i++){const arc=new THREE.Mesh(new THREE.TorusGeometry(2.45,.035,6,64),dm);arc.rotation.set(i*1.05,0,i*.65);dyson.add(arc);}
+    core.add(dyson);
+    updateCore=(t,evo)=>{
+      sunMat.uniforms.uTime.value=t;
+      planets.forEach(p=>{const a=p.ph+t*p.sp;p.m.position.set(Math.cos(a)*p.rad,0,Math.sin(a)*p.rad);p.m.rotation.y=t*.6;});
+      belt.rotation.y=t*.08;
+      dyson.visible=evo>.45;dyson.rotation.y=-t*.25;dyson.rotation.x=t*.12;
+      dyson.children.forEach((c,i)=>{c.visible=evo>.45+i*.18;});
+    };
+  }
+  else if(id===7){
+    /* 7: SPIRAL GALAXY — 2,600-star 4-arm logarithmic spiral, accretion core & nebulae */
+    const N=isTouch?1500:2600,pos=new Float32Array(N*3),col=new Float32Array(N*3);
+    const cCore=new THREE.Color(0xffe7b3),cMid=new THREE.Color(0xe69ec8),cOut=new THREE.Color(0x7fb4ff);
+    for(let i=0;i<N;i++){
+      const u=Math.pow(rng(),.78),r=.6+u*12.6,arm=i%4;
+      const spread=(.25+u*.85)*(rng()-.5)*1.4;
+      const a=arm*(TAU/4)+r*.48+spread;
+      pos[i*3]=Math.cos(a)*r;
+      pos[i*3+1]=(rng()-.5)*(1.15*Math.exp(-u*2.8)+.18);
+      pos[i*3+2]=Math.sin(a)*r;
+      if(u<.42)_c1.copy(cCore).lerp(cMid,u/.42);else _c1.copy(cMid).lerp(cOut,(u-.42)/.58);
+      col[i*3]=_c1.r;col[i*3+1]=_c1.g;col[i*3+2]=_c1.b;
+    }
+    const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.BufferAttribute(pos,3));gg.setAttribute('color',new THREE.BufferAttribute(col,3));
+    const stars=new THREE.Points(gg,addMat(new THREE.PointsMaterial({vertexColors:true,size:.21,map:GLOW_TEX,depthWrite:false,blending:THREE.AdditiveBlending}),.92,false));
+    core.add(stars);
+    /* Central supermassive black hole & warm accretion ring */
+    const bh=new THREE.Mesh(new THREE.SphereGeometry(.55,20,16),addMat(new THREE.MeshBasicMaterial({color:0x090612}),1,true));core.add(bh);
+    const acc=new THREE.Mesh(new THREE.TorusGeometry(1.18,.16,10,64).rotateX(Math.PI/2),addMat(new THREE.MeshBasicMaterial({color:0xffd896,depthWrite:false,blending:THREE.AdditiveBlending}),.72,false));core.add(acc);
+    core.add(addSprite(0xffe1a6,7.5,.52,SOFT_TEX));
+    core.add(addSprite(0xc48aff,14,.2,SOFT_TEX));
+    /* Polar jets blooming at high evolution */
+    const jetG=new THREE.CylinderGeometry(.08,.75,7,12,1,true);
+    const jetM=addMat(new THREE.MeshBasicMaterial({color:0x9ed4ff,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}),.24,false);
+    const jetT=new THREE.Mesh(jetG,jetM);jetT.position.y=3.6;const jetB=new THREE.Mesh(jetG,jetM);jetB.rotation.x=Math.PI;jetB.position.y=-3.6;
+    const jets=new THREE.Group();jets.add(jetT,jetB);core.add(jets);
+    updateCore=(t,evo)=>{
+      stars.rotation.y=-t*.09;
+      acc.rotation.y=-t*.55;
+      stars.scale.setScalar(.88+clamp(evo,0,1)*.18);
+      jets.visible=evo>.45;
+      jets.scale.set(1,smoothstep(.45,1,evo),1);
+    };
+  }
+  else if(id===8){
+    /* 8: COSMIC WEB — 3D supercluster filaments & glowing quasar nodes */
+    const N=68,nodes=[];
+    for(let i=0;i<N;i++){
+      const r=i===0?0:1.6+Math.pow(rng(),.7)*11.5,a=rng()*TAU,y=(rng()-.5)*4.6;
+      nodes.push(new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r));
+    }
+    const edgePos=[],edgeCol=[];
+    for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){
+      const d=nodes[i].distanceTo(nodes[j]);
+      if(d<4.6){
+        edgePos.push(nodes[i].x,nodes[i].y,nodes[i].z,nodes[j].x,nodes[j].y,nodes[j].z);
+        const w=1-d/4.6;
+        _c1.setRGB(.45+.5*w,.4+.45*w,.85+.12*w);
+        edgeCol.push(_c1.r,_c1.g,_c1.b,_c1.r,_c1.g,_c1.b);
+      }
+    }
+    const eg=new THREE.BufferGeometry();eg.setAttribute('position',new THREE.Float32BufferAttribute(edgePos,3));eg.setAttribute('color',new THREE.Float32BufferAttribute(edgeCol,3));
+    const webLines=new THREE.LineSegments(eg,addMat(new THREE.LineBasicMaterial({vertexColors:true,depthWrite:false,blending:THREE.AdditiveBlending}),.52,false));
+    core.add(webLines);
+    const np=new Float32Array(N*3),nc=new Float32Array(N*3);
+    nodes.forEach((p,i)=>{np[i*3]=p.x;np[i*3+1]=p.y;np[i*3+2]=p.z;_c1.setHex(i%3===0?0xf6db98:i%3===1?0xbfa8ff:0x7fd8f0);nc[i*3]=_c1.r;nc[i*3+1]=_c1.g;nc[i*3+2]=_c1.b;});
+    const ng=new THREE.BufferGeometry();ng.setAttribute('position',new THREE.BufferAttribute(np,3));ng.setAttribute('color',new THREE.BufferAttribute(nc,3));
+    const nPts=new THREE.Points(ng,addMat(new THREE.PointsMaterial({vertexColors:true,size:1.15,map:GLOW_TEX,depthWrite:false,blending:THREE.AdditiveBlending}),.92,false));
+    core.add(nPts);
+    /* Central great attractor core */
+    core.add(addSprite(0xf4d896,6.8,.42,SOFT_TEX));
+    updateCore=(t,evo)=>{
+      core.rotation.y=t*.055;
+      core.rotation.x=Math.sin(t*.12)*.08;
+      nPts.material.size=.85+clamp(evo,0,1)*.65;
+    };
+  }
+  else{
+    /* 9: HYPERVERSE (4D EXTRA-DIMENSIONAL) — live 4D-rotated Tesseract + Hopf manifolds + Bubble Universes */
+    const ePos=new Float32Array(TESS_EDGES.length*6);
+    const eg=new THREE.BufferGeometry();eg.setAttribute('position',new THREE.BufferAttribute(ePos,3));
+    const eMat=addMat(new THREE.LineBasicMaterial({color:0xf8df9d,depthWrite:false,blending:THREE.AdditiveBlending}),.88,false);
+    const tLines=new THREE.LineSegments(eg,eMat);core.add(tLines);
+    const vPos=new Float32Array(16*3);const vg=new THREE.BufferGeometry();vg.setAttribute('position',new THREE.BufferAttribute(vPos,3));
+    const tPts=new THREE.Points(vg,addMat(new THREE.PointsMaterial({color:0xfff4d6,size:.72,map:GLOW_TEX,depthWrite:false,blending:THREE.AdditiveBlending}),.95,false));
+    core.add(tPts);
+    const hopfA=new THREE.Mesh(new THREE.TorusKnotGeometry(4.6,.065,128,8,2,5),addMat(new THREE.MeshBasicMaterial({color:0x85f0e2,depthWrite:false,blending:THREE.AdditiveBlending}),.42,false));
+    const hopfB=new THREE.Mesh(new THREE.TorusKnotGeometry(5.5,.055,128,8,3,4),addMat(new THREE.MeshBasicMaterial({color:0xe1a6ff,depthWrite:false,blending:THREE.AdditiveBlending}),.34,false));
+    core.add(hopfA,hopfB);
+    /* 12 nested bubble universes echoing the quark loop */
+    const bubs=[],bGeo=new THREE.SphereGeometry(.52,16,12);
+    const bCols=[0xf7d688,0x85f0e2,0xe1a6ff,0xff9cb2];
+    const bMats=bCols.map(hex=>addMat(new THREE.MeshPhysicalMaterial({color:hex,emissive:hex,emissiveIntensity:.35,roughness:.12,clearcoat:.9,depthWrite:false}),.52,false));
+    for(let i=0;i<12;i++){
+      const m=new THREE.Mesh(bGeo,bMats[i%4]);
+      m.add(addSprite(bCols[i%4],1.8,.45));
+      const rad=6.8+(i%3)*1.9,a=i/12*TAU,y=(rng()-.5)*2.6;
+      core.add(m);bubs.push({m,rad,a,y,sp:.14+(i%3)*.06,req:i/15});
+    }
+    core.add(addSprite(0xd9b3ff,10,.3,SOFT_TEX));
+    updateCore=(t,evo)=>{
+      projectTesseract(t,3.4+clamp(evo,0,1)*.75);
+      for(let i=0;i<16;i++){const p=TESS_PROJ[i];vPos[i*3]=p.x;vPos[i*3+1]=p.y;vPos[i*3+2]=p.z;}
+      for(let i=0;i<TESS_EDGES.length;i++){const [a,b]=TESS_EDGES[i],pa=TESS_PROJ[a],pb=TESS_PROJ[b],o=i*6;ePos[o]=pa.x;ePos[o+1]=pa.y;ePos[o+2]=pa.z;ePos[o+3]=pb.x;ePos[o+4]=pb.y;ePos[o+5]=pb.z;}
+      eg.attributes.position.needsUpdate=true;vg.attributes.position.needsUpdate=true;
+      hopfA.rotation.set(t*.14,t*.22,0);hopfB.rotation.set(-t*.12,t*.18,t*.1);
+      hopfB.visible=evo>.2;
+      bubs.forEach(b=>{b.m.visible=evo>=b.req*.65;const an=b.a+t*b.sp;b.m.position.set(Math.cos(an)*b.rad,b.y+Math.sin(t+b.a)*.45,Math.sin(an)*b.rad);});
+    };
+  }
+
+  /* Per-stratum instanced motes, halos, evolved creations & Entropy Rifts */
+  const moteMat=addMat(new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x333333,emissiveIntensity:.65,roughness:.22,metalness:.1}),1,true);
+  const moteMesh=new THREE.InstancedMesh(sharedMoteGeos[id],moteMat,44);
+  moteMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);moteMesh.setColorAt(0,new THREE.Color(1,1,1));moteMesh.count=0;moteMesh.frustumCulled=false;
+  const haloMat=addMat(new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}),.55,false);
+  const haloMesh=new THREE.InstancedMesh(sharedHaloGeo,haloMat,44);
+  haloMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);haloMesh.setColorAt(0,new THREE.Color(1,1,1));haloMesh.count=0;haloMesh.frustumCulled=false;
+  const bornMat=addMat(new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x524228,emissiveIntensity:.8,roughness:.2,metalness:.35}),1,true);
+  const bornMesh=new THREE.InstancedMesh(new THREE.OctahedronGeometry(.38,1),bornMat,36);
+  bornMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);bornMesh.setColorAt(0,new THREE.Color(1,1,1));bornMesh.count=0;bornMesh.frustumCulled=false;
+  entities.add(moteMesh,haloMesh,bornMesh);
+
+  /* Rift meshes (up to 4 active per stratum) */
+  const riftMeshes=[];
+  const rCoreMat=addMat(new THREE.MeshStandardMaterial({color:0x1a0d26,emissive:0x5e1e2b,emissiveIntensity:.8,roughness:.35,flatShading:true}),.96,true);
+  const rRingMat=addMat(new THREE.MeshBasicMaterial({color:0xf08476,depthWrite:false,blending:THREE.AdditiveBlending}),.78,false);
+  for(let i=0;i<4;i++){
+    const rg=new THREE.Group();
+    const rc=new THREE.Mesh(sharedRiftCoreGeo,rCoreMat);
+    const rr1=new THREE.Mesh(sharedRiftRingGeo,rRingMat);rr1.rotation.x=Math.PI/2;
+    const rr2=new THREE.Mesh(sharedRiftRingGeo,rRingMat);rr2.rotation.x=.7;rr2.scale.setScalar(.82);
+    rg.add(rc,rr1,rr2,addSprite(0xf07a6c,3.6,.38,SOFT_TEX));
+    rg.visible=false;entities.add(rg);
+    riftMeshes.push({g:rg,c:rc,r1:rr1,r2:rr2});
+  }
+
+  /* Subtle play-plane perimeter guide */
+  const guideMat=addMat(new THREE.MeshBasicMaterial({color:STRATA[id].accent,depthWrite:false,side:THREE.DoubleSide}),.11,false);
+  const guide=new THREE.Mesh(new THREE.RingGeometry(12.85,12.92,96).rotateX(-Math.PI/2),guideMat);
+  guide.position.y=-.08;entities.add(guide);
+
+  scene.add(group);
+  return{id,group,core,entities,mats,updateCore,moteMesh,haloMesh,bornMesh,riftMeshes};
+}
+
+const VIEWS=Array.from({length:NUM_STRATA},(_,i)=>makeStratumView(i));
+
+/* ================= 3D CATALYST VESSEL (PLAYER) ================= */
+const catalystGroup=new THREE.Group();
+const catCoreMat=new THREE.MeshStandardMaterial({color:0xfff6e0,emissive:0xf4cb74,emissiveIntensity:.95,roughness:.18,metalness:.25});
+const catRingMat=new THREE.MeshBasicMaterial({color:0xf4d288,transparent:true,opacity:.85,depthWrite:false,blending:THREE.AdditiveBlending});
+const catRingMat2=new THREE.MeshBasicMaterial({color:0x76e8dc,transparent:true,opacity:.72,depthWrite:false,blending:THREE.AdditiveBlending});
+const catCore=new THREE.Mesh(new THREE.OctahedronGeometry(.42,1),catCoreMat);
+const catRingA=new THREE.Mesh(new THREE.TorusGeometry(.76,.04,8,40),catRingMat);catRingA.rotation.x=Math.PI/2;
+const catRingB=new THREE.Mesh(new THREE.TorusGeometry(.96,.028,8,40),catRingMat2);catRingB.rotation.set(.8,0,.4);
+const catGlow=makeGlowSprite(0xf7d68a,3.4,.58);
+catalystGroup.add(catCore,catRingA,catRingB,catGlow);
+scene.add(catalystGroup);
+
+/* ================= POOLED 3D PARTICLES & SOFT HARMONIC RINGS ================= */
+const PART_N=isTouch?240:420;
+const pX=new Float32Array(PART_N),pY=new Float32Array(PART_N),pZ=new Float32Array(PART_N);
+const pVX=new Float32Array(PART_N),pVY=new Float32Array(PART_N),pVZ=new Float32Array(PART_N);
+const pLife=new Float32Array(PART_N),pMax=new Float32Array(PART_N),pSz=new Float32Array(PART_N);
+let pIdx=0;
+const partMesh=new THREE.InstancedMesh(
+  new THREE.OctahedronGeometry(1,0),
+  new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending}),
+  PART_N
+);
+partMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);partMesh.frustumCulled=false;
+for(let i=0;i<PART_N;i++){_dummy.position.set(0,-500,0);_dummy.scale.setScalar(.0001);_dummy.updateMatrix();partMesh.setMatrixAt(i,_dummy.matrix);partMesh.setColorAt(i,_c1.setHex(0xffffff));}
+scene.add(partMesh);
+
+function spawnParticle(x,y,z,vx,vy,vz,hex,sz=.13,life=.9){
+  const i=pIdx;pIdx=(pIdx+1)%PART_N;
+  pX[i]=x;pY[i]=y;pZ[i]=z;pVX[i]=vx;pVY[i]=vy;pVZ[i]=vz;
+  pLife[i]=pMax[i]=life;pSz[i]=sz;
+  partMesh.setColorAt(i,_c1.setHex(hex));
+}
+function spawnBurst(x,y,z,hex,count=14,speed=3.4,sz=.14,life=.95){
+  for(let k=0;k<count;k++){
+    const a=Math.random()*TAU,sp=speed*(.35+Math.random()*.75),vy=(Math.random()-.3)*speed*.55;
+    spawnParticle(x,y,z,Math.cos(a)*sp,vy,Math.sin(a)*sp,hex,sz*(.6+Math.random()*.8),life*(.7+Math.random()*.5));
+  }
+}
+function updateParticles(dt){
+  let dirty=false;
+  for(let i=0;i<PART_N;i++){
+    if(pLife[i]<=0)continue;
+    dirty=true;
+    pLife[i]-=dt;
+    if(pLife[i]<=0){_dummy.position.set(0,-500,0);_dummy.scale.setScalar(.0001);_dummy.updateMatrix();partMesh.setMatrixAt(i,_dummy.matrix);continue;}
+    const drag=Math.exp(-2.1*dt);
+    pVX[i]*=drag;pVY[i]*=drag;pVZ[i]*=drag;
+    pX[i]+=pVX[i]*dt;pY[i]+=pVY[i]*dt;pZ[i]+=pVZ[i]*dt;
+    const k=pLife[i]/pMax[i];
+    const s=pSz[i]*Math.sin(k*Math.PI);
+    _dummy.position.set(pX[i],pY[i],pZ[i]);
+    _dummy.rotation.set(pLife[i]*3,pLife[i]*2.2,0);
+    _dummy.scale.setScalar(Math.max(.001,s));
+    _dummy.updateMatrix();
+    partMesh.setMatrixAt(i,_dummy.matrix);
+  }
+  if(dirty){partMesh.instanceMatrix.needsUpdate=true;if(partMesh.instanceColor)partMesh.instanceColor.needsUpdate=true;}
+}
+
+/* Soft 3D expanding harmonic rings (never harsh or flashing) */
+const RINGS3D=[];let r3Idx=0;
+const r3Geo=new THREE.RingGeometry(.92,1.0,64).rotateX(-Math.PI/2);
+for(let i=0;i<18;i++){
+  const m=new THREE.Mesh(r3Geo,new THREE.MeshBasicMaterial({color:0xf0c978,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+  m.visible=false;scene.add(m);RINGS3D.push({m,life:0,max:1,r:5,op:.55});
+}
+function spawnRing3D(x,y,z,hex,r=6,life=.9,op=.52){
+  const o=RINGS3D[r3Idx++%RINGS3D.length];
+  o.m.position.set(x,y,z);o.m.material.color.setHex(hex);
+  o.life=o.max=life;o.r=r;o.op=op;o.m.visible=true;o.m.scale.setScalar(.2);
+}
+function updateRings3D(dt){
+  for(const o of RINGS3D){
+    if(o.life<=0)continue;
+    o.life-=dt;
+    if(o.life<=0){o.m.visible=false;continue;}
+    const k=1-o.life/o.max;
+    const e=1-Math.pow(1-k,3);
+    o.m.scale.setScalar(.25+e*o.r);
+    o.m.material.opacity=Math.sin((1-k)*Math.PI*.5)*o.op;
+  }
+}
+/* ================= PURE SVG INFINITE-SCALE OVERLAY ================= */
+const svgRoot=$('svgLayer');
+const svgAstrolabe=$('svgAstrolabe');
+const svgBlueprints=$('svgBlueprints');
+const svgHyper=$('svgHyper');
+const svgBonds=$('svgBonds');
+const svgTethers=$('svgTethers');
+const svgRifts=$('svgRifts');
+const svgRipples=$('svgRipples');
+const svgCatalyst=$('svgCatalyst');
+const svgLabels=$('svgLabels');
+
+/* 1. Logarithmic infinite-zoom astrolabe rings */
+const astroRings=[];
+for(let i=0;i<5;i++){
+  const g=svgEl('g');
+  const c=svgEl('circle',{fill:'none',stroke:'#f4e3be','stroke-width':i%2?'.7':'1','stroke-dasharray':i%2?'3 9':'18 10 2 10'});
+  g.appendChild(c);svgAstrolabe.appendChild(g);astroRings.push({g,c});
+}
+const astroCross=svgEl('path',{fill:'none',stroke:'#f4e3be','stroke-width':'.6','stroke-opacity':'.16'});
+svgAstrolabe.appendChild(astroCross);
+
+/* 2. Sacred/scientific evolution mandala (pure SVG blueprint) */
+const bpGroup=svgEl('g');svgBlueprints.appendChild(bpGroup);
+const bpHex=svgEl('polygon',{fill:'none',stroke:'#f0c978','stroke-width':'.8','stroke-opacity':'.22'});
+const bpHex2=svgEl('polygon',{fill:'none',stroke:'#68dfd1','stroke-width':'.7','stroke-opacity':'.18'});
+const bpTicks=svgEl('path',{fill:'none',stroke:'#f6f0e4','stroke-width':'.8','stroke-opacity':'.22'});
+const bpOrbitA=svgEl('ellipse',{fill:'none',stroke:'#f0c978','stroke-width':'.7','stroke-dasharray':'5 7','stroke-opacity':'.2'});
+const bpOrbitB=svgEl('ellipse',{fill:'none',stroke:'#68dfd1','stroke-width':'.7','stroke-dasharray':'5 7','stroke-opacity':'.16'});
+bpGroup.append(bpOrbitA,bpOrbitB,bpHex,bpHex2,bpTicks);
+
+/* 3. Synchronized 4D Tesseract vector projection (32 razor-sharp SVG lines + 16 dots) */
+const hyperLines=TESS_EDGES.map((_,i)=>{
+  const l=svgEl('line',{stroke:i%3===0?'#f7d688':i%3===1?'#85f0e2':'#e1a6ff','stroke-width':'1.05','stroke-linecap':'round'});
+  svgHyper.appendChild(l);return l;
+});
+const hyperDots=Array.from({length:16},()=>{
+  const d=svgEl('circle',{r:'2.4',fill:'#fff5da'});
+  svgHyper.appendChild(d);return d;
+});
+const _tp2d=Array.from({length:16},()=>({x:0,y:0,ok:false}));
+
+/* 4. Affinity bond lines between nearby motes */
+const MAX_BONDS=28;
+const bondLines=Array.from({length:MAX_BONDS},()=>{
+  const l=svgEl('line',{stroke:'#f6e6be','stroke-width':'.9','stroke-dasharray':'3 4',opacity:'0'});
+  svgBonds.appendChild(l);return l;
+});
+
+/* 5. Quadratic-Bezier fusion tethers from Catalyst to pulled motes */
+const MAX_TETHERS=18;
+const tetherPaths=Array.from({length:MAX_TETHERS},()=>{
+  const p=svgEl('path',{fill:'none',stroke:'#f0c978','stroke-width':'1.45','stroke-linecap':'round',opacity:'0'});
+  svgTethers.appendChild(p);return p;
+});
+
+/* 6. Entropy Rift vector arcs */
+const riftSvgs=Array.from({length:4},()=>{
+  const g=svgEl('g',{opacity:'0'});
+  const bg=svgEl('circle',{r:'42',fill:'url(#riftGrad)'});
+  const outer=svgEl('circle',{r:'32',fill:'none',stroke:'#f08476','stroke-width':'1.4','stroke-dasharray':'10 6'});
+  const hp=svgEl('circle',{r:'26',fill:'none',stroke:'#ffd2c9','stroke-width':'2','stroke-linecap':'round'});
+  g.append(bg,outer,hp);svgRifts.appendChild(g);return{g,bg,outer,hp};
+});
+
+/* 7. Pure SVG expanding ripples */
+const SVG_RIPPLES=Array.from({length:14},()=>{
+  const c=svgEl('circle',{fill:'none',stroke:'#f0c978','stroke-width':'1.3',opacity:'0'});
+  svgRipples.appendChild(c);return{c,life:0,max:1,x:0,y:0,r0:14,r1:90,col:'#f0c978'};
+});
+let srIdx=0;
+function spawnSvgRipple(wx,wy,wz,col='#f0c978',r1=95,life=.95){
+  const p=project3(wx,wy,wz);if(!p.ok)return;
+  const o=SVG_RIPPLES[srIdx++%SVG_RIPPLES.length];
+  o.life=o.max=life;o.x=p.x;o.y=p.y;o.r0=12;o.r1=r1;o.col=col;
+  o.c.setAttribute('stroke',col);
+}
+
+/* 8. Catalyst diegetic SVG ring (well field + reticle + wave cooldown arc) */
+const catWell=svgEl('circle',{r:'70',fill:'url(#wellGrad)',stroke:'#f0c978','stroke-width':'.8','stroke-dasharray':'6 8','stroke-opacity':'.35'});
+const catRet=svgEl('circle',{r:'22',fill:'none',stroke:'#fff3d6','stroke-width':'1.1','stroke-opacity':'.65'});
+const catCd=svgEl('circle',{r:'27',fill:'none',stroke:'#68dfd1','stroke-width':'2','stroke-linecap':'round','stroke-dasharray':'169.65','stroke-dashoffset':'0'});
+const catDot=svgEl('circle',{r:'2.4',fill:'#fff8e7'});
+svgCatalyst.append(catWell,catRet,catCd,catDot);
+
+/* 9. Rising pure-SVG callout text pool */
+const SVG_LABELS=Array.from({length:12},()=>{
+  const t=svgEl('text',{
+    'text-anchor':'middle','font-family':'Plus Jakarta Sans, sans-serif',
+    'font-weight':'700','font-size':'12','letter-spacing':'0.12em',
+    fill:'#fce6b3',opacity:'0'
+  });
+  svgLabels.appendChild(t);return{t,life:0,max:1,wx:0,wy:0,wz:0};
+});
+let slIdx=0;
+function spawnLabel(wx,wy,wz,text,col='#fce6b3',sz=12){
+  const o=SVG_LABELS[slIdx++%SVG_LABELS.length];
+  o.life=o.max=1.35;o.wx=wx;o.wy=wy;o.wz=wz;
+  o.t.textContent=text;o.t.setAttribute('fill',col);o.t.setAttribute('font-size',String(sz));
+}
+
+/* 10. Interactive right-edge SVG Scale Spine */
+const spineSvg=$('spineSvg');
+const SPINE_TOP=18,SPINE_BOT=312;
+const spineY=i=>lerp(SPINE_BOT,SPINE_TOP,i/9);
+spineSvg.appendChild(svgEl('line',{x1:'23',y1:SPINE_TOP,x2:'23',y2:SPINE_BOT,stroke:'rgba(246,232,198,.22)','stroke-width':'1.2'}));
+const spineNodes=[];
+for(let i=0;i<NUM_STRATA;i++){
+  const y=spineY(i);
+  const g=svgEl('g',{class:'spine-node','data-i':i});
+  const hit=svgEl('rect',{x:'-50',y:y-14,width:'94',height:'28',fill:'transparent'});
+  const alertC=svgEl('circle',{cx:'23',cy:y,r:'12',fill:'none',stroke:'#f08476','stroke-width':'1.4',opacity:'0'});
+  const bgC=svgEl('circle',{cx:'23',cy:y,r:'8.5',fill:'rgba(8,12,24,.75)',stroke:'rgba(246,232,198,.22)','stroke-width':'1.2'});
+  const progC=svgEl('circle',{cx:'23',cy:y,r:'8.5',fill:'none',stroke:STRATA[i].accent,'stroke-width':'2','stroke-dasharray':'53.4','stroke-dashoffset':'53.4',transform:`rotate(-90 23 ${y})`,'stroke-linecap':'round'});
+  const dotC=svgEl('circle',{cx:'23',cy:y,r:'2.4',fill:'rgba(246,232,198,.45)'});
+  const lbl=svgEl('text',{x:'8',y:y});lbl.textContent=STRATA[i].short;
+  g.append(hit,alertC,bgC,progC,dotC,lbl);
+  spineSvg.appendChild(g);
+  spineNodes.push({g,alertC,progC,dotC});
+}
+const spineMarker=svgEl('polygon',{points:'36,0 43,-4.5 43,4.5',fill:'#f0c978'});
+spineSvg.appendChild(spineMarker);
+
+const _pVec=new THREE.Vector3();
+function project3(x,y,z){
+  _pVec.set(x,y,z).project(camera);
+  return{x:(_pVec.x*.5+.5)*innerWidth,y:(-_pVec.y*.5+.5)*innerHeight,ok:_pVec.z>-1&&_pVec.z<1};
+}
+function polyPts(cx,cy,r,sides,rot){
+  let s='';
+  for(let i=0;i<sides;i++){const a=rot+i*TAU/sides;s+=(i?' ':'')+(cx+Math.cos(a)*r).toFixed(1)+','+(cy+Math.sin(a)*r).toFixed(1);}
+  return s;
+}
+
+/* ================= INFINITE UNIVERSE DATA MODEL ================= */
+const worldMap=new Map();
+let runSeed=42;
+
+function createMote(rng,id,coreR,near=false){
+  const a=rng()*TAU;
+  const r=near?(coreR+1.6+rng()*3.8):(coreR+1.9+rng()*(10.6-coreR));
+  const sp=.32+rng()*.45;
+  return{
+    x:Math.cos(a)*r,z:Math.sin(a)*r,y:(rng()-.5)*.45,
+    vx:-Math.sin(a)*sp,vz:Math.cos(a)*sp,
+    kind:Math.floor(rng()*3),
+    ph:rng()*TAU,
+    pulled:false,
+    age:0
+  };
+}
+function getStratumData(k){
+  let st=worldMap.get(k);
+  if(st)return st;
+  const id=mod(k,NUM_STRATA);
+  const cycle=Math.floor(k/NUM_STRATA);
+  const def=STRATA[id];
+  const rng=makeRng(hashSeed(runSeed+k*131,cycle*997+id));
+  const motes=[];
+  const initCount=24;
+  for(let i=0;i<initCount;i++)motes.push(createMote(rng,id,def.coreR,i<9));
+  st={
+    k,id,cycle,
+    evo:k===5?.18:(.06+rng()*.08),
+    transcended:false,
+    transCount:0,
+    motes,
+    born:[],
+    rifts:[],
+    spawnT:0
+  };
+  /* Seed 3 gentle initial orbital creations so every world feels alive on arrival */
+  for(let i=0;i<3;i++){
+    st.born.push({rad:def.coreR+1.4+i*1.8,a:i*2.1+rng(),y:(rng()-.5)*.9,sp:(.18+rng()*.14)*(i%2?1:-1),kind:i%3,sz:.65+rng()*.3,gold:false});
+  }
+  worldMap.set(k,st);
+  /* Keep memory bounded even after zooming through 100+ infinite cosmic cycles */
+  if(worldMap.size>160){
+    for(const key of worldMap.keys()){if(Math.abs(key-camScale)>45){worldMap.delete(key);if(worldMap.size<=130)break;}}
+  }
+  return st;
+}
+
+/* ================= GAME STATE ================= */
+const G={
+  mode:'title',
+  zen:false,
+  score:0,
+  coherence:100,
+  combo:1,
+  comboT:0,
+  epoch:1,
+  fusions:0,
+  transcended:0,
+  purified:0,
+  time:0,
+  riftTimer:15,
+  pullRadius:5.2,
+  pullPower:14.5,
+  waveCd:0,
+  waveMax:2.8,
+  lastActiveK:5,
+  bannerK:5,
+  bannerLock:0,
+  shake:0,
+  hintTimer:0
+};
+const P={x:0,z:7.2,vx:0,vz:0,y:.35,pulling:false,boost:false};
+const cam={yaw:0,pitch:.76,dist:24.8,tYaw:0,tPitch:.76};
+let camScale=5.0,targetScale=5.0,prevScale=5.0,zoomSpeed=0,autoZoom=0,elapsed=0,titleManualT=0,pinchCooldown=0;
+
+/* Input state */
+const keys=new Set();
+const pointer={x:innerWidth/2,y:innerHeight/2,lDown:false,rDown:false,rBtn:-1,rMoved:0,rX:0,rY:0};
+const activeTouches=new Map();
+let pinchDist0=0,pinchScale0=5,touchFuse=false;
+let spineDrag=null;
+let aimWorld={x:0,z:7.2,valid:false};
+const _ray=new THREE.Raycaster(),_ndc=new THREE.Vector2(),_plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),_hit=new THREE.Vector3();
+
+/* ================= UI HELPERS ================= */
+let bannerTimer=null;
+function showBanner(title,sub='',dur=3100){
+  $('bannerTitle').textContent=title;
+  $('bannerSub').textContent=sub;
+  $('banner').classList.add('on');
+  clearTimeout(bannerTimer);
+  bannerTimer=setTimeout(()=>$('banner').classList.remove('on'),dur);
+}
+function showScreen(id){
+  ['titleScreen','pauseScreen','overScreen'].forEach(s=>$(s).classList.toggle('on',s===id));
+  $('hud').classList.toggle('on',G.mode==='playing'||G.mode==='paused');
+  document.body.classList.toggle('playing',G.mode==='playing');
+}
+function addScore(base){
+  const pts=Math.round(base*G.combo*(1+(G.epoch-1)*.18));
+  G.score+=pts;
+  G.combo=Math.min(8,+(G.combo+.25).toFixed(2));
+  G.comboT=4.2;
+  return pts;
+}
+
+/* ================= EVOLUTION, FUSION, WAVES & RIFTS ================= */
+function addEvo(st,amount,cascade=true){
+  st.evo+=amount;
+  if(cascade){
+    const up=getStratumData(st.k+1);up.evo+=amount*.22;
+    const dn=getStratumData(st.k-1);dn.evo+=amount*.14;
+    if(!up.transcended&&up.evo>=1)completeStratum(up,false);
+    if(!dn.transcended&&dn.evo>=1)completeStratum(dn,false);
+  }
+  if(!st.transcended&&st.evo>=1){
+    completeStratum(st,true);
+  }else if(st.transcended&&st.evo>=1+st.transCount){
+    st.transCount++;
+    const bonus=addScore(650);
+    G.coherence=Math.min(100,G.coherence+8);
+    if(st.k===Math.round(camScale)){
+      spawnRing3D(0,.15,0,0xf6d57a,12.5,1.25,.55);
+      spawnSvgRipple(0,0,0,'#f6d57a',220,1.2);
+      spawnLabel(0,1.8,0,`+${fmtNum(bonus)} HARMONIC CYCLE`,'#ffe6a6',13);
+      audio.ascend();
+    }
+  }
+}
+
+function completeStratum(st,isCurrent){
+  st.transcended=true;st.transCount=1;
+  G.transcended++;
+  G.epoch=1+Math.floor(G.transcended/2);
+  /* Smooth, automatic non-pausing evolution of the Catalyst */
+  G.pullRadius=Math.min(9.0,5.2+G.transcended*.28);
+  G.pullPower=Math.min(24,14.5+G.transcended*.55);
+  G.waveMax=Math.max(1.5,2.8-G.transcended*.08);
+  G.coherence=Math.min(100,G.coherence+15);
+  const bonus=addScore(1000);
+  /* Seed adjacent scales gently */
+  const up=getStratumData(st.k+1);up.evo+=.18;
+  const def=STRATA[st.id];
+  /* Clear any active rifts inside the transcended stratum in a graceful blossom */
+  if(st.rifts.length){
+    for(const r of st.rifts){
+      G.purified++;
+      if(isCurrent)spawnBurst(r.x,.4,r.z,0x85f0e2,16,3.8,.15,1.0);
+    }
+    st.rifts.length=0;
+  }
+  /* Add a bright golden crown creation */
+  if(st.born.length<36)st.born.push({rad:def.coreR+2.1+Math.random()*3.8,a:Math.random()*TAU,y:(Math.random()-.5)*1.0,sp:.26,kind:0,sz:1.05,gold:true});
+  audio.ascend();
+  if(isCurrent){
+    G.shake=Math.max(G.shake,.22);
+    spawnRing3D(0,.15,0,0xf7d688,13.5,1.4,.6);
+    spawnRing3D(0,.15,0,0x76e8dc,9.5,1.1,.45);
+    spawnSvgRipple(0,0,0,'#f7d688',260,1.35);
+    spawnBurst(0,.6,0,0xf7d688,28,4.6,.18,1.25);
+    const nextDef=STRATA[mod(st.k+1,NUM_STRATA)];
+    const sub=st.id===9?`CYCLE ${fmtCycle(st.cycle+1)} AWAKENS · SCROLL OUT`:`+${fmtNum(bonus)} · CASCADE INTO ${nextDef.name}`;
+    showBanner(`${def.name} TRANSCENDENT`,sub,3400);
+  }else{
+    spawnLabel(0,2.5,0,`${def.short} TRANSCENDED`,'#85f0e2',12);
+  }
+}
+
+function addCreation(st,x,z,kind,gold=false){
+  const def=STRATA[st.id];
+  if(st.born.length>=36)st.born.shift();
+  const rad=clamp(Math.hypot(x,z),def.coreR+1.1,11.6);
+  st.born.push({rad,a:Math.atan2(z,x),y:(Math.random()-.5)*.95,sp:(.16+Math.random()*.18)*(Math.random()<.5?1:-1),kind,sz:gold?.98:.68+Math.random()*.24,gold});
+}
+
+function triggerWave(){
+  if(G.mode!=='playing'||G.waveCd>0)return;
+  G.waveCd=G.waveMax;
+  const k=Math.round(camScale),st=getStratumData(k),def=STRATA[st.id];
+  audio.wave(st.id);
+  G.shake=Math.max(G.shake,.14);
+  spawnRing3D(P.x,.2,P.z,0x78eadb,10.5,.95,.55);
+  spawnRing3D(P.x,.2,P.z,0xf0c978,6.5,.75,.42);
+  spawnSvgRipple(P.x,.2,P.z,'#68dfd1',185,.95);
+  spawnBurst(P.x,.35,P.z,0x8ef2e6,18,4.4,.13,.85);
+  /* Harmonize nearby motes toward their nearest partner & gently nudge toward core */
+  for(const m of st.motes){
+    const dx=m.x-P.x,dz=m.z-P.z,d=Math.hypot(dx,dz);
+    if(d<10.5){
+      const cd=Math.hypot(m.x,m.z)||1;
+      m.vx+=(-m.x/cd)*3.8;m.vz+=(-m.z/cd)*3.8;
+    }
+  }
+  /* Purify nearby Entropy Rifts */
+  for(let i=st.rifts.length-1;i>=0;i--){
+    const r=st.rifts[i],d=Math.hypot(r.x-P.x,r.z-P.z);
+    if(d<10.2){
+      r.hp-=58;
+      spawnRing3D(r.x,.2,r.z,0xf4d38c,3.5,.6,.48);
+      spawnBurst(r.x,.4,r.z,0x85f0e2,10,3.2,.12,.7);
+      if(r.hp<=0)purifyRift(st,i);
+    }
+  }
+}
+
+function purifyRift(st,idx){
+  const r=st.rifts[idx];st.rifts.splice(idx,1);
+  G.purified++;G.coherence=Math.min(100,G.coherence+9);
+  const pts=addScore(420);
+  const def=STRATA[st.id];
+  audio.purify(st.id);
+  spawnRing3D(r.x,.2,r.z,0x85f0e2,5.8,.9,.55);
+  spawnSvgRipple(r.x,.2,r.z,'#85f0e2',125,.95);
+  spawnBurst(r.x,.4,r.z,0xffe29c,20,4.2,.15,1.0);
+  spawnLabel(r.x,1.1,r.z,`+${fmtNum(pts)} PURIFIED`,'#85f0e2',13);
+  addCreation(st,r.x,r.z,Math.floor(Math.random()*3),true);
+  addEvo(st,.11,true);
+  /* Spawn 3 fresh motes from the healed rift */
+  for(let c=0;c<3;c++){
+    const a=c*TAU/3+Math.random()*.4;
+    if(st.motes.length<40)st.motes.push({x:r.x+Math.cos(a)*.8,z:r.z+Math.sin(a)*.8,y:0,vx:Math.cos(a)*2.2,vz:Math.sin(a)*2.2,kind:c,ph:Math.random()*TAU,pulled:false,age:0});
+  }
+}
+
+function spawnRiftIn(k){
+  const st=getStratumData(k);
+  if(st.rifts.length>=3)return;
+  const def=STRATA[st.id];
+  const a=Math.random()*TAU,rad=def.coreR+3.8+Math.random()*4.2;
+  st.rifts.push({x:Math.cos(a)*rad,z:Math.sin(a)*rad,hp:100,maxHp:100,a,rad,sp:(.08+Math.random()*.07)*(Math.random()<.5?1:-1),age:0});
+}
+
+function findNearestRift(){
+  const baseCy=Math.floor((camScale+0.5)/NUM_STRATA);
+  let best=null,bestD=1e9;
+  for(const [k,st] of worldMap){
+    if(!st.rifts.length)continue;
+    if(Math.abs(k-camScale)>12)continue;
+    const d=Math.abs(k-camScale);
+    if(d<bestD){bestD=d;best=st;}
+  }
+  return best;
+}
+
+/* ================= SIMULATION STEP ================= */
+function updateSimulation(dt){
+  G.time+=dt;
+  G.waveCd=Math.max(0,G.waveCd-dt);
+  if(G.comboT>0){G.comboT-=dt;if(G.comboT<=0)G.combo=1;}
+  G.bannerLock=Math.max(0,G.bannerLock-dt);
+
+  /* Continuous infinite scale control */
+  let zKey=0;
+  if(keys.has('KeyE')||keys.has('Equal')||keys.has('NumpadAdd')||keys.has('PageUp'))zKey+=1;
+  if(keys.has('KeyQ')||keys.has('Minus')||keys.has('NumpadSubtract')||keys.has('PageDown'))zKey-=1;
+  if(zKey!==0||autoZoom!==0){
+    const rate=(keys.has('ShiftLeft')||keys.has('ShiftRight'))?2.6:1.45;
+    targetScale+=(zKey+autoZoom)*rate*dt;
+  }
+  prevScale=camScale;
+  camScale=damp(camScale,targetScale,7.5,dt);
+  zoomSpeed=(camScale-prevScale)/Math.max(dt,.001);
+
+  const activeK=Math.round(camScale);
+  const activeSt=getStratumData(activeK);
+  const def=STRATA[activeSt.id];
+
+  if(activeK!==G.lastActiveK){
+    G.lastActiveK=activeK;
+    /* Keep catalyst comfortably outside the new stratum's centerpiece */
+    const pr=Math.hypot(P.x,P.z);
+    if(pr<def.coreR+1.1){
+      const a=pr>.05?Math.atan2(P.z,P.x):Math.PI/2;
+      P.x=Math.cos(a)*(def.coreR+2.1);P.z=Math.sin(a)*(def.coreR+2.1);
+    }
+    if(Math.abs(zoomSpeed)<3.2&&G.bannerLock<=0){
+      showBanner(def.name,`${def.unit} · ${fmtCycle(activeSt.cycle)}`,2400);
+      G.bannerLock=1.2;
+    }
+  }
+
+  /* Catalyst movement (keyboard + pointer glide) */
+  let ix=0,iz=0;
+  if(keys.has('KeyD')||keys.has('ArrowRight'))ix+=1;
+  if(keys.has('KeyA')||keys.has('ArrowLeft'))ix-=1;
+  if(keys.has('KeyS')||keys.has('ArrowDown'))iz+=1;
+  if(keys.has('KeyW')||keys.has('ArrowUp'))iz-=1;
+  const boost=keys.has('ShiftLeft')||keys.has('ShiftRight');
+  const maxSpd=boost?15.5:10.8;
+  const keyMag=Math.hypot(ix,iz);
+
+  if(keyMag>.05){
+    ix/=keyMag;iz/=keyMag;
+    const cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw);
+    const wx=ix*cy+iz*sy,wz=-ix*sy+iz*cy;
+    P.vx=damp(P.vx,wx*maxSpd,10,dt);
+    P.vz=damp(P.vz,wz*maxSpd,10,dt);
+  }else if(aimWorld.valid&&(pointer.lDown||(activeTouches.size===1&&pinchCooldown<=0))){
+    const dx=aimWorld.x-P.x,dz=aimWorld.z-P.z,d=Math.hypot(dx,dz);
+    const sp=Math.min(maxSpd*1.15,d*5.2);
+    if(d>.15){P.vx=damp(P.vx,dx/d*sp,12,dt);P.vz=damp(P.vz,dz/d*sp,12,dt);}
+    else{P.vx=damp(P.vx,0,10,dt);P.vz=damp(P.vz,0,10,dt);}
+  }else{
+    P.vx=damp(P.vx,0,7,dt);
+    P.vz=damp(P.vz,0,7,dt);
+  }
+  P.x+=P.vx*dt;P.z+=P.vz*dt;
+  const pr=Math.hypot(P.x,P.z);
+  if(pr>12.2){P.x*=12.2/pr;P.z*=12.2/pr;}
+  const minR=def.coreR*.55;
+  if(pr<minR&&pr>.001){P.x*=minR/pr;P.z*=minR/pr;}
+  P.y=.32+Math.sin(elapsed*2.4)*.1;
+  pinchCooldown=Math.max(0,pinchCooldown-dt);
+  P.pulling=pointer.lDown||keys.has('Space')||touchFuse||(activeTouches.size===1&&pinchCooldown<=0);
+  if(Math.hypot(P.vx,P.vz)>2.5&&Math.random()<dt*22){
+    spawnParticle(P.x,P.y,P.z,-P.vx*.08,.2,-P.vz*.08,0xf4d288,.07,.55);
+  }
+
+  /* Update active stratum motes, core-feeding & synthesis fusions */
+  const motes=activeSt.motes;
+  activeSt.spawnT-=dt;
+  if(activeSt.spawnT<=0&&motes.length<28){
+    activeSt.spawnT=motes.length<14?.35:.95;
+    motes.push(createMote(Math.random,activeSt.id,def.coreR,false));
+  }
+
+  for(let i=motes.length-1;i>=0;i--){
+    const m=motes[i];m.age+=dt;m.pulled=false;
+    /* Gentle orbital drift so the universe always breathes */
+    const r=Math.hypot(m.x,m.z)||1;
+    const tx=-m.z/r,tz=m.x/r;
+    m.vx+=tx*.85*dt;m.vz+=tz*.85*dt;
+    if(r>11.8){m.vx-=(m.x/r)*4.5*dt;m.vz-=(m.z/r)*4.5*dt;}
+    /* Catalyst pull (gentle magnetic feel even when cruising close, strong when holding Fuse!) */
+    const dx=P.x-m.x,dz=P.z-m.z,d=Math.hypot(dx,dz)||.01;
+    const pullR=P.pulling?G.pullRadius:2.4;
+    if(d<pullR){
+      m.pulled=P.pulling;
+      const strength=(P.pulling?G.pullPower:4.2)*(1-d/pullR*.45);
+      /* Pull toward a tight swirl orbit just around the Catalyst so pairs & triads merge delightfully */
+      const swirl=P.pulling?2.6:.8;
+      m.vx+=(dx/d*strength-dz/d*swirl)*dt;
+      m.vz+=(dz/d*strength+dx/d*swirl)*dt;
+    }
+    /* Entropy rifts softly pull nearby motes and drain them */
+    let consumedByRift=false;
+    for(const rf of activeSt.rifts){
+      const rdx=rf.x-m.x,rdz=rf.z-m.z,rd=Math.hypot(rdx,rdz)||.01;
+      if(rd<4.2&&!m.pulled){m.vx+=rdx/rd*3.4*dt;m.vz+=rdz/rd*3.4*dt;}
+      if(rd<.82&&!m.pulled){consumedByRift=true;if(!G.zen)G.coherence=Math.max(0,G.coherence-1.4);break;}
+    }
+    if(consumedByRift){motes.splice(i,1);continue;}
+    const drag=Math.exp(-2.1*dt);m.vx*=drag;m.vz*=drag;
+    m.x+=m.vx*dt;m.z+=m.vz*dt;
+    /* Feed centerpiece core! */
+    const nr=Math.hypot(m.x,m.z);
+    if(nr<def.coreR*.82&&m.age>.6){
+      const pts=addScore(75);
+      G.fusions++;G.coherence=Math.min(100,G.coherence+1.2);
+      const col=def.motes[m.kind];
+      spawnBurst(m.x,.3,m.z,col,8,2.6,.11,.75);
+      spawnRing3D(0,.15,0,col,def.coreR+1.6,.7,.35);
+      spawnLabel(m.x,.9,m.z,`+${fmtNum(pts)}`,def.accent,11);
+      audio.feed(activeSt.id,G.combo);
+      addEvo(activeSt,.055,true);
+      motes.splice(i,1);
+    }
+  }
+
+  /* Check Harmonic Triads (3 distinct colors within 1.85 units) first, then Same-Color Pairs (within 1.05 units) */
+  const dead=new Uint8Array(motes.length);
+  for(let i=0;i<motes.length;i++){
+    if(dead[i]||motes[i].age<.5)continue;
+    const a=motes[i];
+    let bIdx=-1,cIdx=-1;
+    for(let j=i+1;j<motes.length;j++){
+      if(dead[j]||motes[j].age<.5)continue;
+      const b=motes[j];if(b.kind===a.kind)continue;
+      if((b.x-a.x)**2+(b.z-a.z)**2<3.4){
+        if(bIdx<0)bIdx=j;
+        else if(b.kind!==motes[bIdx].kind&&(b.x-motes[bIdx].x)**2+(b.z-motes[bIdx].z)**2<3.6){cIdx=j;break;}
+      }
+    }
+    if(bIdx>=0&&cIdx>=0){
+      const b=motes[bIdx],c=motes[cIdx];
+      dead[i]=dead[bIdx]=dead[cIdx]=1;
+      const mx=(a.x+b.x+c.x)/3,mz=(a.z+b.z+c.z)/3;
+      const pts=addScore(320);
+      G.fusions++;G.coherence=Math.min(100,G.coherence+4.5);
+      G.shake=Math.max(G.shake,.12);
+      spawnBurst(mx,.35,mz,0xf7d688,20,3.8,.16,1.05);
+      spawnRing3D(mx,.18,mz,0xf7d688,4.6,.95,.55);
+      spawnRing3D(mx,.18,mz,0x76e8dc,3.0,.75,.45);
+      spawnSvgRipple(mx,.2,mz,'#f7d688',120,.95);
+      spawnLabel(mx,1.0,mz,`+${fmtNum(pts)} ${def.triad}`,'#ffe8a8',13);
+      addCreation(activeSt,mx,mz,0,true);
+      audio.fuse(activeSt.id,true,G.combo);
+      /* Nearby triad fusion heals rifts too */
+      for(let ri=activeSt.rifts.length-1;ri>=0;ri--){
+        const rf=activeSt.rifts[ri];if(Math.hypot(rf.x-mx,rf.z-mz)<6.2){rf.hp-=65;if(rf.hp<=0)purifyRift(activeSt,ri);}
+      }
+      addEvo(activeSt,.155,true);
+    }
+  }
+  for(let i=0;i<motes.length;i++){
+    if(dead[i]||motes[i].age<.5)continue;
+    const a=motes[i];
+    for(let j=i+1;j<motes.length;j++){
+      if(dead[j]||motes[j].age<.5)continue;
+      const b=motes[j];if(b.kind!==a.kind)continue;
+      const threshold=(a.pulled||b.pulled)?1.55:0.82;
+      if((b.x-a.x)**2+(b.z-a.z)**2<threshold*threshold){
+        dead[i]=dead[j]=1;
+        const mx=(a.x+b.x)*.5,mz=(a.z+b.z)*.5;
+        const pts=addScore(130);
+        G.fusions++;G.coherence=Math.min(100,G.coherence+2.0);
+        const col=def.motes[a.kind];
+        spawnBurst(mx,.3,mz,col,12,3.0,.13,.85);
+        spawnRing3D(mx,.16,mz,col,2.9,.72,.45);
+        spawnSvgRipple(mx,.2,mz,def.accent,72,.78);
+        spawnLabel(mx,.85,mz,`+${fmtNum(pts)} ${def.fusion}`,def.accent,11.5);
+        addCreation(activeSt,mx,mz,a.kind,false);
+        audio.fuse(activeSt.id,false,G.combo);
+        for(let ri=activeSt.rifts.length-1;ri>=0;ri--){
+          const rf=activeSt.rifts[ri];if(Math.hypot(rf.x-mx,rf.z-mz)<4.8){rf.hp-=35;if(rf.hp<=0)purifyRift(activeSt,ri);}
+        }
+        addEvo(activeSt,.078,true);
+        break;
+      }
+    }
+  }
+  for(let i=motes.length-1;i>=0;i--)if(dead[i])motes.splice(i,1);
+
+  /* Update active stratum rifts & gentle autonomous evolution of neighbor strata */
+  for(let i=activeSt.rifts.length-1;i>=0;i--){
+    const rf=activeSt.rifts[i];rf.age+=dt;rf.a+=rf.sp*dt;
+    rf.x=Math.cos(rf.a)*rf.rad;rf.z=Math.sin(rf.a)*rf.rad;
+    const d=Math.hypot(P.x-rf.x,P.z-rf.z);
+    if(P.pulling&&d<G.pullRadius*.85){
+      rf.hp-=dt*32;
+      if(Math.random()<dt*16)spawnParticle(rf.x,.4,rf.z,(P.x-rf.x)*.7,.8,(P.z-rf.z)*.7,0x85f0e2,.09,.5);
+      if(rf.hp<=0){purifyRift(activeSt,i);continue;}
+    }
+    if(d<1.35&&!G.zen){
+      G.coherence=Math.max(0,G.coherence-dt*9.5);
+    }
+  }
+
+  /* Organic background evolution & rift spawning in Harmony mode */
+  let totalRifts=0;
+  for(const [k,st] of worldMap){
+    if(Math.abs(k-camScale)>10)continue;
+    /* Slow ambient universe evolution & gentle neighbor drift so every visible scale breathes */
+    st.evo+=dt*(k===activeK?.004:.0018);
+    if(k!==activeK&&Math.abs(k-camScale)<1.65){
+      for(const m of st.motes){const r=Math.hypot(m.x,m.z)||1;m.x+=(-m.z/r)*.45*dt;m.z+=(m.x/r)*.45*dt;}
+    }
+    if(!st.transcended&&st.evo>=1)completeStratum(st,k===activeK);
+    if(!G.zen&&st.rifts.length){
+      totalRifts+=st.rifts.length;
+      st.evo=Math.max(.02,st.evo-dt*.0045*st.rifts.length);
+    }
+  }
+  if(!G.zen){
+    G.riftTimer-=dt;
+    if(G.riftTimer<=0&&totalRifts<5){
+      const interval=Math.max(9.5,20-G.time*.04);
+      G.riftTimer=interval;
+      /* Spawn either on active stratum (60%) or a nearby stratum (40%) to reward zooming! */
+      const offset=Math.random()<.58?0:(Math.random()<.5?1:-1)*(1+Math.floor(Math.random()*2));
+      const rk=activeK+offset;
+      spawnRiftIn(rk);
+      if(rk!==activeK){
+        const rdef=STRATA[mod(rk,NUM_STRATA)];
+        spawnLabel(0,2.6,0,`RIFT IN ${rdef.short}`,'#f08476',11.5);
+      }
+    }
+    if(totalRifts>0){
+      G.coherence=Math.max(0,G.coherence-dt*totalRifts*(1.05+Math.min(1.5,G.time*.004)));
+    }else{
+      G.coherence=Math.min(100,G.coherence+dt*.8);
+    }
+    if(G.coherence<=0){endRun();return;}
+  }
+  G.score+=dt*(2.5+G.transcended*2);
+}
+
+/* ================= RENDER 3D + PURE SVG SYNC ================= */
+function updateCamera(dt){
+  cam.yaw=damp(cam.yaw,cam.tYaw,8,dt);
+  cam.pitch=damp(cam.pitch,cam.tPitch,8,dt);
+  const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);
+  const d=cam.dist;
+  let sx=0,sy=0;
+  if(G.shake>.001){
+    sx=Math.sin(elapsed*42)*G.shake*.55;
+    sy=Math.cos(elapsed*37)*G.shake*.45;
+    G.shake=Math.max(0,G.shake-dt*1.4);
+  }
+  camera.position.set(Math.sin(cam.yaw)*cp*d+sx,sp*d+sy,Math.cos(cam.yaw)*cp*d);
+  camera.lookAt(0,0,0);
+  bgDome.position.copy(camera.position);
+  /* Subtle breathing FOV with zoom velocity */
+  const targetFov=48+clamp(Math.abs(zoomSpeed)*2.2,0,9);
+  if(Math.abs(camera.fov-targetFov)>.05){camera.fov=damp(camera.fov,targetFov,6,dt);camera.updateProjectionMatrix();}
+}
+
+function updateBackdrop(dt){
+  const fl=Math.floor(camScale),frac=smoothstep(0,1,camScale-fl);
+  const i0=mod(fl,NUM_STRATA),i1=mod(fl+1,NUM_STRATA);
+  const cy0=Math.floor(fl/NUM_STRATA),cy1=Math.floor((fl+1)/NUM_STRATA);
+  const h0=mod(cy0*.13,1),h1=mod(cy1*.13,1);
+  shiftHex(STRATA[i0].bgA,h0,_c1);shiftHex(STRATA[i1].bgA,h1,_c2);
+  bgMat.uniforms.uColA.value.lerp(_c1.lerp(_c2,frac),1-Math.exp(-8*dt));
+  shiftHex(STRATA[i0].bgB,h0,_c1);shiftHex(STRATA[i1].bgB,h1,_c2);
+  bgMat.uniforms.uColB.value.lerp(_c1.lerp(_c2,frac),1-Math.exp(-8*dt));
+  bgMat.uniforms.uTime.value=elapsed;
+  bgMat.uniforms.uScale.value=camScale;
+}
+
+function syncStrata3D(){
+  let hyperAlpha=0,hyperScale=1;
+  for(let i=0;i<NUM_STRATA;i++){
+    const view=VIEWS[i];
+    const effCycle=Math.round((camScale-i)/NUM_STRATA);
+    const k=effCycle*NUM_STRATA+i;
+    const d=k-camScale; /* strictly in [-5, +5] */
+    if(Math.abs(d)>1.65){view.group.visible=false;continue;}
+    const alpha=d>=0?(1-smoothstep(.38,1.16,d)):(1-smoothstep(.42,1.38,-d));
+    if(alpha<=0.014){view.group.visible=false;continue;}
+    const scale3D=Math.pow(STEP,d);
+    view.group.scale.setScalar(scale3D);
+    const hueShift=mod(effCycle*.13,1);
+    applyStratumAlpha(view,alpha,hueShift);
+    const st=getStratumData(k);
+    const def=STRATA[i];
+    view.updateCore(elapsed,st.evo,alpha,effCycle);
+    if(i===9){hyperAlpha=alpha;hyperScale=scale3D;}
+
+    /* Update instanced motes & halos */
+    const mn=Math.min(44,st.motes.length);
+    for(let j=0;j<mn;j++){
+      const m=st.motes[j];
+      const bob=m.y+Math.sin(elapsed*2.3+m.ph)*.16;
+      const sc=m.pulled?1.24:1.0;
+      _dummy.position.set(m.x,bob,m.z);
+      _dummy.rotation.set(elapsed*.8+m.ph,elapsed*1.2+m.ph,0);
+      _dummy.scale.setScalar(sc);
+      _dummy.updateMatrix();
+      view.moteMesh.setMatrixAt(j,_dummy.matrix);
+      shiftHex(def.motes[m.kind],hueShift,_c3);
+      view.moteMesh.setColorAt(j,_c3);
+      _dummy.rotation.set(0,0,0);
+      _dummy.scale.setScalar(sc*(1.05+Math.sin(elapsed*3+m.ph)*.1));
+      _dummy.updateMatrix();
+      view.haloMesh.setMatrixAt(j,_dummy.matrix);
+      view.haloMesh.setColorAt(j,_c3);
+    }
+    view.moteMesh.count=mn;view.moteMesh.instanceMatrix.needsUpdate=true;if(view.moteMesh.instanceColor)view.moteMesh.instanceColor.needsUpdate=true;
+    view.haloMesh.count=mn;view.haloMesh.instanceMatrix.needsUpdate=true;if(view.haloMesh.instanceColor)view.haloMesh.instanceColor.needsUpdate=true;
+
+    /* Update evolved orbiting creations */
+    const bn=Math.min(36,st.born.length);
+    for(let j=0;j<bn;j++){
+      const b=st.born[j];
+      const an=b.a+elapsed*b.sp;
+      _dummy.position.set(Math.cos(an)*b.rad,b.y+Math.sin(elapsed*1.4+b.a)*.22,Math.sin(an)*b.rad);
+      _dummy.rotation.set(elapsed*.5,an*2,0);
+      _dummy.scale.setScalar(b.sz);
+      _dummy.updateMatrix();
+      view.bornMesh.setMatrixAt(j,_dummy.matrix);
+      if(b.gold)_c3.setHex(0xffe19c);else shiftHex(def.motes[b.kind],hueShift,_c3);
+      view.bornMesh.setColorAt(j,_c3);
+    }
+    view.bornMesh.count=bn;view.bornMesh.instanceMatrix.needsUpdate=true;if(view.bornMesh.instanceColor)view.bornMesh.instanceColor.needsUpdate=true;
+
+    /* Update Entropy Rifts */
+    for(let j=0;j<4;j++){
+      const rm=view.riftMeshes[j],rf=st.rifts[j];
+      if(!rf||G.zen||G.mode==='title'){rm.g.visible=false;continue;}
+      rm.g.visible=true;
+      const pulse=.92+Math.sin(elapsed*2.6+j)*.08;
+      rm.g.position.set(rf.x,.42,rf.z);
+      rm.g.scale.setScalar(pulse*(.55+.45*(rf.hp/rf.maxHp)));
+      rm.c.rotation.set(elapsed*.7,elapsed*.9,0);
+      rm.r1.rotation.z=elapsed*1.2;rm.r2.rotation.y=-elapsed*1.1;
+    }
+  }
+  return{hyperAlpha,hyperScale};
+}
+
+function syncCatalyst3D(){
+  const vis=G.mode==='playing'||G.mode==='paused';
+  catalystGroup.visible=vis;
+  if(!vis)return;
+  catalystGroup.position.set(P.x,P.y,P.z);
+  catCore.rotation.set(elapsed*.9,elapsed*1.4,0);
+  const sc=P.pulling?1.18:1.0;
+  catCore.scale.setScalar(sc);
+  catRingA.rotation.z=elapsed*(P.pulling?2.4:.9);
+  catRingA.scale.setScalar(P.pulling?1.25:1.0);
+  catRingB.rotation.set(.8+elapsed*.4,elapsed*(P.pulling?-2.0:-.7),.4);
+  catLight.position.set(P.x,P.y+1.2,P.z);
+  catLight.intensity=P.pulling?22:13;
+}
+
+function syncSvgOverlay(dt,hyperAlpha,hyperScale){
+  const W=innerWidth,H=innerHeight;
+  svgRoot.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const origin=project3(0,0,0);
+  const ox=origin.ok?origin.x:W*.5,oy=origin.ok?origin.y:H*.5;
+  const minD=Math.min(W,H);
+
+  /* 1. Infinite logarithmic SVG astrolabe rings */
+  const frac=mod(camScale,1);
+  for(let i=0;i<astroRings.length;i++){
+    const u=mod((i/astroRings.length)-frac,1);
+    const r=minD*.05*Math.pow(15,u);
+    const fade=Math.sin(u*Math.PI);
+    const ar=astroRings[i];
+    ar.c.setAttribute('cx',ox.toFixed(1));
+    ar.c.setAttribute('cy',oy.toFixed(1));
+    ar.c.setAttribute('r',r.toFixed(1));
+    ar.c.setAttribute('stroke-opacity',(fade*.24).toFixed(3));
+    ar.g.setAttribute('transform',`rotate(${((elapsed*(i%2?2.5:-2)+cam.yaw*25)%360).toFixed(2)} ${ox.toFixed(1)} ${oy.toFixed(1)})`);
+  }
+  const cr=minD*.46;
+  astroCross.setAttribute('d',`M${(ox-cr).toFixed(1)} ${oy.toFixed(1)}h28 M${(ox+cr-28).toFixed(1)} ${oy.toFixed(1)}h28 M${ox.toFixed(1)} ${(oy-cr).toFixed(1)}v28 M${ox.toFixed(1)} ${(oy+cr-28).toFixed(1)}v28`);
+
+  /* 2. Evolving sacred/scientific vector blueprint */
+  const activeK=Math.round(camScale);
+  const activeSt=getStratumData(activeK);
+  const def=STRATA[activeSt.id];
+  const nearFocus=1-smoothstep(.15,.48,Math.abs(camScale-activeK));
+  const evo=clamp(activeSt.evo,0,1);
+  bpGroup.setAttribute('opacity',(nearFocus*.72).toFixed(3));
+  const bR=minD*.22*(.92+evo*.14);
+  bpHex.setAttribute('points',polyPts(ox,oy,bR,6,elapsed*.08));
+  bpHex.setAttribute('stroke',def.accent);
+  bpHex2.setAttribute('points',polyPts(ox,oy,bR*.78,evo>.55?12:6,-elapsed*.06+Math.PI/6));
+  bpHex2.setAttribute('opacity',smoothstep(.18,.6,evo).toFixed(3));
+  bpOrbitA.setAttribute('cx',ox.toFixed(1));bpOrbitA.setAttribute('cy',oy.toFixed(1));
+  bpOrbitA.setAttribute('rx',(bR*1.42).toFixed(1));bpOrbitA.setAttribute('ry',(bR*.86).toFixed(1));
+  bpOrbitA.setAttribute('transform',`rotate(${(elapsed*4).toFixed(1)} ${ox.toFixed(1)} ${oy.toFixed(1)})`);
+  bpOrbitB.setAttribute('cx',ox.toFixed(1));bpOrbitB.setAttribute('cy',oy.toFixed(1));
+  bpOrbitB.setAttribute('rx',(bR*1.42).toFixed(1));bpOrbitB.setAttribute('ry',(bR*.86).toFixed(1));
+  bpOrbitB.setAttribute('transform',`rotate(${(60-elapsed*3.2).toFixed(1)} ${ox.toFixed(1)} ${oy.toFixed(1)})`);
+  bpOrbitB.setAttribute('opacity',smoothstep(.35,.85,evo).toFixed(3));
+  let td='';const tCount=24;
+  for(let i=0;i<tCount;i++){const a=i/tCount*TAU-elapsed*.04,r0=bR*1.12,r1=r0+(i%3===0?9:4);td+=`M${(ox+Math.cos(a)*r0).toFixed(1)} ${(oy+Math.sin(a)*r0).toFixed(1)}L${(ox+Math.cos(a)*r1).toFixed(1)} ${(oy+Math.sin(a)*r1).toFixed(1)}`;}
+  bpTicks.setAttribute('d',td);
+
+  /* 3. Pure SVG 4D-projected Tesseract edges */
+  if(hyperAlpha>.03){
+    svgHyper.setAttribute('opacity',(hyperAlpha*.75).toFixed(3));
+    for(let i=0;i<16;i++){
+      const v=TESS_PROJ[i];
+      const p=project3(v.x*hyperScale,v.y*hyperScale,v.z*hyperScale);
+      _tp2d[i]=p;
+      const dot=hyperDots[i];
+      if(p.ok){dot.setAttribute('cx',p.x.toFixed(1));dot.setAttribute('cy',p.y.toFixed(1));dot.setAttribute('opacity','0.9');}
+      else dot.setAttribute('opacity','0');
+    }
+    for(let i=0;i<TESS_EDGES.length;i++){
+      const [a,b]=TESS_EDGES[i],pa=_tp2d[a],pb=_tp2d[b],ln=hyperLines[i];
+      if(pa.ok&&pb.ok){ln.setAttribute('x1',pa.x.toFixed(1));ln.setAttribute('y1',pa.y.toFixed(1));ln.setAttribute('x2',pb.x.toFixed(1));ln.setAttribute('y2',pb.y.toFixed(1));ln.setAttribute('opacity','0.72');}
+      else ln.setAttribute('opacity','0');
+    }
+  }else{
+    svgHyper.setAttribute('opacity','0');
+  }
+
+  /* 4 & 5. Affinity bonds and curved fusion tethers */
+  const inPlay=G.mode==='playing'||G.mode==='paused';
+  const scActive=Math.pow(STEP,activeK-camScale);
+  const cp=project3(P.x,P.y,P.z);
+  let bi=0,ti=0;
+  if(inPlay&&nearFocus>.2){
+    const motes=activeSt.motes;
+    const mp=motes.map(m=>project3(m.x*scActive,m.y*scActive,m.z*scActive));
+    for(let i=0;i<motes.length&&bi<MAX_BONDS;i++){
+      const a=motes[i];if(!mp[i].ok)continue;
+      for(let j=i+1;j<motes.length&&bi<MAX_BONDS;j++){
+        const b=motes[j];if(!mp[j].ok)continue;
+        const d2=(a.x-b.x)**2+(a.z-b.z)**2;
+        if(d2<11.5){
+          const ln=bondLines[bi++];
+          const op=(1-Math.sqrt(d2)/3.4)*.48*nearFocus;
+          ln.setAttribute('x1',mp[i].x.toFixed(1));ln.setAttribute('y1',mp[i].y.toFixed(1));
+          ln.setAttribute('x2',mp[j].x.toFixed(1));ln.setAttribute('y2',mp[j].y.toFixed(1));
+          ln.setAttribute('stroke',a.kind===b.kind?def.accent:'#f7d688');
+          ln.setAttribute('opacity',op.toFixed(3));
+        }
+      }
+    }
+    if(P.pulling&&cp.ok){
+      for(let i=0;i<motes.length&&ti<MAX_TETHERS;i++){
+        if(!motes[i].pulled||!mp[i].ok)continue;
+        const path=tetherPaths[ti++];
+        const mx=(cp.x+mp[i].x)*.5,my=(cp.y+mp[i].y)*.5;
+        const nx=-(mp[i].y-cp.y)*.16,ny=(mp[i].x-cp.x)*.16;
+        path.setAttribute('d',`M${cp.x.toFixed(1)} ${cp.y.toFixed(1)} Q${(mx+nx).toFixed(1)} ${(my+ny).toFixed(1)} ${mp[i].x.toFixed(1)} ${mp[i].y.toFixed(1)}`);
+        path.setAttribute('stroke',def.accent);
+        path.setAttribute('opacity',(0.62*nearFocus).toFixed(3));
+      }
+    }
+  }
+  for(;bi<MAX_BONDS;bi++)bondLines[bi].setAttribute('opacity','0');
+  for(;ti<MAX_TETHERS;ti++)tetherPaths[ti].setAttribute('opacity','0');
+
+  /* 6. Entropy Rift SVG halos */
+  for(let i=0;i<4;i++){
+    const rs=riftSvgs[i],rf=activeSt.rifts[i];
+    if(!inPlay||G.zen||!rf||nearFocus<.15){rs.g.setAttribute('opacity','0');continue;}
+    const rp=project3(rf.x*scActive,.4*scActive,rf.z*scActive);
+    if(!rp.ok){rs.g.setAttribute('opacity','0');continue;}
+    rs.g.setAttribute('opacity',(nearFocus*.9).toFixed(3));
+    rs.g.setAttribute('transform',`translate(${rp.x.toFixed(1)} ${rp.y.toFixed(1)})`);
+    rs.outer.setAttribute('transform',`rotate(${(elapsed*36+i*50).toFixed(1)})`);
+    const circ=163.36,pct=clamp(rf.hp/rf.maxHp,0,1);
+    rs.hp.setAttribute('stroke-dasharray',circ.toFixed(1));
+    rs.hp.setAttribute('stroke-dashoffset',(circ*(1-pct)).toFixed(1));
+  }
+
+  /* 7. Expanding SVG ripples */
+  for(const o of SVG_RIPPLES){
+    if(o.life<=0)continue;
+    o.life-=dt;
+    if(o.life<=0){o.c.setAttribute('opacity','0');continue;}
+    const k=1-o.life/o.max,e=1-Math.pow(1-k,3);
+    o.c.setAttribute('cx',o.x.toFixed(1));o.c.setAttribute('cy',o.y.toFixed(1));
+    o.c.setAttribute('r',lerp(o.r0,o.r1,e).toFixed(1));
+    o.c.setAttribute('opacity',((1-k)*.68).toFixed(3));
+  }
+
+  /* 8. Catalyst diegetic SVG ring */
+  if(inPlay&&cp.ok){
+    svgCatalyst.setAttribute('opacity','1');
+    svgCatalyst.setAttribute('transform',`translate(${cp.x.toFixed(1)} ${cp.y.toFixed(1)})`);
+    const wr=P.pulling?(58+G.pullRadius*6.5):34;
+    catWell.setAttribute('r',wr.toFixed(1));
+    catWell.setAttribute('opacity',P.pulling?'0.9':'0.38');
+    catWell.setAttribute('transform',`rotate(${(elapsed*(P.pulling?48:14)).toFixed(1)})`);
+    const cdPct=clamp(1-G.waveCd/G.waveMax,0,1);
+    catCd.setAttribute('stroke-dashoffset',(169.65*(1-cdPct)).toFixed(1));
+    catCd.setAttribute('stroke-opacity',cdPct>=.999?'0.78':'0.36');
+    catCd.setAttribute('transform','rotate(-90)');
+  }else{
+    svgCatalyst.setAttribute('opacity','0');
+  }
+
+  /* 9. Rising pure-SVG labels */
+  for(const o of SVG_LABELS){
+    if(o.life<=0)continue;
+    o.life-=dt;
+    if(o.life<=0){o.t.setAttribute('opacity','0');continue;}
+    const k=1-o.life/o.max;
+    const p=project3(o.wx,o.wy+k*1.6,o.wz);
+    if(!p.ok){o.t.setAttribute('opacity','0');continue;}
+    const op=k<.18?k/.18:(1-(k-.18)/.82);
+    o.t.setAttribute('x',p.x.toFixed(1));
+    o.t.setAttribute('y',p.y.toFixed(1));
+    o.t.setAttribute('opacity',clamp(op,0,1).toFixed(3));
+  }
+
+  /* 10. Right-edge SVG Scale Spine */
+  const localS=mod(camScale,NUM_STRATA);
+  const my=localS<=9?lerp(SPINE_BOT,SPINE_TOP,localS/9):lerp(SPINE_TOP,SPINE_BOT,(localS-9));
+  spineMarker.setAttribute('transform',`translate(0 ${my.toFixed(1)})`);
+  const activeId=mod(activeK,NUM_STRATA);
+  const baseCy=Math.floor(activeK/NUM_STRATA);
+  for(let i=0;i<NUM_STRATA;i++){
+    const st=getStratumData(baseCy*NUM_STRATA+i);
+    const sn=spineNodes[i];
+    const pct=clamp(st.evo,0,1);
+    sn.progC.setAttribute('stroke-dashoffset',(53.4*(1-pct)).toFixed(1));
+    sn.dotC.setAttribute('fill',st.transcended?'#f7d688':(i===activeId?'#fff6e0':'rgba(246,232,198,.42)'));
+    sn.dotC.setAttribute('r',i===activeId?'3.6':(st.transcended?'3.0':'2.2'));
+    const hasRift=!G.zen&&st.rifts.length>0;
+    sn.alertC.setAttribute('opacity',hasRift?(.45+.4*Math.sin(elapsed*4.2)).toFixed(2):'0');
+    sn.g.classList.toggle('active',i===activeId);
+    sn.g.classList.toggle('alert',hasRift);
+  }
+}
+
+/* ================= HUD UPDATE ================= */
+let hudTimer=0;
+function updateHUD(force=false){
+  if(!force&&hudTimer>0)return;
+  hudTimer=.09;
+  const activeK=Math.round(camScale);
+  const st=getStratumData(activeK);
+  const def=STRATA[st.id];
+  const sci=formatSci(absExpAt(camScale));
+  $('scaleNum').innerHTML=`${sci.m} × 10<sup>${sci.e}</sup> m`;
+  $('scaleSub').textContent=`${def.unit} · ${fmtCycle(st.cycle)}`;
+  $('stratumTitle').textContent=def.name;
+  $('stratumStage').textContent=st.transcended?'TRANSCENDENT':STAGE_NAMES[stageOf(st.evo)];
+  const pct=Math.min(100,Math.round(st.evo*100));
+  $('evoFill').style.width=pct+'%';
+  $('evoPct').textContent=st.transcended?`${Math.round(st.evo*100)}%`:`${pct}%`;
+  $('cohCard').classList.toggle('hidden',G.zen);
+  if(!G.zen){
+    const cp=Math.max(0,Math.min(100,Math.round(G.coherence)));
+    $('cohFill').style.width=cp+'%';
+    $('cohFill').classList.toggle('low',cp<35);
+    $('cohPct').textContent=cp+'%';
+    $('softTint').style.opacity=cp<38?((38-cp)/38*.75).toFixed(2):'0';
+  }else{
+    $('softTint').style.opacity='0';
+  }
+  $('epochVal').textContent=toRoman(G.epoch);
+  $('cycleVal').textContent=fmtCycle(st.cycle);
+  $('transVal').textContent=String(G.transcended);
+  $('scoreVal').textContent=fmtNum(G.score);
+  $('comboVal').textContent=`×${G.combo.toFixed(1)} HARMONY`;
+  $('comboVal').classList.toggle('on',G.combo>1.1);
+
+  /* Clickable Entropy Rift jump badge */
+  const rSt=!G.zen?findNearestRift():null;
+  const rBtn=$('riftJump');
+  if(rSt&&G.mode==='playing'){
+    const rdef=STRATA[rSt.id];
+    rBtn.dataset.k=String(rSt.k);
+    $('riftJumpText').textContent=rSt.k===activeK?`RIFT HERE · PRESS F`:`RIFT · ${rdef.short} ${fmtCycle(rSt.cycle)} →`;
+    rBtn.classList.add('on');
+  }else rBtn.classList.remove('on');
+
+  /* Gentle non-intrusive onboarding hint that fades away naturally */
+  const hb=$('hintBar');
+  if(G.mode==='playing'&&G.time<14){
+    hb.innerHTML=isTouch
+      ?'<b>Drag</b> to glide &amp; fuse · <b>Pinch / Spine</b> zoom ∞ · <b>WAVE</b> harmonizes'
+      :'<b>WASD / Drag</b> glide · <b>Hold Click / Space</b> pull &amp; fuse · <b>Scroll / Q·E</b> zoom ∞ · <b>F</b> wave';
+    hb.classList.add('on');
+  }else if(G.mode==='playing'&&G.time<26&&G.fusions>=2){
+    hb.innerHTML='Merge <b>3 distinct colors</b> for a <b>Harmonic Triad</b> — it cascades evolution across scales';
+    hb.classList.add('on');
+  }else{
+    hb.classList.remove('on');
+  }
+}
+
+/* ================= FLOW: START / PAUSE / GAME OVER ================= */
+function startRun(){
+  audio.init();
+  worldMap.clear();
+  runSeed=(Math.random()*1e9)|0;
+  Object.assign(G,{
+    mode:'playing',score:0,coherence:100,combo:1,comboT:0,epoch:1,
+    fusions:0,transcended:0,purified:0,time:0,riftTimer:16,
+    pullRadius:5.2,pullPower:14.5,waveCd:0,waveMax:2.8,
+    lastActiveK:5,bannerLock:2.6,shake:0
+  });
+  Object.assign(P,{x:0,z:6.8,vx:0,vz:0,y:.32,pulling:false});
+  camScale=5.0;targetScale=5.0;prevScale=5.0;autoZoom=0;
+  cam.tYaw=0;cam.tPitch=.76;cam.dist=24.8;
+  /* Clear lingering transient effects for a spotless instant restart */
+  pLife.fill(0);
+  for(let i=0;i<PART_N;i++){_dummy.position.set(0,-500,0);_dummy.scale.setScalar(.0001);_dummy.updateMatrix();partMesh.setMatrixAt(i,_dummy.matrix);}
+  partMesh.instanceMatrix.needsUpdate=true;
+  for(const o of RINGS3D){o.life=0;o.m.visible=false;}
+  for(const o of SVG_RIPPLES){o.life=0;o.c.setAttribute('opacity','0');}
+  for(const o of SVG_LABELS){o.life=0;o.t.setAttribute('opacity','0');}
+  /* Pre-warm initial cosmos so adjacent zoom feels instant and rich */
+  for(let k=0;k<NUM_STRATA;k++)getStratumData(k);
+  /* Place a welcoming triad of 3 colors right in front of the player for instant delight */
+  const home=getStratumData(5);
+  home.motes[0]={x:-1.3,z:5.9,y:0,vx:.1,vz:0,kind:0,ph:0,pulled:false,age:1};
+  home.motes[1]={x:1.3,z:5.9,y:0,vx:-.1,vz:0,kind:1,ph:2,pulled:false,age:1};
+  home.motes[2]={x:0,z:4.8,y:0,vx:0,vz:.1,kind:2,ph:4,pulled:false,age:1};
+  $('scoresDrawer').classList.remove('on');
+  showScreen(null);
+  updateHUD(true);
+  audio.wave(5);
+  showBanner('LIVING WORLD','SCROLL OR Q·E TO SCALE FROM QUARK TO ∞',3200);
+}
+
+function pauseRun(){
+  if(G.mode!=='playing')return;
+  G.mode='paused';
+  keys.clear();pointer.lDown=false;pointer.rDown=false;touchFuse=false;autoZoom=0;
+  $('pauseSub').textContent=`${fmtNum(G.score)} Resonance · Epoch ${toRoman(G.epoch)} · ${G.transcended} Transcendent · ${fmtTime(G.time)}`;
+  showScreen('pauseScreen');
+}
+function resumeRun(){
+  if(G.mode!=='paused')return;
+  G.mode='playing';showScreen(null);
+}
+function toTitle(){
+  G.mode='title';
+  keys.clear();pointer.lDown=false;pointer.rDown=false;touchFuse=false;autoZoom=0;
+  $('softTint').style.opacity='0';
+  renderScoreTable('titleScores');
+  showScreen('titleScreen');
+}
+function endRun(){
+  if(G.mode==='over')return;
+  G.mode='over';
+  keys.clear();pointer.lDown=false;pointer.rDown=false;touchFuse=false;autoZoom=0;
+  audio.hurt();
+  const finalScore=Math.round(G.score+G.transcended*250);
+  G.score=finalScore;
+  const prevBest=store.scores.length?store.scores[0].score:0;
+  const isNew=finalScore>prevBest;
+  recordScore({score:finalScore,epoch:G.epoch,fusions:G.fusions,trans:G.transcended,time:Math.floor(G.time),date:Date.now()});
+  $('overTitle').textContent=isNew?'NEW COSMIC RECORD':'HEAT DEATH';
+  $('overSub').textContent=isNew?'Your universe resonated brighter than any before it.':'Every cosmos rests in stillness before the next spark ignites.';
+  $('oScore').textContent=fmtNum(finalScore);
+  $('oEpoch').textContent=toRoman(G.epoch);
+  $('oFusions').textContent=fmtNum(G.fusions);
+  $('oTime').textContent=fmtTime(G.time);
+  renderScoreTable('overScores');
+  $('softTint').style.opacity='0';
+  showScreen('overScreen');
+}
+
+/* ================= INPUT & CONTROLS ================= */
+function updateAimFromClient(cx,cy){
+  _ndc.set((cx/innerWidth)*2-1,-(cy/innerHeight)*2+1);
+  _ray.setFromCamera(_ndc,camera);
+  if(_ray.ray.intersectPlane(_plane,_hit)){
+    const r=Math.hypot(_hit.x,_hit.z);
+    if(r>12.2){_hit.x*=12.2/r;_hit.z*=12.2/r;}
+    aimWorld.x=_hit.x;aimWorld.z=_hit.z;aimWorld.valid=true;
+  }
+}
+
+const BLOCK_KEYS=['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown'];
+addEventListener('keydown',e=>{
+  if(BLOCK_KEYS.includes(e.code))e.preventDefault();
+  audio.init();
+  if(e.code==='KeyM'&&!e.repeat){audio.toggle();return;}
+  if(e.code==='Escape'||e.code==='KeyP'){
+    if(G.mode==='playing')pauseRun();else if(G.mode==='paused')resumeRun();
+    return;
+  }
+  if(G.mode==='title'){if(e.code==='Enter'||e.code==='Space')startRun();return;}
+  if(G.mode==='over'){if(e.code==='KeyR'||e.code==='Enter')startRun();return;}
+  if(G.mode!=='playing')return;
+  keys.add(e.code);
+  if(e.code==='KeyF'&&!e.repeat)triggerWave();
+  if(e.code==='KeyC'&&!e.repeat){cam.tYaw=0;cam.tPitch=.76;}
+  const dm=e.code.match(/^Digit([0-9])$/);
+  if(dm&&!e.repeat){
+    const idx=+dm[1];
+    const baseCy=Math.floor(Math.round(camScale)/NUM_STRATA);
+    targetScale=baseCy*NUM_STRATA+idx;
+  }
+});
+addEventListener('keyup',e=>keys.delete(e.code));
+addEventListener('blur',()=>{keys.clear();pointer.lDown=false;pointer.rDown=false;touchFuse=false;autoZoom=0;if(G.mode==='playing')pauseRun();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.mode==='playing')pauseRun();});
+
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();audio.init();
+  if(G.mode!=='playing'&&G.mode!=='title')return;
+  const delta=clamp(e.deltaY,-140,140);
+  /* Scroll down = zoom out (toward galaxies/hyperverse/∞); scroll up = zoom in (toward quarks/-∞) */
+  targetScale+=delta*0.0028;
+  if(G.mode==='title')titleManualT=5.0;
+},{passive:false});
+
+canvas.addEventListener('pointerdown',e=>{
+  audio.init();
+  if(G.mode!=='playing')return;
+  try{canvas.setPointerCapture(e.pointerId);}catch(err){}
+  if(e.pointerType==='mouse'){
+    if(e.button===2||e.button===1||e.altKey){
+      pointer.rDown=true;pointer.rBtn=e.button;pointer.rMoved=0;pointer.rX=e.clientX;pointer.rY=e.clientY;
+    }else if(e.button===0){
+      pointer.lDown=true;updateAimFromClient(e.clientX,e.clientY);
+    }
+  }else{
+    activeTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(activeTouches.size===1&&pinchCooldown<=0){updateAimFromClient(e.clientX,e.clientY);}
+    else if(activeTouches.size===2){
+      const pts=[...activeTouches.values()];
+      pinchDist0=Math.max(12,Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y));
+      pinchScale0=targetScale;
+      aimWorld.valid=false;
+    }
+  }
+});
+canvas.addEventListener('pointermove',e=>{
+  if(e.pointerType==='mouse'){
+    pointer.x=e.clientX;pointer.y=e.clientY;
+    if(pointer.rDown&&G.mode==='playing'){
+      const dx=e.clientX-pointer.rX,dy=e.clientY-pointer.rY;
+      pointer.rX=e.clientX;pointer.rY=e.clientY;
+      pointer.rMoved+=Math.abs(dx)+Math.abs(dy);
+      cam.tYaw-=dx*.0055;
+      cam.tPitch=clamp(cam.tPitch+dy*.0045,.22,1.38);
+    }else if(pointer.lDown&&G.mode==='playing'){
+      updateAimFromClient(e.clientX,e.clientY);
+    }
+  }else if(activeTouches.has(e.pointerId)){
+    activeTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(activeTouches.size===1&&pinchCooldown<=0&&G.mode==='playing'){
+      updateAimFromClient(e.clientX,e.clientY);
+    }else if(activeTouches.size===2&&G.mode==='playing'){
+      const pts=[...activeTouches.values()];
+      const d=Math.max(12,Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y));
+      /* Pinch apart = zoom in (-scale), pinch together = zoom out (+scale) */
+      targetScale=pinchScale0-Math.log2(d/pinchDist0)*2.4;
+    }
+  }
+});
+function endCanvasPtr(e){
+  if(e.pointerType==='mouse'){
+    if(pointer.rDown&&e.button===2&&pointer.rMoved<6&&G.mode==='playing')triggerWave();
+    if(e.button===0)pointer.lDown=false;
+    if(pointer.rDown&&(e.button===pointer.rBtn||e.button===2||e.button===1)){pointer.rDown=false;pointer.rBtn=-1;}
+  }else{
+    const wasPinch=activeTouches.size>=2;
+    activeTouches.delete(e.pointerId);
+    if(wasPinch){pinchCooldown=.22;aimWorld.valid=false;}
+    if(activeTouches.size===0)aimWorld.valid=false;
+  }
+}
+canvas.addEventListener('pointerup',endCanvasPtr);
+canvas.addEventListener('pointercancel',endCanvasPtr);
+
+/* Infinite Scale Spine click-to-jump + continuous drag across cycles */
+spineSvg.addEventListener('pointerdown',e=>{
+  audio.init();
+  const node=e.target&&e.target.closest?e.target.closest('.spine-node'):null;
+  const nodeIdx=node?Number(node.getAttribute('data-i')):null;
+  spineDrag={id:e.pointerId,y:e.clientY,s:targetScale,moved:0,nodeIdx};
+  try{spineSvg.setPointerCapture(e.pointerId);}catch(err){}
+});
+spineSvg.addEventListener('pointermove',e=>{
+  if(!spineDrag||e.pointerId!==spineDrag.id)return;
+  const dy=e.clientY-spineDrag.y;
+  spineDrag.moved=Math.max(spineDrag.moved,Math.abs(dy));
+  if(spineDrag.moved>6){
+    const h=spineSvg.getBoundingClientRect().height||330;
+    targetScale=spineDrag.s-(dy/h)*9.5;
+  }
+});
+spineSvg.addEventListener('pointerup',e=>{
+  if(!spineDrag||e.pointerId!==spineDrag.id)return;
+  if(spineDrag.moved<=6){
+    const baseCy=Math.floor(Math.round(camScale)/NUM_STRATA);
+    let idx=spineDrag.nodeIdx;
+    if(idx===null||!Number.isFinite(idx)){
+      const rect=spineSvg.getBoundingClientRect();
+      const u=clamp(1-(e.clientY-rect.top)/Math.max(1,rect.height),0,1);
+      idx=Math.round(u*9);
+    }
+    targetScale=baseCy*NUM_STRATA+idx;
+    autoZoom=0;
+  }
+  spineDrag=null;
+});
+spineSvg.addEventListener('pointercancel',()=>{spineDrag=null;});
+
+function holdZoom(btnId,dir){
+  const b=$(btnId);let downAt=0;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();audio.init();downAt=performance.now();autoZoom=dir;});
+  const stop=isUp=>{
+    if(autoZoom===dir){
+      if(isUp&&performance.now()-downAt<240)targetScale=Math.round(camScale+dir);
+      autoZoom=0;
+    }
+  };
+  b.addEventListener('pointerup',()=>stop(true));
+  b.addEventListener('pointerleave',()=>stop(false));
+  b.addEventListener('pointercancel',()=>stop(false));
+}
+holdZoom('zoomOutBtn',1);
+holdZoom('zoomInBtn',-1);
+
+/* Touch action buttons */
+const tFuse=$('tFuse'),tWave=$('tWave');
+tFuse.addEventListener('pointerdown',e=>{e.preventDefault();audio.init();touchFuse=true;tFuse.classList.add('held');});
+const stopFuse=()=>{touchFuse=false;tFuse.classList.remove('held');};
+tFuse.addEventListener('pointerup',stopFuse);tFuse.addEventListener('pointercancel',stopFuse);
+tWave.addEventListener('pointerdown',e=>{e.preventDefault();audio.init();tWave.classList.add('held');triggerWave();});
+tWave.addEventListener('pointerup',()=>tWave.classList.remove('held'));
+tWave.addEventListener('pointercancel',()=>tWave.classList.remove('held'));
+
+/* Mode toggle & menu buttons */
+document.querySelectorAll('.mode-btn').forEach(b=>b.addEventListener('click',()=>{
+  G.zen=b.dataset.mode==='zen';
+  document.querySelectorAll('.mode-btn').forEach(x=>x.classList.toggle('active',x===b));
+}));
+$('startBtn').addEventListener('click',startRun);
+$('scoresToggleBtn').addEventListener('click',()=>{renderScoreTable('titleScores');$('scoresDrawer').classList.toggle('on');});
+$('closeScoresBtn').addEventListener('click',()=>$('scoresDrawer').classList.remove('on'));
+$('pauseBtn').addEventListener('click',()=>{if(G.mode==='playing')pauseRun();else if(G.mode==='paused')resumeRun();});
+$('resumeBtn').addEventListener('click',resumeRun);
+$('pauseRestartBtn').addEventListener('click',startRun);
+$('pauseMenuBtn').addEventListener('click',toTitle);
+$('restartBtn').addEventListener('click',startRun);
+$('overMenuBtn').addEventListener('click',toTitle);
+$('soundBtn').addEventListener('click',()=>{audio.init();audio.toggle();});
+$('resetCamBtn').addEventListener('click',()=>{cam.tYaw=0;cam.tPitch=.76;});
+$('riftJump').addEventListener('click',()=>{
+  const k=Number($('riftJump').dataset.k);
+  if(Number.isFinite(k)){targetScale=k;audio.init();}
+});
+$('shareBtn').addEventListener('click',()=>{
+  const txt=`OUROBOROS — Resonance ${fmtNum(G.score)} · Epoch ${toRoman(G.epoch)} · ${G.transcended} transcendent scales · ${G.fusions} evolutions in ${fmtTime(G.time)}.`;
+  const btn=$('shareBtn');
+  const ok=()=>{btn.textContent='COPIED!';setTimeout(()=>{btn.textContent='COPY SUMMARY';},1800);};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(ok,ok);else ok();
+});
+
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+
+/* ================= MAIN 60FPS LOOP + ADAPTIVE DPR ================= */
+let lastTime=performance.now(),fpsAcc=0,fpsFrames=0,dprAdapted=false;
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min(.04,Math.max(0,(now-lastTime)/1000));
+  lastTime=now;
+  const paused=G.mode==='paused';
+  if(!paused)elapsed+=dt;
+
+  if(G.mode==='title'){
+    /* Live, slow, mesmerizing Powers-of-Ten drift across the living universe (scroll overrides anytime) */
+    if(titleManualT>0)titleManualT-=dt;
+    else targetScale=4.8+Math.sin(elapsed*.055)*4.6;
+    prevScale=camScale;
+    camScale=damp(camScale,targetScale,titleManualT>0?6.5:2.2,dt);
+    zoomSpeed=(camScale-prevScale)/Math.max(dt,.001);
+    cam.tYaw=elapsed*.06;
+    cam.tPitch=.64+Math.sin(elapsed*.14)*.1;
+    for(let i=0;i<NUM_STRATA;i++){const st=getStratumData(i);if(st.evo<.65)st.evo+=dt*.006;}
+  }else if(G.mode==='playing'){
+    updateSimulation(dt);
+  }else if(G.mode==='over'){
+    cam.tYaw+=dt*.05;
+  }
+
+  updateCamera(dt);
+  updateBackdrop(dt);
+  if(!paused){updateParticles(dt);updateRings3D(dt);}
+  const {hyperAlpha,hyperScale}=syncStrata3D();
+  syncCatalyst3D();
+  syncSvgOverlay(paused?0:dt,hyperAlpha,hyperScale);
+
+  const activeId=mod(Math.round(camScale),NUM_STRATA);
+  audio.tick(dt,camScale,zoomSpeed,activeId,G.mode==='playing');
+
+  if(G.mode==='playing'||G.mode==='paused'){
+    hudTimer-=dt;
+    updateHUD(false);
+  }
+  renderer.render(scene,camera);
+
+  if(!dprAdapted&&G.mode==='playing'){
+    fpsAcc+=dt;fpsFrames++;
+    if(fpsAcc>3.5){
+      dprAdapted=true;
+      if(fpsFrames/fpsAcc<44&&curDpr>1){
+        curDpr=Math.max(1,curDpr*.75);
+        renderer.setPixelRatio(curDpr);
+        renderer.setSize(innerWidth,innerHeight);
+      }
+    }
+  }
+}
+
+/* ================= BOOT ================= */
+for(let k=0;k<NUM_STRATA;k++){const st=getStratumData(k);st.evo=.48;}
+renderScoreTable('titleScores');
+showScreen('titleScreen');
+updateCamera(.016);
+syncStrata3D();
+requestAnimationFrame(loop);
+setTimeout(()=>$('loading').classList.add('done'),380);
+</script>
+</body>
+</html>

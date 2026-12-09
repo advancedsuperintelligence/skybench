@@ -1,0 +1,55 @@
+{
+  "manifest_version": 2,
+  "slug": "ouroboros-gemini4",
+  "title": "OUROBOROS: Infinite Scale Evolution",
+  "tagline": "Glide, pull, fuse, and zoom infinitely from micro-cosmos to macro-cosmos while closing Entropy Rifts.",
+  "description": "3D infinite-scale cosmic evolution game built by Google Gemini 4 Neon. Glide across luminous cosmic layers, pull and fuse energy clusters, emit harmonic resonance waves, zoom seamlessly between micro and macro scales, and play Harmony or Zen Infinite mode.",
+  "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/ouroboros-gemini4/index.html",
+  "engine": "three.js",
+  "initial_assets": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/ouroboros-gemini4/index.html",
+      "bytes": 133056
+    }
+  ],
+  "streams_more_content": false,
+  "streaming_note": "",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/ouroboros-gemini4/shots/hero.webp",
+      "role": "hero",
+      "caption": "Luminous 3D cosmos with scale-shifting organisms and harmonic energy fields"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/ouroboros-gemini4/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Gliding and pulling cosmic particles to fuse and evolve across scales"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/ouroboros-gemini4/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Zooming outward across macro-cosmos strata with active Entropy Rifts"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/ouroboros-gemini4/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "Releasing harmonic resonance waves through glowing particle clusters"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/ouroboros-gemini4.mp4",
+  "video_url": "",
+  "builder_handle": "advancedsuperintelligence",
+  "ai_company": "Google",
+  "model_name": "Gemini 4 Neon",
+  "thinking_level": "Standard",
+  "release_version": "2026-12",
+  "controls_hint": "WASD/Drag Glide, Hold Click/Space Pull & Fuse, F/R-Click Wave, Scroll/Q-E Infinite Zoom",
+  "tags": [
+    "3d",
+    "cosmos",
+    "evolution",
+    "scale",
+    "sandbox"
+  ]
+}
