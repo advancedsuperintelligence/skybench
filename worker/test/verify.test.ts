@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { computeTurnDuration, expDamp, radiansPerPixel, stepInertia } from "../public/camera_math.js";
-import { buildModelLeaderboard, layoutSkyWorlds, OFFLINE_RING_NUM, PROVING_RING_NUM } from "../src/store";
+import { buildModelLeaderboard, islandHalfAngleDeg, layoutSkyWorlds, OFFLINE_RING_NUM, PROVING_RING_NUM } from "../src/store";
 import type { WorldRow } from "../src/types";
 import {
   checkFrameHeaders,
@@ -298,6 +298,24 @@ async function run() {
   const off = placed.filter((w) => w.ring === OFFLINE_RING_NUM);
   assert.equal(off.length, 1);
   assert.equal(off[0].playable, false);
+
+  // 7a. Strict zero line-of-sight occlusion check across full Ring 1 (7) + Ring 2 (7) + Ring 3 (14)
+  const denseRows = Array.from({ length: 28 }, (_, i) =>
+    mkRow(`dense-${i}`, 100 - i, "online", { is_curated: i < 7 ? 1 : 0, is_genesis: 1 })
+  );
+  const denseLayout = layoutSkyWorlds(denseRows, Date.parse("2026-12-08T13:00:00Z")).placed;
+  const angDist = (a: number, b: number) => Math.abs((((a - b) % 360) + 540) % 360 - 180);
+  for (const outer of denseLayout) {
+    for (const inner of denseLayout) {
+      if (inner.ring >= outer.ring) continue;
+      const minSep = islandHalfAngleDeg(inner.ring, inner.radius) + islandHalfAngleDeg(outer.ring, outer.radius);
+      const sep = angDist(inner.angle_deg, outer.angle_deg);
+      assert.ok(
+        sep > minSep + 1.5,
+        `Sightline occluded: Ring ${outer.ring} (${outer.angle_deg} deg) behind Ring ${inner.ring} (${inner.angle_deg} deg): sep=${sep.toFixed(2)} <= min=${minSep.toFixed(2)}`
+      );
+    }
+  }
 
   const lb = buildModelLeaderboard(placed);
   assert.equal(lb.length, 1);

@@ -13,10 +13,27 @@ import { checkFrameHeaders, FEATHERWEIGHT_LIMIT_BYTES, FETCH_TIMEOUT_MS, type Wo
 
 export const RING_CONFIGS = [
   { ring: 1, label: "Ring 1: Inner Crown (Top 7)", radius: 25, capacity: 7 },
-  { ring: 2, label: "Ring 2: Contenders (Ranks 8 to 19)", radius: 44, capacity: 12 },
-  { ring: 3, label: "Ring 3: Rising Horizon (Ranks 20 to 35)", radius: 64, capacity: 16 },
-  { ring: 4, label: "Ring 4: Outer Archipelago (Ranks 36 to 55)", radius: 84, capacity: 20 },
+  { ring: 2, label: "Ring 2: Contenders (Ranks 8 to 14)", radius: 44, capacity: 7 },
+  { ring: 3, label: "Ring 3: Rising Horizon (Ranks 15 to 28)", radius: 64, capacity: 14 },
+  { ring: 4, label: "Ring 4: Outer Archipelago (Ranks 29 to 49)", radius: 86, capacity: 21 },
 ];
+
+/** Visual half-width (in world units) of an island portal + terrace for line-of-sight clearance math */
+export function islandHalfWidthForRing(ring: number): number {
+  if (ring === 1) return 4.0;
+  if (ring === 2) return 3.7;
+  return 3.5;
+}
+
+/** Angular half-width (in degrees) subtended by an island from the central observatory (0, 0) */
+export function islandHalfAngleDeg(ring: number, radius: number): number {
+  return (Math.atan2(islandHalfWidthForRing(ring), Math.max(1, radius)) * 180) / Math.PI;
+}
+
+function angularDistDeg(a: number, b: number): number {
+  const d = Math.abs((((a - b) % 360) + 540) % 360 - 180);
+  return d;
+}
 
 export const PROVING_RING_NUM = 50;
 export const OFFLINE_RING_NUM = 99;
@@ -106,12 +123,77 @@ export function layoutSkyWorlds(
     return effectiveInitialBytes(a.row) - effectiveInitialBytes(b.row);
   });
 
-  const ringAngles = (ring: number, slotInRing: number, capacity: number): number => {
-    const step = 360 / capacity;
-    if (ring === 1) return Math.round(((slotInRing * step) % 360) * 10) / 10;
-    if (ring === 2) return Math.round((((slotInRing * step + 25.7) % 360)) * 10) / 10;
-    const offset = (ring % 2) * (step / 2);
-    return Math.round(((slotInRing * step + offset) % 360) * 10) / 10;
+  // Harmonic sightline-clear slot tables derived from Ring 1's 7-slot (51.43 deg) grid:
+  // - Ring 1: k * 51.43 deg (half-angle ~9.1 deg)
+  // - Ring 2: exact midpoints (k + 0.5) * 51.43 deg -> 25.7 deg clear of Ring 1 on both sides
+  // - Ring 3: asymmetric sightline windows +14.5 deg / +36.9 deg inside each Ring 1 sector -> clear of Ring 1 AND Ring 2
+  const r1Step = 360 / RING_CONFIGS[0].capacity;
+  const ringSlotAngles = (ring: number, countInRing: number, capacity: number): number[] => {
+    const allSlots: number[] = [];
+    if (ring === 1) {
+      for (let i = 0; i < capacity; i++) allSlots.push((i * r1Step) % 360);
+    } else if (ring === 2) {
+      for (let i = 0; i < capacity; i++) allSlots.push(((i + 0.5) * r1Step) % 360);
+    } else if (ring === 3) {
+      const sectors = RING_CONFIGS[0].capacity;
+      for (let i = 0; i < sectors; i++) {
+        allSlots.push((i * r1Step + 14.5) % 360);
+        allSlots.push((i * r1Step + (r1Step - 14.5)) % 360);
+      }
+    } else {
+      const step = 360 / capacity;
+      const offset = (ring % 2) * (step / 2);
+      for (let i = 0; i < capacity; i++) allSlots.push((i * step + offset) % 360);
+    }
+
+    // Spread sparse rings evenly across the precomputed sightline-clear slots
+    const chosen: number[] = [];
+    const n = Math.min(countInRing, allSlots.length);
+    for (let slot = 0; slot < n; slot++) {
+      const idx = n === allSlots.length ? slot : Math.floor((slot * allSlots.length) / n);
+      chosen.push(Math.round(allSlots[idx] * 10) / 10);
+    }
+    return chosen;
+  };
+
+  // Pick clear sightline angles for outer rims (Proving / Offline) avoiding inner rings
+  const pickClearOuterAngles = (
+    count: number,
+    outerRing: number,
+    outerRadius: number,
+    innerWorlds: PlacedSkyWorld[]
+  ): number[] => {
+    if (count <= 0) return [];
+    const outerHalf = islandHalfAngleDeg(outerRing, outerRadius);
+    const chosen: number[] = [];
+    const candidates: Array<{ deg: number; margin: number }> = [];
+    for (let d = 0; d < 360; d += 1) {
+      let minMargin = 180;
+      for (const w of innerWorlds) {
+        const innerHalf = islandHalfAngleDeg(w.ring, w.radius);
+        const margin = angularDistDeg(d, w.angle_deg) - (innerHalf + outerHalf);
+        if (margin < minMargin) minMargin = margin;
+      }
+      candidates.push({ deg: d, margin: minMargin });
+    }
+    for (let i = 0; i < count; i++) {
+      let bestDeg = (i * (360 / count)) % 360;
+      let bestScore = -999;
+      for (const c of candidates) {
+        let peerMargin = 180;
+        for (const prev of chosen) {
+          const m = angularDistDeg(c.deg, prev) - outerHalf * 2.2;
+          if (m < peerMargin) peerMargin = m;
+        }
+        const score = Math.min(c.margin, peerMargin);
+        if (score > bestScore) {
+          bestScore = score;
+          bestDeg = c.deg;
+        }
+      }
+      chosen.push(Math.round(bestDeg * 10) / 10);
+    }
+    return chosen;
   };
 
   const placed: PlacedSkyWorld[] = [];
@@ -126,15 +208,19 @@ export function layoutSkyWorlds(
       RING_CONFIGS[ringIdx] || {
         ring: ringIdx + 1,
         label: `Ring ${ringIdx + 1}: Deep Sky`,
-        radius: 72 + (ringIdx - 3) * 19,
-        capacity: 16 + (ringIdx - 3) * 4,
+        radius: 86 + (ringIdx - 3) * 20,
+        capacity: 21 + (ringIdx - 3) * 7,
       };
     usedRings.push(cfg);
     maxActiveRadius = Math.max(maxActiveRadius, cfg.radius);
 
-    for (let slot = 0; slot < cfg.capacity && cursor < scoredRanked.length; slot++, cursor++) {
+    const remaining = scoredRanked.length - cursor;
+    const countInRing = Math.min(cfg.capacity, remaining);
+    const angles = ringSlotAngles(cfg.ring, countInRing, cfg.capacity);
+
+    for (let slot = 0; slot < countInRing; slot++, cursor++) {
       const item = scoredRanked[cursor];
-      const angleDeg = ringAngles(cfg.ring, slot, cfg.capacity);
+      const angleDeg = angles[slot];
       const rad = (angleDeg * Math.PI) / 180;
       const x = Math.round(Math.sin(rad) * cfg.radius * 100) / 100;
       const z = Math.round(-Math.cos(rad) * cfg.radius * 100) / 100;
@@ -173,9 +259,9 @@ export function layoutSkyWorlds(
       radius: provingRadius,
       capacity: Math.max(8, provingRows.length),
     });
-    const step = 360 / Math.max(1, provingRows.length);
+    const provingAngles = pickClearOuterAngles(provingRows.length, PROVING_RING_NUM, provingRadius, placed);
     provingRows.forEach((row, idx) => {
-      const angleDeg = (18 + idx * step) % 360;
+      const angleDeg = provingAngles[idx];
       const rad = (angleDeg * Math.PI) / 180;
       const x = Math.round(Math.sin(rad) * provingRadius * 100) / 100;
       const z = Math.round(-Math.cos(rad) * provingRadius * 100) / 100;
@@ -206,9 +292,9 @@ export function layoutSkyWorlds(
       radius: offlineRadius,
       capacity: Math.max(8, offlineRows.length),
     });
-    const step = 360 / Math.max(1, offlineRows.length);
+    const offlineAngles = pickClearOuterAngles(offlineRows.length, OFFLINE_RING_NUM, offlineRadius, placed);
     offlineRows.forEach((row, idx) => {
-      const angleDeg = (33 + idx * step) % 360;
+      const angleDeg = offlineAngles[idx];
       const rad = (angleDeg * Math.PI) / 180;
       const x = Math.round(Math.sin(rad) * offlineRadius * 100) / 100;
       const z = Math.round(-Math.cos(rad) * offlineRadius * 100) / 100;

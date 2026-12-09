@@ -1116,7 +1116,7 @@ function smoothstepJS(edge0, edge1, x) {
 
 function createSkyIsland(world, index = 0) {
   const g = new THREE.Group();
-  const baseY = world.ring === 1 ? 0.0 : world.ring === 2 ? 0.55 : 0.9;
+  const baseY = world.ring === 1 ? 0.0 : world.ring === 2 ? 1.4 : 2.6;
   g.position.set(world.x, baseY, world.z);
   g.lookAt(0, baseY, 0);
 
