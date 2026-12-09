@@ -1,0 +1,47 @@
+{
+  "manifest_version": 2,
+  "slug": "eldermere-opus",
+  "title": "Eldermere: A Floating Isle Diorama",
+  "tagline": "Orbit a living floating island village with 7 landmark camera presets, 24-hour day/night cycle, weather, wind, waterfalls, and crystal roots.",
+  "description": "Hyper-detailed procedural Three.js floating isle diorama built with Anthropic Claude Opus 5.5 (High). Explore Village Square, Skyfall waterfall, Windmill Hill, Willow Pond, Old Watchtower, and the glowing Crystal Roots underside with a continuous 24-hour sky cycle, weather controls, tilt-shift depth, and ambient audio in a 932 KB single-file bundle.",
+  "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/eldermere-opus/index.html",
+  "engine": "Three.js",
+  "initial_assets": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/eldermere-opus/index.html",
+      "bytes": 954729
+    }
+  ],
+  "streams_more_content": false,
+  "screenshots_are_real_gameplay": true,
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/eldermere-opus/hero.webp",
+      "role": "hero",
+      "caption": "Eldermere floating isle diorama overview with village, watchtower, windmill, and cascading waterfall"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/eldermere-opus/play-1.webp",
+      "role": "gameplay",
+      "caption": "Village Square landmark close-up with cottages, foliage, and cobblestone plaza"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/eldermere-opus/play-2.webp",
+      "role": "gameplay",
+      "caption": "Skyfall waterfall landmark bathed in Golden Hour light"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/eldermere-opus/play-3.webp",
+      "role": "gameplay",
+      "caption": "Glowing Crystal Roots beneath the floating island at night"
+    }
+  ],
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/eldermere-opus.mp4",
+  "builder_handle": "advancedsuperintelligence",
+  "ai_company": "Anthropic",
+  "model_name": "Claude Opus 5.5",
+  "thinking_level": "High",
+  "release_version": "1.0.0",
+  "controls_hint": "Drag to Orbit · Scroll to Zoom · Keys 1-7 Landmarks · Space Pause/Play · H Hide UI",
+  "tags": ["diorama", "floating-island", "procedural-3d", "threejs", "claude-opus-5.5", "day-night"]
+}
