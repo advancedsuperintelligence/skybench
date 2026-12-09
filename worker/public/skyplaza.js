@@ -633,14 +633,14 @@ function createSkyIsland(world, index = 0) {
     metalness: 0.82,
     roughness: 0.22,
   });
-  const frameOuter = new THREE.Mesh(new THREE.BoxGeometry(6.42, 3.82, 0.32), frameMat);
+  const frameOuter = new THREE.Mesh(new THREE.BoxGeometry(6.42, 3.82, 0.24), frameMat);
   frameOuter.position.set(0, 2.28, 0);
   g.add(frameOuter);
 
   const finialMat = new THREE.MeshBasicMaterial({ color: world.playable ? coCol : 0x52607d });
   for (const [fx, fy] of [[-3.22, 4.18], [3.22, 4.18], [-3.22, 0.38], [3.22, 0.38]]) {
     const fin = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), finialMat);
-    fin.position.set(fx, fy, 0.12);
+    fin.position.set(fx, fy, 0.14);
     g.add(fin);
   }
 
@@ -648,6 +648,9 @@ function createSkyIsland(world, index = 0) {
     color: world.playable ? 0xffffff : 0x7685a3,
     transparent: !world.playable,
     opacity: world.playable ? 1.0 : 0.55,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   });
   const heroShot = (world.screenshots && world.screenshots.find((s) => s.role === "hero")) || null;
   const portalImgUrl = heroShot ? heroShot.url : world.preview_endpoint;
@@ -659,12 +662,12 @@ function createSkyIsland(world, index = 0) {
   });
 
   const prevPlane = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 3.38), prevMat);
-  prevPlane.position.set(0, 2.25, 0.16);
+  prevPlane.position.set(0, 2.28, 0.2);
   prevPlane.userData.world = world;
   g.add(prevPlane);
 
   const prevBack = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 3.38), prevMat);
-  prevBack.position.set(0, 2.25, -0.16);
+  prevBack.position.set(0, 2.28, -0.2);
   prevBack.rotation.y = Math.PI;
   prevBack.userData.world = world;
   g.add(prevBack);
