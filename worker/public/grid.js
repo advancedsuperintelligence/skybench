@@ -462,6 +462,7 @@
               <div class="g-actions">
                 <button type="button" class="g-act-btn vote-btn" data-vote-slug="${esc(w.slug)}" title="Upvote this world">&#9650; <span>${w.votes_count || 0}</span></button>
                 <button type="button" class="g-act-btn primary" data-play-slug="${esc(w.slug)}">&#9654; Play</button>
+                <a class="g-act-btn" href="/w/${encodeURIComponent(w.slug)}" title="Open embeddable share page with video preview">Share</a>
                 <a class="g-act-btn" href="/plaza?world=${encodeURIComponent(w.slug)}" title="Open in 3D Sky Plaza">3D</a>
                 <a class="g-act-btn" href="${esc(w.world_url)}" target="_blank" rel="noopener noreferrer" title="Open direct in new tab">&nearr;</a>
               </div>

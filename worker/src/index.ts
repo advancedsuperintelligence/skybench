@@ -12,7 +12,14 @@ import {
   upsertValidatedWorld,
 } from "./store";
 import type { Env, WorldManifestInput, WorldStatus } from "./types";
-import { renderAboutPage, renderCreatePage, renderGridPage, renderLeaderboardPage, renderPlazaPage } from "./ui";
+import {
+  renderAboutPage,
+  renderCreatePage,
+  renderGridPage,
+  renderLeaderboardPage,
+  renderPlazaPage,
+  renderWorldDetailPage,
+} from "./ui";
 import { createWorldFetcher, fetchAndValidateLiveWorld, sha256Hex } from "./validator";
 
 const PLAZA_CACHE_TTL_SEC = 60;
@@ -374,6 +381,13 @@ export default {
     if (method === "GET" && path === "/plaza") {
       const snap = await getCachedPlazaSnapshot(env, origin);
       return htmlResp(renderPlazaPage(snap, sponsorEmail), 200, { "Cache-Control": "public, max-age=30" });
+    }
+    const worldPageMatch = path.match(/^\/w\/([a-z0-9-]+)\/?$/i);
+    if (method === "GET" && worldPageMatch) {
+      const snap = await getCachedPlazaSnapshot(env, origin);
+      const html = renderWorldDetailPage(snap, worldPageMatch[1], origin, sponsorEmail);
+      if (!html) return htmlResp("<h1>World not found</h1><p><a href='/'>Back to SkyBench</a></p>", 404);
+      return htmlResp(html, 200, { "Cache-Control": "public, max-age=30" });
     }
     if (method === "GET" && path === "/leaderboard") {
       const snap = await getCachedPlazaSnapshot(env, origin);

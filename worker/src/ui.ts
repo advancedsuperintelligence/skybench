@@ -19,7 +19,7 @@ function fmtSize(bytes: number): string {
 function renderShell(opts: {
   title: string;
   description: string;
-  activeNav: "plaza" | "grid" | "leaderboard" | "create" | "about";
+  activeNav: "plaza" | "grid" | "leaderboard" | "create" | "about" | "world";
   body: string;
   extraHead?: string;
   extraScripts?: string;
@@ -666,5 +666,297 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
     activeNav: "grid",
     body,
     extraScripts: `<script>window.__SKYBENCH_GRID_DATA__ = ${safeJson};</script><script src="/grid.js"></script>`,
+  });
+}
+
+export function renderWorldDetailPage(
+  snapshot: PlazaSnapshot,
+  slug: string,
+  origin: string,
+  sponsorEmail: string
+): string | null {
+  const world = snapshot.worlds.find((w) => w.slug.toLowerCase() === slug.toLowerCase());
+  if (!world) return null;
+
+  const hero = (world.screenshots && world.screenshots.find((s) => s.role === "hero")) || null;
+  const heroPath = hero ? hero.url : world.preview_endpoint;
+  const heroAbs = heroPath.startsWith("http") ? heroPath : `${origin}${heroPath}`;
+  const shareUrl = `${origin}/w/${encodeURIComponent(world.slug)}`;
+  const sz = fmtSize(world.initial_download_bytes || 0);
+  const ogTitle = `${world.title} (${world.ai_company} ${world.model_name}) | SkyBench`;
+  const ogDesc = `${world.tagline} Play live in browser (${sz}, ${world.engine}).`;
+
+  const videoMeta = world.preview_clip_url
+    ? `
+  <meta property="og:video" content="${esc(world.preview_clip_url)}">
+  <meta property="og:video:secure_url" content="${esc(world.preview_clip_url)}">
+  <meta property="og:video:type" content="video/mp4">
+  <meta property="og:video:width" content="640">
+  <meta property="og:video:height" content="360">`
+    : "";
+
+  const extraHead = `
+  <link rel="canonical" href="${esc(shareUrl)}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SkyBench">
+  <meta property="og:url" content="${esc(shareUrl)}">
+  <meta property="og:title" content="${esc(ogTitle)}">
+  <meta property="og:description" content="${esc(ogDesc)}">
+  <meta property="og:image" content="${esc(heroAbs)}">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="720">${videoMeta}
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${esc(ogTitle)}">
+  <meta name="twitter:description" content="${esc(ogDesc)}">
+  <meta name="twitter:image" content="${esc(heroAbs)}">`;
+
+  const related = snapshot.worlds
+    .filter((w) => w.slug !== world.slug && w.playable)
+    .sort((a, b) => {
+      const aSame = a.ai_company === world.ai_company ? 1 : 0;
+      const bSame = b.ai_company === world.ai_company ? 1 : 0;
+      if (bSame !== aSame) return bSame - aSame;
+      return (b.score || 0) - (a.score || 0);
+    })
+    .slice(0, 4);
+
+  const shotsHtml = (world.screenshots || [])
+    .map(
+      (s) => `
+      <a class="w-shot" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" title="${esc(s.caption || s.role)}">
+        <img src="${esc(s.url)}" alt="${esc(s.caption || `${world.title} ${s.role}`)}" loading="lazy">
+        <span>${esc(s.role)}</span>
+      </a>`
+    )
+    .join("");
+
+  const relatedHtml = related
+    .map((r) => {
+      const rHero = (r.screenshots && r.screenshots.find((s) => s.role === "hero")) || null;
+      const rImg = rHero ? rHero.url : r.preview_endpoint;
+      return `
+      <a class="w-rel-card" href="/w/${encodeURIComponent(r.slug)}">
+        <img src="${esc(rImg)}" alt="${esc(r.title)}" loading="lazy">
+        <div class="w-rel-body">
+          <div class="w-rel-meta">${esc(r.ai_company)} · ${esc(r.model_name)}</div>
+          <div class="w-rel-title">${esc(r.title)}</div>
+        </div>
+      </a>`;
+    })
+    .join("");
+
+  const embedCode = `<iframe src="${shareUrl}?embed=1" width="960" height="580" style="border:0;border-radius:14px;overflow:hidden;" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe>`;
+
+  const body = `
+  <main class="w-page">
+    <div class="w-crumb-row">
+      <a class="btn" href="/">&larr; All Worlds (2D Grid)</a>
+      <div class="w-crumb-actions">
+        <button type="button" class="btn primary" id="w-copy-share" data-share="${esc(shareUrl)}">Copy Share Link</button>
+        <button type="button" class="btn" id="w-copy-embed" data-embed="${esc(embedCode)}">Copy Embed Code</button>
+        <a class="btn" href="/plaza?world=${encodeURIComponent(world.slug)}">View in 3D Plaza</a>
+        <a class="btn" href="${esc(world.world_url)}" target="_blank" rel="noopener noreferrer">Open Direct &nearr;</a>
+      </div>
+    </div>
+
+    <section class="w-stage-card" id="w-stage-card">
+      <div class="w-stage-header">
+        <div class="w-stage-title-wrap">
+          ${world.is_curated ? `<span class="badge curated">CURATED SPOTLIGHT</span>` : `<span class="badge">RING ${world.ring}</span>`}
+          <h1>${esc(world.title)}</h1>
+          <span class="w-model-pill">${esc(world.ai_company)} · ${esc(world.model_name)} (${esc(world.model_release_label || world.model_released_at)})</span>
+        </div>
+        <div class="w-stage-btns">
+          <button type="button" class="btn" id="w-upvote" data-slug="${esc(world.slug)}">&#9650; Upvote (<span id="w-vote-n">${world.votes_count || 0}</span>)</button>
+          <button type="button" class="btn primary" id="w-play-btn">&#9654; Play Live 3D World</button>
+          <button type="button" class="btn" id="w-fs-btn" style="display:none;">Fullscreen</button>
+          <button type="button" class="btn" id="w-stop-btn" style="display:none;">Back to Video Preview</button>
+        </div>
+      </div>
+
+      <div class="w-stage-viewport" id="w-stage-viewport">
+        ${
+          world.preview_clip_url
+            ? `<video id="w-preview-video" class="w-preview-video" src="${esc(world.preview_clip_url)}" poster="${esc(heroPath)}" autoplay loop muted playsinline></video>`
+            : `<img id="w-preview-img" class="w-preview-video" src="${esc(heroPath)}" alt="${esc(world.title)}">`
+        }
+        <div class="w-stage-overlay" id="w-stage-overlay">
+          <button type="button" class="w-big-play" id="w-big-play">&#9654; Launch Live 3D World</button>
+          <div class="w-overlay-hint">${esc(world.controls_hint || "Interactive WebGL / Three.js world · Plays directly inside SkyBench")}</div>
+        </div>
+        <div class="portal-loader hidden" id="w-iframe-loader">
+          <div class="portal-spinner"></div>
+          <div>Loading ${esc(world.title)} (${esc(world.ai_company)} · ${esc(world.model_name)})...</div>
+        </div>
+        <iframe
+          id="w-live-frame"
+          class="w-live-frame"
+          sandbox="allow-scripts allow-same-origin allow-pointer-lock"
+          allow="autoplay; fullscreen; gamepad; xr-spatial-tracking"
+          referrerpolicy="no-referrer"
+          title="${esc(world.title)} live 3D world"
+        ></iframe>
+      </div>
+    </section>
+
+    <section class="w-details-grid">
+      <div class="panel">
+        <h2>About This World</h2>
+        <p style="font-size:15px;color:var(--text);margin-bottom:10px;">${esc(world.tagline)}</p>
+        ${world.description && world.description !== world.tagline ? `<p style="font-size:13.5px;color:var(--muted);margin-bottom:12px;">${esc(world.description)}</p>` : ""}
+        <div class="w-specs">
+          <div class="w-spec"><span>AI Lab</span><b>${esc(world.ai_company)}</b></div>
+          <div class="w-spec"><span>Model</span><b>${esc(world.model_name)}</b></div>
+          <div class="w-spec"><span>Lab Release</span><b>${esc(world.model_release_label || world.model_released_at)}</b></div>
+          <div class="w-spec"><span>Thinking / Effort</span><b>${esc(world.thinking_level || "Standard")}</b></div>
+          <div class="w-spec"><span>Initial Download</span><b>${esc(sz)}${world.is_featherweight ? " (Featherweight)" : ""}</b></div>
+          <div class="w-spec"><span>Engine</span><b>${esc(world.engine)}</b></div>
+          <div class="w-spec"><span>Builder</span><b>${esc(world.builder_handle)}</b></div>
+          <div class="w-spec"><span>Plays / Votes</span><b>${world.plays_count || 0} plays · ${world.votes_count || 0} votes</b></div>
+        </div>
+        ${world.controls_hint ? `<div class="w-controls-box"><b>Controls:</b> ${esc(world.controls_hint)}</div>` : ""}
+        ${
+          world.source_repo_url
+            ? `<div style="margin-top:10px;"><a class="btn" href="${esc(world.source_repo_url)}" target="_blank" rel="noopener noreferrer">Source / Repo &nearr;</a></div>`
+            : ""
+        }
+      </div>
+
+      <div class="panel">
+        <h2>Gameplay Screenshots</h2>
+        <div class="w-shots-grid">${shotsHtml || `<p style="color:var(--muted);">No additional screenshots.</p>`}</div>
+      </div>
+    </section>
+
+    ${
+      related.length > 0
+        ? `<section class="panel">
+      <h2>More Live Worlds on SkyBench</h2>
+      <div class="w-rel-grid">${relatedHtml}</div>
+    </section>`
+        : ""
+    }
+
+    <footer class="footer-note">
+      <span>SkyBench (@advancedsuperintelligence) · <a href="/">2D Grid</a> · <a href="/plaza">3D Sky Plaza</a></span>
+      <span>Sponsor inquiries: <a href="mailto:${esc(sponsorEmail)}">${esc(sponsorEmail)}</a></span>
+    </footer>
+  </main>`;
+
+  const worldScript = `<script>
+  (function(){
+    var worldUrl = ${JSON.stringify(world.world_url)};
+    var worldSlug = ${JSON.stringify(world.slug)};
+    var isEmbed = new URLSearchParams(window.location.search).get('embed') === '1';
+    if (isEmbed) document.body.classList.add('w-embed-mode');
+
+    var playBtn = document.getElementById('w-play-btn');
+    var bigPlay = document.getElementById('w-big-play');
+    var stopBtn = document.getElementById('w-stop-btn');
+    var fsBtn = document.getElementById('w-fs-btn');
+    var overlay = document.getElementById('w-stage-overlay');
+    var frame = document.getElementById('w-live-frame');
+    var loader = document.getElementById('w-iframe-loader');
+    var video = document.getElementById('w-preview-video');
+    var viewport = document.getElementById('w-stage-viewport');
+    var pingTimer = null;
+    var loadTimer = null;
+
+    function launch() {
+      if (!frame) return;
+      if (video && video.pause) { try { video.pause(); } catch(e){} }
+      if (overlay) overlay.style.display = 'none';
+      if (playBtn) playBtn.style.display = 'none';
+      if (stopBtn) stopBtn.style.display = '';
+      if (fsBtn) fsBtn.style.display = '';
+      if (loader) loader.classList.remove('hidden');
+      clearTimeout(loadTimer);
+      loadTimer = setTimeout(function(){ if (loader) loader.classList.add('hidden'); }, 3500);
+      frame.onload = function(){ clearTimeout(loadTimer); if (loader) loader.classList.add('hidden'); };
+      frame.classList.add('active');
+      frame.src = worldUrl;
+      fetch('/api/world/' + encodeURIComponent(worldSlug) + '/play', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seconds: 5 })
+      }).catch(function(){});
+      clearInterval(pingTimer);
+      pingTimer = setInterval(function(){
+        if (document.hidden) return;
+        fetch('/api/world/' + encodeURIComponent(worldSlug) + '/play', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ seconds: 10 })
+        }).catch(function(){});
+      }, 10000);
+    }
+
+    function stop() {
+      clearInterval(pingTimer);
+      clearTimeout(loadTimer);
+      if (frame) { frame.classList.remove('active'); frame.src = 'about:blank'; }
+      if (loader) loader.classList.add('hidden');
+      if (overlay) overlay.style.display = '';
+      if (playBtn) playBtn.style.display = '';
+      if (stopBtn) stopBtn.style.display = 'none';
+      if (fsBtn) fsBtn.style.display = 'none';
+      if (video && video.play) { video.play().catch(function(){}); }
+    }
+
+    if (playBtn) playBtn.addEventListener('click', launch);
+    if (bigPlay) bigPlay.addEventListener('click', launch);
+    if (stopBtn) stopBtn.addEventListener('click', stop);
+    if (fsBtn && viewport) {
+      fsBtn.addEventListener('click', function(){
+        if (viewport.requestFullscreen) viewport.requestFullscreen().catch(function(){});
+      });
+    }
+
+    var upBtn = document.getElementById('w-upvote');
+    if (upBtn) {
+      upBtn.addEventListener('click', function(){
+        upBtn.disabled = true;
+        fetch('/api/world/' + encodeURIComponent(worldSlug) + '/vote', { method: 'POST' })
+          .then(function(r){ return r.json(); })
+          .then(function(out){
+            if (out && out.ok && typeof out.votes_count === 'number') {
+              var n = document.getElementById('w-vote-n');
+              if (n) n.textContent = String(out.votes_count);
+              upBtn.classList.add('voted');
+            }
+          })
+          .catch(function(){})
+          .finally(function(){ upBtn.disabled = false; });
+      });
+    }
+
+    function bindCopy(id, attr, doneLabel) {
+      var b = document.getElementById(id);
+      if (!b) return;
+      var orig = b.textContent;
+      b.addEventListener('click', function(){
+        var val = b.getAttribute(attr) || '';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(val).then(function(){
+            b.textContent = doneLabel;
+            setTimeout(function(){ b.textContent = orig; }, 1800);
+          }).catch(function(){ window.prompt('Copy:', val); });
+        } else {
+          window.prompt('Copy:', val);
+        }
+      });
+    }
+    bindCopy('w-copy-share', 'data-share', 'Share Link Copied!');
+    bindCopy('w-copy-embed', 'data-embed', 'Embed Code Copied!');
+  })();
+  </script>`;
+
+  return renderShell({
+    title: ogTitle,
+    description: ogDesc,
+    activeNav: "world",
+    body,
+    extraHead,
+    extraScripts: worldScript,
   });
 }
