@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Substrata: Mount Aegis</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+  {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+  </script>
+</head>
+<body>
+  <canvas id="diorama-canvas" aria-label="Substrata: Mount Aegis 3D Cutaway Sanctuary"></canvas>
+
+  <!-- Top Telemetry HUD Bar -->
+  <header class="hud-top" role="banner">
+    <div class="hud-group hud-brand-group">
+      <div class="brand-mark">
+        <span class="brand-dot"></span>
+        <span class="brand-title">MOUNT AEGIS</span>
+      </div>
+      <div class="pill day-pill" id="day-display">DAY 01</div>
+      <div class="pill weather-pill" id="weather-display" title="Surface Weather">CLEAR</div>
+    </div>
+
+    <div class="hud-group hud-resources" id="resources-bar" aria-label="Sanctuary Resources">
+      <div class="res-item" data-res="power" title="Power">
+        <span class="res-icon res-power">PWR</span>
+        <span class="res-val" id="res-power-val">0</span>
+        <span class="res-rate" id="res-power-rate">+0</span>
+      </div>
+      <div class="res-item" data-res="food" title="Food">
+        <span class="res-icon res-food">FOD</span>
+        <span class="res-val" id="res-food-val">0</span>
+        <span class="res-rate" id="res-food-rate">+0</span>
+      </div>
+      <div class="res-item" data-res="water" title="Water">
+        <span class="res-icon res-water">H2O</span>
+        <span class="res-val" id="res-water-val">0</span>
+        <span class="res-rate" id="res-water-rate">+0</span>
+      </div>
+      <div class="res-item" data-res="alloys" title="Alloys">
+        <span class="res-icon res-alloys">ALY</span>
+        <span class="res-val" id="res-alloys-val">0</span>
+        <span class="res-rate" id="res-alloys-rate">+0</span>
+      </div>
+      <div class="res-item" data-res="science" title="Science">
+        <span class="res-icon res-science">SCI</span>
+        <span class="res-val" id="res-science-val">0</span>
+        <span class="res-rate" id="res-science-rate">+0</span>
+      </div>
+      <div class="res-item" data-res="morale" title="Morale">
+        <span class="res-icon res-morale">MRL</span>
+        <span class="res-val" id="res-morale-val">0%</span>
+        <span class="res-rate" id="res-morale-rate">+0</span>
+      </div>
+      <div class="pill synergy-pill" id="synergy-display" title="Active Room Synergies">
+        <span class="syn-label">SYN</span>
+        <span class="syn-count" id="synergy-count">0</span>
+      </div>
+    </div>
+
+    <div class="hud-group hud-controls">
+      <div class="btn-seg" role="group" aria-label="Simulation Speed">
+        <button class="hud-btn" id="btn-speed-0" data-speed="0" title="Pause (Space)">||</button>
+        <button class="hud-btn active" id="btn-speed-1" data-speed="1" title="Normal Speed">1x</button>
+        <button class="hud-btn" id="btn-speed-2" data-speed="2" title="Fast Speed">2x</button>
+      </div>
+      <div class="btn-seg" role="group" aria-label="Camera Presets">
+        <button class="hud-btn active" id="btn-cam-diorama" data-cam="diorama" title="Diorama View (1)">Diorama</button>
+        <button class="hud-btn" id="btn-cam-front" data-cam="front" title="Front Cutaway (2)">Front</button>
+        <button class="hud-btn" id="btn-cam-surface" data-cam="surface" title="Surface Peak (3)">Surface</button>
+      </div>
+      <button class="hud-btn accent-btn" id="btn-auto-assign" title="Automatically assign pioneers to optimal rooms">Auto-Assign</button>
+      <button class="hud-btn icon-btn" id="btn-audio" title="Toggle Audio">SFX: OFF</button>
+      <button class="hud-btn icon-btn" id="btn-help" title="Controls & Help">?</button>
+    </div>
+  </header>
+
+  <!-- Non-blocking Welcome Pill Banner (dismisses on click or Start Command) -->
+  <div class="welcome-banner" id="welcome-banner" role="region" aria-label="Welcome">
+    <div class="welcome-content">
+      <div class="welcome-kicker">SUBTERRANEAN SANCTUARY COMMAND</div>
+      <div class="welcome-title">Substrata: Mount Aegis</div>
+      <div class="welcome-sub">Excavate deep rock, link room synergies, dispatch surface expeditions, and ignite the Mountain Beacon.</div>
+    </div>
+    <button class="primary-btn" id="btn-start-command">Start Command</button>
+  </div>
+
+  <!-- Contextual Right Inspector Drawer (hidden until a cell or colonist is selected) -->
+  <aside class="inspector-drawer hidden" id="inspector-drawer" aria-label="Selection Inspector">
+    <div class="inspector-header">
+      <div>
+        <div class="inspector-kicker" id="inspector-kicker">SECTOR</div>
+        <h2 class="inspector-title" id="inspector-title">Details</h2>
+      </div>
+      <button class="close-btn" id="btn-close-inspector" aria-label="Close Inspector">&times;</button>
+    </div>
+    <div class="inspector-body" id="inspector-body"></div>
+  </aside>
+
+  <!-- Bottom Compact Dock -->
+  <section class="hud-bottom" aria-label="Command Dock">
+    <!-- Collapsible Drawer Panel -->
+    <div class="dock-drawer hidden" id="dock-drawer">
+      <div class="dock-drawer-header">
+        <span class="dock-drawer-title" id="dock-drawer-title">Pioneers</span>
+        <button class="close-btn" id="btn-close-dock" aria-label="Collapse Drawer">&times;</button>
+      </div>
+      <div class="dock-drawer-content" id="dock-drawer-content"></div>
+    </div>
+
+    <!-- Bottom Tab & Event Ticker Bar -->
+    <div class="dock-bar">
+      <div class="dock-tabs" role="tablist">
+        <button class="dock-tab" id="tab-pioneers" data-tab="pioneers" role="tab">
+          <span>Pioneers</span>
+          <span class="tab-badge" id="badge-pioneers">5</span>
+        </button>
+        <button class="dock-tab" id="tab-expeditions" data-tab="expeditions" role="tab">
+          <span>Expeditions</span>
+          <span class="tab-badge" id="badge-expeditions">0</span>
+        </button>
+        <button class="dock-tab" id="tab-tech" data-tab="tech" role="tab">
+          <span>Tech Tree</span>
+          <span class="tab-badge" id="badge-tech">0/6</span>
+        </button>
+      </div>
+
+      <div class="event-ticker" id="event-ticker" aria-live="polite">
+        <span class="ticker-dot"></span>
+        <span class="ticker-text" id="ticker-text">Sanctuary systems online. Click any sector or pioneer to inspect.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Help Modal -->
+  <div class="modal-backdrop hidden" id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="help-title">Mount Aegis Command Reference</h3>
+        <button class="close-btn" id="btn-close-help" aria-label="Close Help">&times;</button>
+      </div>
+      <div class="modal-body help-grid">
+        <div class="help-section">
+          <h4>Camera &amp; Selection</h4>
+          <ul>
+            <li><strong>Left-Drag</strong>: Orbit diorama smoothly</li>
+            <li><strong>Right-Drag / Shift-Drag</strong>: Pan camera</li>
+            <li><strong>Scroll Wheel</strong>: Zoom in / out</li>
+            <li><strong>Click</strong>: Select rock cell, room, or pioneer</li>
+            <li><strong>WASD / Arrows</strong>: Pan and orbit camera</li>
+            <li><strong>1 / 2 / 3</strong>: Diorama / Front / Surface views</li>
+            <li><strong>R</strong>: Reset camera</li>
+            <li><strong>Space</strong>: Pause / Resume simulation</li>
+            <li><strong>F9</strong>: Download 16:9 PNG screenshot</li>
+          </ul>
+        </div>
+        <div class="help-section">
+          <h4>Adjacency Synergies</h4>
+          <ul>
+            <li><strong>Geothermal + Aquifer</strong>: Steam Turbine (+25% Power)</li>
+            <li><strong>Conservatory + Aquifer</strong>: Hydro-Bloom (+25% Food)</li>
+            <li><strong>Foundry + Geothermal</strong>: Superheated Forge (+30% Alloys)</li>
+            <li><strong>Observatory + Atrium</strong>: Eureka Lounge (+25% Science)</li>
+            <li><strong>Matching Rooms</strong>: Linked Conduit (+15% Output)</li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="hud-btn" id="btn-reset-save">Reset Sanctuary</button>
+        <button class="primary-btn" id="btn-help-ok">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Banner Modal -->
+  <div class="modal-backdrop hidden" id="victory-modal" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+    <div class="modal-card victory-card">
+      <div class="victory-badge">MILESTONE ACHIEVED</div>
+      <h2 id="victory-title">Mountain Beacon Ignited</h2>
+      <p class="victory-desc" id="victory-desc">
+        Mount Aegis has pierced the alpine storm with a permanent deep-earth signal. Your pioneers have secured a thriving sanctuary beneath the peak.
+      </p>
+      <div class="modal-footer">
+        <button class="hud-btn" id="btn-victory-reset">New Expedition</button>
+        <button class="primary-btn" id="btn-victory-continue">Continue Command</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Toast Feedback -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

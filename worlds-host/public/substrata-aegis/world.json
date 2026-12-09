@@ -1,0 +1,78 @@
+{
+  "manifest_version": 2,
+  "slug": "substrata-aegis",
+  "title": "Substrata: Mount Aegis",
+  "tagline": "Command a floating 3D cutaway mountain bunker with 8 room types, synergies, expeditions, and exosuit pioneers.",
+  "description": "Photorealistic 3D floating cutaway diorama beneath a snow-dusted alpine peak on a dark studio backdrop. Excavate multi-strata rock down to magma veins, build and upgrade 8 original room types with adjacency synergy conduits, manage articulated 3D exosuit pioneers via a central Mag-Rail elevator, launch surface expeditions, resolve live subterranean crises, and unlock deep-earth tech.",
+  "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/substrata-aegis/index.html",
+  "engine": "three.js r170",
+  "initial_assets": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/substrata-aegis/index.html",
+      "bytes": 9809
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/substrata-aegis/styles.css",
+      "bytes": 22713
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/substrata-aegis/main.js",
+      "bytes": 44436
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/substrata-aegis/diorama.js",
+      "bytes": 89607
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/substrata-aegis/textures.js",
+      "bytes": 19598
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/substrata-aegis/sim.js",
+      "bytes": 49068
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/substrata-aegis/audio.js",
+      "bytes": 6760
+    }
+  ],
+  "streams_more_content": false,
+  "streaming_note": "",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/substrata-aegis/shots/hero.webp",
+      "role": "hero",
+      "caption": "Floating 3D cutaway mountain diorama with glowing subterranean rooms and pioneers"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/substrata-aegis/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Front cross-section cutaway showing geothermal core, aeroponics, observatory, and magma veins"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/substrata-aegis/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Interactive subterranean room inspector, synergy conduits, and live resource HUD"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/substrata-aegis/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "Snow-dusted alpine peak with surface bunker airlock, radar array, and wind turbine"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
+  "video_url": "",
+  "builder_handle": "advancedsuperintelligence",
+  "ai_company": "Google",
+  "model_name": "Gemini 3.1 Pro",
+  "thinking_level": "High (Swarm)",
+  "release_version": "2026-12",
+  "controls_hint": "Left-Drag Orbit, Right-Drag Pan, Scroll Zoom, Click Rooms/Rock/Pioneers, 1/2/3 Camera Presets, Space Pause, F9 Capture",
+  "tags": [
+    "3d",
+    "diorama",
+    "strategy",
+    "simulation",
+    "pbr"
+  ]
+}
