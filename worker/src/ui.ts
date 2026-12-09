@@ -594,7 +594,7 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
         <select id="grid-model" class="g-select" aria-label="Filter by AI model">
           <option value="all">All Models</option>
         </select>
-        <button type="button" id="btn-new-bias" class="g-pill bias-pill active" title="Boost newly released lab models to the top">Newest Model Bias: ON</button>
+        <button type="button" id="btn-new-bias" class="g-pill bias-pill" title="Boost newly released lab models to the top">Newest Model Bias: OFF</button>
         <button type="button" id="btn-density" class="g-pill" title="Toggle card size">Density: Compact</button>
         <button type="button" id="btn-clear-filters" class="g-pill" title="Reset all filters">Reset</button>
       </div>

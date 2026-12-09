@@ -46,7 +46,7 @@
     lab: params.get("lab") || "all",
     model: params.get("model") || "all",
     sort: params.get("sort") || "frontier",
-    newModelBias: params.get("bias") !== "off",
+    newModelBias: params.get("bias") === "on",
     onlyNewModels: params.get("new") === "1",
     onlySpotlights: params.get("spotlights") === "1",
     onlyFeatherweight: params.get("fw") === "1",
@@ -134,7 +134,7 @@
   function syncUrl() {
     const p = new URLSearchParams();
     if (state.sort !== "frontier") p.set("sort", state.sort);
-    if (!state.newModelBias) p.set("bias", "off");
+    if (state.newModelBias) p.set("bias", "on");
     if (state.lab !== "all") p.set("lab", state.lab);
     if (state.model !== "all") p.set("model", state.model);
     if (state.q.trim()) p.set("q", state.q.trim());
@@ -704,7 +704,7 @@
       state.lab = "all";
       state.model = "all";
       state.sort = "frontier";
-      state.newModelBias = true;
+      state.newModelBias = false;
       state.onlyNewModels = false;
       state.onlySpotlights = false;
       state.onlyFeatherweight = false;
