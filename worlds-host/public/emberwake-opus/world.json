@@ -1,0 +1,54 @@
+{
+  "manifest_version": 2,
+  "slug": "emberwake-opus",
+  "title": "Emberwake: A Lantern-Lit Adventure",
+  "tagline": "Explore a warm lantern-lit 3D twilight realm, kindle ancient beacons, and battle shadows with sword and sprint.",
+  "description": "Atmospheric 3D lantern-lit action-adventure built by Anthropic Claude Opus 5.5 (High). Roam glowing twilight valleys, talk to NPCs, kindle lanterns, sprint and leap across terrain, wield your sword against shadow foes, and save your journey right in the browser.",
+  "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/emberwake-opus/index.html",
+  "engine": "three.js",
+  "initial_assets": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/emberwake-opus/index.html",
+      "bytes": 111908
+    }
+  ],
+  "streams_more_content": false,
+  "streaming_note": "",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/emberwake-opus/shots/hero.webp",
+      "role": "hero",
+      "caption": "Lantern-lit 3D twilight landscape with warm shrines and adventurer"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/emberwake-opus/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Exploring glowing stone paths and kindling ancient lanterns"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/emberwake-opus/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Mid-swing sword combat and leaping across twilight terrain"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/emberwake-opus/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "Sprinting deeper into the lantern-lit adventure realm"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
+  "video_url": "",
+  "builder_handle": "advancedsuperintelligence",
+  "ai_company": "Anthropic",
+  "model_name": "Claude Opus 5.5",
+  "thinking_level": "High",
+  "release_version": "2026-12",
+  "controls_hint": "WASD Move, Shift Sprint, Space Jump, Click/J Sword, E Talk/Kindle, Mouse Look",
+  "tags": [
+    "3d",
+    "adventure",
+    "rpg",
+    "action",
+    "lantern"
+  ]
+}
