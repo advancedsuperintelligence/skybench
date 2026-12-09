@@ -147,7 +147,7 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
       <button type="button" class="dir-btn" data-dir-deg="180" title="Look South">S</button>
       <button type="button" class="dir-btn" data-dir-deg="270" title="Look West">W</button>
       <button type="button" class="btn" id="btn-random-dir">Random World</button>
-      <span class="controls-note">Drag to Look · Scroll to Zoom · A/D Turn · Q/E Prev/Next</span>
+      <span class="controls-note">Drag to Look · Scroll to Zoom · Arrows Switch Island/Ring · Enter Play · A/D Turn</span>
       <button type="button" class="dir-btn" id="btn-sfx" title="Toggle subtle UI chimes" aria-label="Toggle UI chimes">&#128263;</button>
       <div class="look-gear-wrap">
         <button type="button" class="dir-btn" id="btn-look-gear" title="Look sensitivity" aria-label="Look sensitivity">&#9881;</button>
@@ -611,7 +611,7 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
 
     <div class="grid-status-row">
       <span id="grid-count">Loading ${snapshot.worlds.length} live worlds...</span>
-      <span>Hover any card for a live looping gameplay clip · Click to play instantly</span>
+      <span>Arrow keys to browse · Enter to play · Hover any card for live clip</span>
     </div>
 
     <section class="g-cards" id="grid-cards" aria-label="SkyBench 2D worlds grid"></section>

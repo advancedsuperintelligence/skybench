@@ -646,8 +646,73 @@
       window.alert("Thank you. Your report has been logged.");
     });
   }
+  function getGridColumnCount(cards) {
+    if (!cards || cards.length <= 1) return 1;
+    const top0 = cards[0].getBoundingClientRect().top;
+    let cols = 1;
+    for (let i = 1; i < cards.length; i++) {
+      if (Math.abs(cards[i].getBoundingClientRect().top - top0) < 14) cols++;
+      else break;
+    }
+    return Math.max(1, cols);
+  }
+
+  function moveGridSelection(key) {
+    if (!gridEl) return;
+    const cards = Array.from(gridEl.querySelectorAll(".g-card"));
+    if (cards.length === 0) return;
+    let idx = selectedSlug ? cards.findIndex((c) => c.getAttribute("data-slug") === selectedSlug) : 0;
+    if (idx < 0) idx = 0;
+
+    let nextIdx = idx;
+    if (key === "ArrowRight") {
+      nextIdx = (idx + 1) % cards.length;
+    } else if (key === "ArrowLeft") {
+      nextIdx = (idx - 1 + cards.length) % cards.length;
+    } else if (key === "ArrowDown" || key === "ArrowUp") {
+      const cols = getGridColumnCount(cards);
+      if (key === "ArrowDown") {
+        if (idx + cols < cards.length) nextIdx = idx + cols;
+        else nextIdx = idx % cols;
+      } else {
+        if (idx - cols >= 0) nextIdx = idx - cols;
+        else {
+          const col = idx % cols;
+          let lastInCol = col;
+          while (lastInCol + cols < cards.length) lastInCol += cols;
+          nextIdx = Math.min(lastInCol, cards.length - 1);
+        }
+      }
+    }
+
+    const nextCard = cards[nextIdx];
+    if (!nextCard) return;
+    selectedSlug = nextCard.getAttribute("data-slug");
+    hoveredSlug = null;
+    syncGridVideo();
+    nextCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && activePortalWorld) closeWorldPortal();
+    if (e.key === "Escape" && activePortalWorld) {
+      closeWorldPortal();
+      return;
+    }
+    if (activePortalWorld) return;
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      moveGridSelection(e.key);
+      return;
+    }
+    if (e.key === "Enter" && selectedSlug) {
+      const w = allWorlds.find((x) => x.slug === selectedSlug);
+      if (w && w.playable) {
+        e.preventDefault();
+        openWorldPortal(w);
+      }
+    }
   });
 
   // ---------- Wire Controls ----------

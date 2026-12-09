@@ -1815,7 +1815,31 @@ function snapNeighborIsland(step) {
   if (next) focusWorld(next, true);
 }
 
-// Keyboard: A/D or Arrows turn smoothly at 60 deg/s, Q/E snap prev/next island, Esc closes
+function snapRingIsland(ringStep) {
+  if (!plaza || !plaza.worlds || plaza.worlds.length === 0) return;
+  const rings = Array.from(new Set(plaza.worlds.map((w) => w.ring))).sort((a, b) => a - b);
+  if (rings.length === 0) return;
+  const curRing = selectedWorld ? selectedWorld.ring : rings[0];
+  const curDeg = selectedWorld
+    ? selectedWorld.angle_deg
+    : (((-state.yaw * 180) / Math.PI) % 360 + 360) % 360;
+  const rIdx = Math.max(0, rings.indexOf(curRing));
+  const targetRing = rings[(rIdx + ringStep + rings.length) % rings.length];
+  const candidates = plaza.worlds.filter((w) => w.ring === targetRing);
+  if (candidates.length === 0) return;
+  let best = candidates[0];
+  let bestD = 999;
+  for (const w of candidates) {
+    const d = Math.abs(((w.angle_deg - curDeg + 540) % 360) - 180);
+    if (d < bestD) {
+      bestD = d;
+      best = w;
+    }
+  }
+  if (best) focusWorld(best, true);
+}
+
+// Keyboard: Arrow keys step selected island (Left/Right around ring, Up/Down between rings), A/D smooth turn, Q/E prev/next, Enter plays, Esc closes
 window.addEventListener("keydown", (e) => {
   if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   if (e.code === "Escape") {
@@ -1824,23 +1848,43 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (portalOverlay.classList.contains("open")) return;
-  if (e.code === "ArrowLeft" || e.code === "KeyA") {
+  if (e.code === "KeyA") {
     state.turnAnim = null;
     state.velYaw = 0;
     state.keys.left = true;
   }
-  if (e.code === "ArrowRight" || e.code === "KeyD") {
+  if (e.code === "KeyD") {
     state.turnAnim = null;
     state.velYaw = 0;
     state.keys.right = true;
+  }
+  if (e.code === "ArrowLeft") {
+    e.preventDefault();
+    snapNeighborIsland(-1);
+  }
+  if (e.code === "ArrowRight") {
+    e.preventDefault();
+    snapNeighborIsland(1);
+  }
+  if (e.code === "ArrowUp") {
+    e.preventDefault();
+    snapRingIsland(1);
+  }
+  if (e.code === "ArrowDown") {
+    e.preventDefault();
+    snapRingIsland(-1);
+  }
+  if (e.code === "Enter" && selectedWorld && selectedWorld.playable && !e.repeat) {
+    e.preventDefault();
+    openPortalOverlay(selectedWorld);
   }
   if (e.code === "KeyQ" && !e.repeat) snapNeighborIsland(-1);
   if (e.code === "KeyE" && !e.repeat) snapNeighborIsland(1);
 });
 
 window.addEventListener("keyup", (e) => {
-  if (e.code === "ArrowLeft" || e.code === "KeyA") state.keys.left = false;
-  if (e.code === "ArrowRight" || e.code === "KeyD") state.keys.right = false;
+  if (e.code === "KeyA") state.keys.left = false;
+  if (e.code === "KeyD") state.keys.right = false;
 });
 
 // 2D Mini-Radar renderer + click-to-turn
