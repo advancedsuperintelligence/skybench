@@ -59,6 +59,8 @@
   let loaderTimeout = null;
   let activeHoverVideo = null;
   let activeHoverWrap = null;
+  let selectedSlug = null;
+  let hoveredSlug = null;
 
   function esc(s) {
     return String(s ?? "")
@@ -239,7 +241,7 @@
     }
   }
 
-  function stopHoverVideo() {
+  function stopGridVideo() {
     if (activeHoverVideo) {
       try {
         activeHoverVideo.pause();
@@ -251,14 +253,20 @@
     }
     if (activeHoverWrap) {
       activeHoverWrap.classList.remove("playing-clip");
+      const oldCard = activeHoverWrap.closest(".g-card");
+      if (oldCard) {
+        oldCard.classList.remove("is-playing-video");
+        const chip = oldCard.querySelector(".g-chip.clip");
+        if (chip) chip.textContent = "HOVER CLIP";
+      }
       activeHoverWrap = null;
     }
   }
 
-  function startHoverVideo(wrap, clipUrl) {
-    if (!clipUrl) return;
+  function startGridVideo(wrap, clipUrl) {
+    if (!clipUrl || !wrap) return;
     if (activeHoverWrap === wrap) return;
-    stopHoverVideo();
+    stopGridVideo();
     const vid = document.createElement("video");
     vid.className = "g-card-video";
     vid.muted = true;
@@ -267,17 +275,54 @@
     vid.autoplay = true;
     vid.preload = "auto";
     vid.src = clipUrl;
-    vid.addEventListener(
-      "playing",
-      () => {
-        if (activeHoverWrap === wrap) wrap.classList.add("playing-clip");
-      },
-      { once: true }
-    );
+    const markPlaying = () => {
+      if (activeHoverWrap === wrap) {
+        wrap.classList.add("playing-clip");
+        const card = wrap.closest(".g-card");
+        if (card) {
+          card.classList.add("is-playing-video");
+          const chip = card.querySelector(".g-chip.clip");
+          if (chip) chip.textContent = "PLAYING";
+        }
+      }
+    };
+    vid.addEventListener("playing", markPlaying, { once: true });
+    vid.addEventListener("loadeddata", markPlaying, { once: true });
     wrap.appendChild(vid);
     activeHoverVideo = vid;
     activeHoverWrap = wrap;
     vid.play().catch(() => {});
+  }
+
+  function syncSelectedCardClass() {
+    if (!gridEl) return;
+    gridEl.querySelectorAll(".g-card").forEach((card) => {
+      const slug = card.getAttribute("data-slug");
+      card.classList.toggle("selected", Boolean(selectedSlug && slug === selectedSlug));
+    });
+  }
+
+  function syncGridVideo() {
+    syncSelectedCardClass();
+    if (activePortalWorld || !gridEl) {
+      stopGridVideo();
+      return;
+    }
+    const hoverCard = hoveredSlug ? gridEl.querySelector(`.g-card[data-slug="${CSS.escape(hoveredSlug)}"]`) : null;
+    const hoverWrap = hoverCard ? hoverCard.querySelector(".g-media") : null;
+    const hoverClip = hoverWrap ? hoverWrap.getAttribute("data-clip") : "";
+
+    const selCard = selectedSlug ? gridEl.querySelector(`.g-card[data-slug="${CSS.escape(selectedSlug)}"]`) : null;
+    const selWrap = selCard ? selCard.querySelector(".g-media") : null;
+    const selClip = selWrap ? selWrap.getAttribute("data-clip") : "";
+
+    if (hoverWrap && hoverClip) {
+      startGridVideo(hoverWrap, hoverClip);
+    } else if (selWrap && selClip) {
+      startGridVideo(selWrap, selClip);
+    } else {
+      stopGridVideo();
+    }
   }
 
   function getFilteredAndSorted() {
@@ -349,7 +394,8 @@
   function renderGrid() {
     syncUrl();
     syncQuickChips();
-    stopHoverVideo();
+    stopGridVideo();
+    hoveredSlug = null;
 
     const { list, refNowMs } = getFilteredAndSorted();
     if (countEl) {
@@ -359,9 +405,14 @@
 
     if (!gridEl) return;
     if (list.length === 0) {
+      selectedSlug = null;
       gridEl.innerHTML = `<div class="g-empty"><h3>No worlds match your current filters</h3><p>Try clearing a filter or switching back to All Labs.</p></div>`;
       return;
     }
+
+    // Always select the first visible card with a clip so the #1 item on screen is always playing
+    const firstWithClip = list.find((w) => w.preview_clip_url) || list[0];
+    selectedSlug = firstWithClip.slug;
 
     const html = list
       .map((w) => {
@@ -411,7 +462,7 @@
               <div class="g-actions">
                 <button type="button" class="g-act-btn vote-btn" data-vote-slug="${esc(w.slug)}" title="Upvote this world">&#9650; <span>${w.votes_count || 0}</span></button>
                 <button type="button" class="g-act-btn primary" data-play-slug="${esc(w.slug)}">&#9654; Play</button>
-                <a class="g-act-btn" href="/?world=${encodeURIComponent(w.slug)}" title="Open in 3D Sky Plaza">3D</a>
+                <a class="g-act-btn" href="/plaza?world=${encodeURIComponent(w.slug)}" title="Open in 3D Sky Plaza">3D</a>
                 <a class="g-act-btn" href="${esc(w.world_url)}" target="_blank" rel="noopener noreferrer" title="Open direct in new tab">&nearr;</a>
               </div>
             </div>
@@ -422,13 +473,25 @@
 
     gridEl.innerHTML = html;
 
-    // Bind hover video previews + play + upvote
-    gridEl.querySelectorAll(".g-media").forEach((wrap) => {
-      const clipUrl = wrap.getAttribute("data-clip");
-      if (clipUrl) {
-        wrap.addEventListener("mouseenter", () => startHoverVideo(wrap, clipUrl));
-        wrap.addEventListener("mouseleave", () => {
-          if (activeHoverWrap === wrap) stopHoverVideo();
+    // Bind hover video previews + click-to-select + play + upvote
+    gridEl.querySelectorAll(".g-card").forEach((card) => {
+      const slug = card.getAttribute("data-slug");
+      card.addEventListener("mouseenter", () => {
+        hoveredSlug = slug;
+        syncGridVideo();
+      });
+      card.addEventListener("mouseleave", () => {
+        if (hoveredSlug === slug) {
+          hoveredSlug = null;
+          syncGridVideo();
+        }
+      });
+      const bodyEl = card.querySelector(".g-body");
+      if (bodyEl) {
+        bodyEl.addEventListener("click", (ev) => {
+          if (ev.target && ev.target.closest("button, a")) return;
+          selectedSlug = slug;
+          syncGridVideo();
         });
       }
     });
@@ -437,6 +500,7 @@
       el.addEventListener("click", (ev) => {
         ev.preventDefault();
         const slug = el.getAttribute("data-play-slug");
+        if (slug) selectedSlug = slug;
         const w = allWorlds.find((x) => x.slug === slug);
         if (w) openWorldPortal(w);
       });
@@ -448,6 +512,9 @@
         await handleVote(slug, btn);
       });
     });
+
+    // Immediately start playing the selected card's video (first item on screen by default)
+    syncGridVideo();
   }
 
   async function handleVote(slug, btnEl) {
@@ -478,7 +545,7 @@
   // ---------- Full-Screen Sandboxed Portal Overlay ----------
   function openWorldPortal(w) {
     if (!w || !portalOverlay || !portalFrame) return;
-    stopHoverVideo();
+    stopGridVideo();
     activePortalWorld = w;
     portalTitle.textContent = w.title;
     portalBadges.textContent = `${w.ai_company} · ${w.model_name} (${w.model_release_label || w.model_released_at})`;
@@ -551,6 +618,7 @@
     if (portalOverlay) portalOverlay.classList.remove("open");
     if (portalFrame) portalFrame.src = "about:blank";
     document.body.style.overflow = "";
+    syncGridVideo();
   }
 
   if (portalBack) portalBack.addEventListener("click", closeWorldPortal);

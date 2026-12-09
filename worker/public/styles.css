@@ -455,6 +455,13 @@ input.inp {
 .g-card:hover {
   transform: translateY(-3px); border-color: var(--border-strong); box-shadow: var(--shadow);
 }
+.g-card.selected {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 2px rgba(110, 244, 255, 0.28), var(--shadow);
+}
+.g-card.is-playing-video .g-chip.clip {
+  background: rgba(78, 242, 166, 0.9); color: #062115; border-color: rgba(200, 255, 228, 0.85);
+}
 .g-media {
   position: relative; width: 100%; aspect-ratio: 16 / 9;
   background: #070b1e; overflow: hidden; cursor: pointer;

@@ -359,14 +359,21 @@ export default {
       return jsonResp(res, 200);
     }
 
-    // Web Pages
+    // Web Pages (2D Grid is default at /; /plaza serves 3D Sky Plaza; /?world= deep links open 3D Plaza)
     if (method === "GET" && path === "/") {
       const snap = await getCachedPlazaSnapshot(env, origin);
-      return htmlResp(renderPlazaPage(snap, sponsorEmail), 200, { "Cache-Control": "public, max-age=30" });
+      if (url.searchParams.has("world")) {
+        return htmlResp(renderPlazaPage(snap, sponsorEmail), 200, { "Cache-Control": "public, max-age=30" });
+      }
+      return htmlResp(renderGridPage(snap, sponsorEmail), 200, { "Cache-Control": "public, max-age=30" });
     }
     if (method === "GET" && path === "/grid") {
       const snap = await getCachedPlazaSnapshot(env, origin);
       return htmlResp(renderGridPage(snap, sponsorEmail), 200, { "Cache-Control": "public, max-age=30" });
+    }
+    if (method === "GET" && path === "/plaza") {
+      const snap = await getCachedPlazaSnapshot(env, origin);
+      return htmlResp(renderPlazaPage(snap, sponsorEmail), 200, { "Cache-Control": "public, max-age=30" });
     }
     if (method === "GET" && path === "/leaderboard") {
       const snap = await getCachedPlazaSnapshot(env, origin);

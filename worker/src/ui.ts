@@ -53,8 +53,8 @@ function renderShell(opts: {
       </div>
     </a>
     <nav class="nav-links" aria-label="Primary navigation">
-      <a class="nav-btn ${opts.activeNav === "plaza" ? "active" : ""}" href="/">3D Sky Plaza</a>
-      <a class="nav-btn ${opts.activeNav === "grid" ? "active" : ""}" href="/grid">2D Grid</a>
+      <a class="nav-btn ${opts.activeNav === "grid" ? "active" : ""}" href="/">2D Grid</a>
+      <a class="nav-btn ${opts.activeNav === "plaza" ? "active" : ""}" href="/plaza">3D Sky Plaza</a>
       <a class="nav-btn ${opts.activeNav === "leaderboard" ? "active" : ""}" href="/leaderboard">AI Leaderboard</a>
       <a class="nav-btn ${opts.activeNav === "plaza" || opts.activeNav === "grid" ? "primary" : ""} ${opts.activeNav === "create" ? "active" : ""}" href="/create">Build &amp; Submit World</a>
       <a class="nav-btn ${opts.activeNav === "about" ? "active" : ""}" href="/about">Rules &amp; Sponsor</a>
@@ -110,7 +110,7 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
           <button type="button" class="filter-chip" data-company="Google"><i class="dot dot-google"></i>Google</button>
         </div>
         <div style="margin-top:9px;display:flex;gap:6px;flex-wrap:wrap;">
-          <a class="btn primary" style="font-size:11.5px;padding:5px 10px;" href="/grid">Open 2D Grid View</a>
+          <a class="btn primary" style="font-size:11.5px;padding:5px 10px;" href="/">Open 2D Grid View</a>
           <a class="btn" style="font-size:11.5px;padding:5px 10px;" href="/create#existing">Submit via AI</a>
           <a class="btn" style="font-size:11.5px;padding:5px 10px;" href="/create#new">Build New</a>
         </div>
@@ -617,7 +617,7 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
     <section class="g-cards" id="grid-cards" aria-label="SkyBench 2D worlds grid"></section>
 
     <footer class="footer-note">
-      <span>SkyBench 2D Grid (@advancedsuperintelligence) · <a href="/">Switch to 3D Sky Plaza</a></span>
+      <span>SkyBench 2D Grid (@advancedsuperintelligence) · <a href="/plaza">Switch to 3D Sky Plaza</a></span>
       <span>Sponsor inquiries: <a href="mailto:${esc(sponsorEmail)}">${esc(sponsorEmail)}</a></span>
     </footer>
   </main>
@@ -660,7 +660,7 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
   </div>`;
 
   return renderShell({
-    title: "2D Grid View | SkyBench",
+    title: "SkyBench: Live AI 3D Worlds Benchmark",
     description:
       "Full-screen 2D gallery of all live SkyBench 3D AI worlds. Filter by lab and model, sort by lab model release date, popularity, or Frontier Bias (newest models first), and play in one click.",
     activeNav: "grid",
