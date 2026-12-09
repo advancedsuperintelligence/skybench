@@ -20,7 +20,7 @@ import {
   renderPlazaPage,
   renderWorldDetailPage,
 } from "./ui";
-import { createWorldFetcher, fetchAndValidateLiveWorld, sha256Hex } from "./validator";
+import { checkFrameHeaders, createWorldFetcher, fetchAndValidateLiveWorld, sha256Hex } from "./validator";
 
 const PLAZA_CACHE_TTL_SEC = 60;
 
@@ -344,6 +344,235 @@ export default {
       const hb = await pingSingleWorld(env.DB, row, createWorldFetcher(env));
       await purgePlazaCache(origin);
       return jsonResp({ ok: true, heartbeat: hb }, 200);
+    }
+
+    // POST /api/submit-url (Lightweight human quick-submit for indie devs with a live 3D URL)
+    if (method === "POST" && path === "/api/submit-url") {
+      let body: Record<string, unknown>;
+      try {
+        body = (await request.json()) as Record<string, unknown>;
+      } catch {
+        return jsonResp({ ok: false, error: "Request body must be valid JSON." }, 400);
+      }
+
+      const rawUrl = String(body.world_url || "").trim();
+      let parsed: URL;
+      try {
+        parsed = new URL(rawUrl);
+      } catch {
+        return jsonResp({ ok: false, error: "Please enter a valid https:// URL to your live 3D demo." }, 400);
+      }
+      if (parsed.protocol !== "https:") {
+        return jsonResp({ ok: false, error: "Demo URL must use https://." }, 400);
+      }
+      if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.0\.0\.0)/i.test(parsed.hostname)) {
+        return jsonResp({ ok: false, error: "Demo URL must be a publicly hosted website, not localhost." }, 400);
+      }
+
+      const cleanUrl = parsed.toString();
+      const titleInput = String(body.title || "").trim().slice(0, 120);
+      const aiCompany = String(body.ai_company || "Other").trim().slice(0, 48) || "Other";
+      const modelName = String(body.model_name || "").trim().slice(0, 80);
+      const builderHandle = String(body.builder_handle || "").trim().slice(0, 80);
+      const tagline = String(body.tagline || "").trim().slice(0, 220);
+      const sourceRepo = String(body.source_repo_url || "").trim().slice(0, 240);
+
+      // Check if already listed on SkyBench
+      const existing = await env.DB.prepare(`SELECT slug, title FROM worlds WHERE world_url = ? LIMIT 1`)
+        .bind(cleanUrl)
+        .first<{ slug: string; title: string }>();
+      if (existing) {
+        return jsonResp(
+          {
+            ok: false,
+            already_listed: true,
+            slug: existing.slug,
+            share_url: `${origin}/w/${encodeURIComponent(existing.slug)}`,
+            error: `"${existing.title}" is already live on SkyBench!`,
+          },
+          409
+        );
+      }
+
+      // Rate limit: max 5 URL submissions per hour per client
+      const submitterHash = await clientHash(request, "submit-url-v1");
+      const hourAgo = new Date(Date.now() - 3600_000).toISOString();
+      const recent = await env.DB.prepare(
+        `SELECT COUNT(*) AS cnt FROM url_submissions WHERE submitter_hash = ? AND created_at > ?`
+      )
+        .bind(submitterHash, hourAgo)
+        .first<{ cnt: number }>();
+      if ((recent?.cnt || 0) >= 5) {
+        return jsonResp({ ok: false, error: "Rate limit reached (5 submissions per hour). Please try again later." }, 429);
+      }
+
+      // Live reachability + title extraction + iframe header check
+      let httpStatus = 0;
+      let detectedTitle = "";
+      let iframeAllowed = true;
+      let iframeNote = "";
+      try {
+        const ac = new AbortController();
+        const timer = setTimeout(() => ac.abort(), 7000);
+        const res = await fetch(cleanUrl, {
+          method: "GET",
+          redirect: "follow",
+          signal: ac.signal,
+          headers: { "User-Agent": "SkyBench-SubmitCheck/2.0" },
+        });
+        clearTimeout(timer);
+        httpStatus = res.status;
+        if (httpStatus < 200 || httpStatus >= 400) {
+          return jsonResp(
+            { ok: false, error: `Could not reach live demo (HTTP ${httpStatus}). Make sure the URL is publicly accessible.` },
+            400
+          );
+        }
+        const frameCheck = checkFrameHeaders(res.headers);
+        iframeAllowed = frameCheck.ok;
+        if (!frameCheck.ok) iframeNote = frameCheck.reason || "Host blocks iframe embedding";
+        const ct = (res.headers.get("content-type") || "").toLowerCase();
+        if (ct.includes("text/html")) {
+          const text = (await res.text()).slice(0, 16384);
+          const m = text.match(/<title[^>]*>([^<]{1,120})<\/title>/i);
+          if (m && m[1]) {
+            detectedTitle = m[1].replace(/\s+/g, " ").trim();
+          }
+        }
+      } catch {
+        return jsonResp(
+          { ok: false, error: "Could not fetch that URL within 7 seconds. Check that it is live and publicly reachable." },
+          400
+        );
+      }
+
+      const finalTitle = titleInput || detectedTitle || parsed.hostname;
+      const now = new Date().toISOString();
+      const subId = `sub_${crypto.randomUUID().slice(0, 12)}`;
+      await env.DB.prepare(
+        `INSERT INTO url_submissions (
+          id, world_url, title, detected_title, ai_company, model_name,
+          builder_handle, tagline, source_repo_url, http_status, iframe_allowed,
+          submitter_hash, status, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_review', ?)`
+      )
+        .bind(
+          subId,
+          cleanUrl,
+          finalTitle,
+          detectedTitle,
+          aiCompany,
+          modelName,
+          builderHandle,
+          tagline,
+          sourceRepo,
+          httpStatus,
+          iframeAllowed ? 1 : 0,
+          submitterHash,
+          now
+        )
+        .run();
+
+      return jsonResp(
+        {
+          ok: true,
+          id: subId,
+          world_url: cleanUrl,
+          title: finalTitle,
+          detected_title: detectedTitle,
+          http_status: httpStatus,
+          iframe_allowed: iframeAllowed,
+          iframe_note: iframeNote,
+          status: "pending_review",
+          message:
+            "Submitted! Your live URL passed reachability checks and is queued for SkyBench screenshot + video clip capture. Want instant automated publishing? Use Option A on /create with your coding AI.",
+        },
+        201
+      );
+    }
+
+    // POST /api/world/:slug/claim (Creator claim, metadata update, or removal request)
+    const claimMatch = path.match(/^\/api\/world\/([a-z0-9-]+)\/claim$/i);
+    if (method === "POST" && claimMatch) {
+      const slug = claimMatch[1].toLowerCase();
+      let body: Record<string, unknown>;
+      try {
+        body = (await request.json()) as Record<string, unknown>;
+      } catch {
+        return jsonResp({ ok: false, error: "Request body must be valid JSON." }, 400);
+      }
+
+      const worldRow = await env.DB.prepare(`SELECT slug, title FROM worlds WHERE slug = ? LIMIT 1`)
+        .bind(slug)
+        .first<{ slug: string; title: string }>();
+      if (!worldRow) return jsonResp({ ok: false, error: "World not found." }, 404);
+
+      const rawType = String(body.claim_type || "claim").toLowerCase();
+      const claimType = rawType === "update" || rawType === "remove" ? rawType : "claim";
+      const creatorHandle = String(body.creator_handle || "").trim().slice(0, 100);
+      const proofContact = String(body.proof_contact || "").trim().slice(0, 240);
+      const note = String(body.note || "").trim().slice(0, 500);
+
+      if (!creatorHandle || !proofContact) {
+        return jsonResp(
+          { ok: false, error: "Please provide both your creator handle and a proof link or contact email." },
+          400
+        );
+      }
+
+      const claimerHash = await clientHash(request, "claim-v1");
+      const hourAgo = new Date(Date.now() - 3600_000).toISOString();
+      const recent = await env.DB.prepare(
+        `SELECT COUNT(*) AS cnt FROM creator_claims WHERE claimer_hash = ? AND created_at > ?`
+      )
+        .bind(claimerHash, hourAgo)
+        .first<{ cnt: number }>();
+      if ((recent?.cnt || 0) >= 5) {
+        return jsonResp({ ok: false, error: "Rate limit reached. Please try again later." }, 429);
+      }
+
+      const claimId = `clm_${crypto.randomUUID().slice(0, 12)}`;
+      const now = new Date().toISOString();
+      await env.DB.prepare(
+        `INSERT INTO creator_claims (
+          id, world_slug, claim_type, creator_handle, proof_contact, note, claimer_hash, status, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending_review', ?)`
+      )
+        .bind(claimId, slug, claimType, creatorHandle, proofContact, note, claimerHash, now)
+        .run();
+
+      return jsonResp(
+        {
+          ok: true,
+          id: claimId,
+          world_slug: slug,
+          claim_type: claimType,
+          status: "pending_review",
+          message: `Received ${claimType} request (${claimId}) for "${worldRow.title}". We will verify and update it promptly.`,
+        },
+        201
+      );
+    }
+
+    // GET /api/curator/inbox (Curator-only inbox for URL submissions & creator claims)
+    if (method === "GET" && path === "/api/curator/inbox") {
+      const key = request.headers.get("X-Curator-Key") || "";
+      if (!env.CURATOR_KEY || key !== env.CURATOR_KEY) {
+        return jsonResp({ ok: false, error: "Unauthorized." }, 401);
+      }
+      const subs = await env.DB.prepare(
+        `SELECT id, world_url, title, detected_title, ai_company, model_name, builder_handle, tagline, source_repo_url, http_status, iframe_allowed, status, created_at
+         FROM url_submissions ORDER BY created_at DESC LIMIT 50`
+      ).all();
+      const claims = await env.DB.prepare(
+        `SELECT id, world_slug, claim_type, creator_handle, proof_contact, note, status, created_at
+         FROM creator_claims ORDER BY created_at DESC LIMIT 50`
+      ).all();
+      return jsonResp({
+        ok: true,
+        url_submissions: subs.results || [],
+        creator_claims: claims.results || [],
+      });
     }
 
     // POST /api/world/:slug/report

@@ -366,9 +366,43 @@ export function renderCreatePage(origin: string, sponsorEmail: string): string {
   const body = `
   <main class="page">
     <section class="hero-box">
-      <div class="hud-kicker">Let Your AI Handle Everything · 60 Seconds to Submit</div>
-      <h1>Submit an Existing 3D Demo, or Have Your AI Build One</h1>
-      <p>SkyBench does not host your game files. Keep your 3D world on your own free host (GitHub Pages, Cloudflare Pages, or Netlify, initial download &lt;= 100 MB, streaming allowed) and let your coding AI (Claude Code, Codex, Cursor, Antigravity, or ChatGPT) capture real gameplay screenshots, generate <code>world.json</code>, validate, and register it automatically.</p>
+      <div class="hud-kicker">Instant URL Drop or AI-Automated Publishing</div>
+      <h1>Submit Your 3D AI World to SkyBench</h1>
+      <p>Keep your 3D world on your own free host (GitHub Pages, itch.io, Cloudflare Pages, Vercel, or Netlify). Drop your live URL below in 10 seconds, or paste our prompt into your coding AI to auto-capture screenshots, generate <code>world.json</code>, and publish immediately.</p>
+    </section>
+
+    <section class="panel quick-sub-panel" id="quick-submit">
+      <div class="quick-sub-head">
+        <div>
+          <h2 style="margin:0 0 4px;">Quick Submit via URL (For Humans &amp; Indie Devs)</h2>
+          <p style="font-size:13px;color:var(--muted);margin:0;">Not using Claude Code or Codex? Just paste your live 3D game URL (GitHub Pages, itch.io, Vercel, Cloudflare Pages). We verify it live and capture screenshots + a looping gameplay clip for you.</p>
+        </div>
+        <span class="badge">NO JSON REQUIRED</span>
+      </div>
+      <form id="quick-url-form" class="quick-sub-grid" autocomplete="off">
+        <input class="inp" id="q-url" type="url" required placeholder="Live 3D Demo URL (https://username.github.io/my-3d-game)" style="grid-column:1 / -1;">
+        <input class="inp" id="q-title" type="text" maxlength="120" placeholder="Title (optional, auto-detected from page)">
+        <select class="inp" id="q-company" aria-label="AI Lab">
+          <option value="Anthropic">AI Lab: Anthropic</option>
+          <option value="OpenAI">AI Lab: OpenAI</option>
+          <option value="Google">AI Lab: Google</option>
+          <option value="StepFun">AI Lab: StepFun</option>
+          <option value="Muse">AI Lab: Muse</option>
+          <option value="xAI">AI Lab: xAI</option>
+          <option value="DeepSeek">AI Lab: DeepSeek</option>
+          <option value="Meta">AI Lab: Meta</option>
+          <option value="Other">AI Lab: Other / Multi-Model</option>
+        </select>
+        <input class="inp" id="q-model" type="text" maxlength="80" placeholder="Model (e.g. Claude Sonnet 5.6, Gemini 4 Neon, GPT-6.2)">
+        <input class="inp" id="q-handle" type="text" maxlength="80" placeholder="Your X or GitHub handle (e.g. @yourhandle)">
+        <input class="inp" id="q-tagline" type="text" maxlength="220" placeholder="Short 1-line tagline (optional)">
+        <input class="inp" id="q-repo" type="url" maxlength="240" placeholder="Source repo or X post link (optional)">
+        <div style="grid-column:1 / -1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:2px;">
+          <button type="submit" class="btn primary" id="btn-quick-submit">Submit 3D Demo URL</button>
+          <span style="font-size:12px;color:var(--muted);">Want instant self-service publishing without waiting? Use Option A or B below.</span>
+        </div>
+      </form>
+      <div class="status-box" id="quick-sub-status"></div>
     </section>
 
     <div class="grid-2">
@@ -440,6 +474,60 @@ export function renderCreatePage(origin: string, sponsorEmail: string): string {
 
   const script = `<script>
     (function(){
+      var qUrl = document.getElementById('q-url');
+      var qForm = document.getElementById('quick-url-form');
+      var qBox = document.getElementById('quick-sub-status');
+      var qBtn = document.getElementById('btn-quick-submit');
+      var preUrl = new URLSearchParams(window.location.search).get('url');
+      if (preUrl && qUrl) qUrl.value = preUrl;
+      if (qForm && qUrl && qBox) {
+        qForm.addEventListener('submit', async function(ev) {
+          ev.preventDefault();
+          var worldUrl = (qUrl.value || '').trim();
+          if (!worldUrl) return;
+          qBtn.disabled = true;
+          qBox.className = 'status-box ok';
+          qBox.style.display = 'block';
+          qBox.textContent = 'Checking live URL reachability and headers...';
+          try {
+            var res = await fetch('/api/submit-url', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                world_url: worldUrl,
+                title: (document.getElementById('q-title').value || '').trim(),
+                ai_company: document.getElementById('q-company').value || 'Other',
+                model_name: (document.getElementById('q-model').value || '').trim(),
+                builder_handle: (document.getElementById('q-handle').value || '').trim(),
+                tagline: (document.getElementById('q-tagline').value || '').trim(),
+                source_repo_url: (document.getElementById('q-repo').value || '').trim()
+              })
+            });
+            var data = await res.json();
+            if (!res.ok || !data.ok) {
+              qBox.className = 'status-box err';
+              qBox.textContent = data.error || 'Submission failed.';
+              if (data.share_url) {
+                var a = document.createElement('a');
+                a.href = data.share_url;
+                a.textContent = ' View live page ->';
+                qBox.appendChild(a);
+              }
+            } else {
+              qBox.className = 'status-box ok';
+              var note = data.iframe_allowed ? 'Iframe embeddable: YES.' : 'Note: Host restricts iframe embedding (' + (data.iframe_note || 'Direct play fallback') + ').';
+              qBox.textContent = 'Queued (' + data.id + ')! Detected "' + data.title + '" (HTTP ' + data.http_status + '). ' + note + ' ' + (data.message || '');
+              qForm.reset();
+            }
+          } catch (e) {
+            qBox.className = 'status-box err';
+            qBox.textContent = 'Network error: ' + e.message;
+          } finally {
+            qBtn.disabled = false;
+          }
+        });
+      }
+
       var copyExBtn = document.getElementById('btn-copy-existing');
       var exEl = document.getElementById('existing-prompt');
       if (copyExBtn && exEl) {
@@ -614,6 +702,18 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
       <span>Arrow keys to browse · Enter to play · Hover any card for live clip</span>
     </div>
 
+    <form class="quick-drop-bar" action="/create" method="GET" aria-label="Quick submit a 3D AI game URL">
+      <span class="quick-drop-label">Have a 3D AI game?</span>
+      <input
+        type="url"
+        name="url"
+        class="quick-drop-inp"
+        placeholder="Paste your GitHub Pages, itch.io, Vercel, or Cloudflare Pages URL..."
+        required
+      >
+      <button type="submit" class="btn primary" style="padding:6px 13px;font-size:12px;">Submit URL &rarr;</button>
+    </form>
+
     <section class="g-cards" id="grid-cards" aria-label="SkyBench 2D worlds grid"></section>
 
     <footer class="footer-note">
@@ -754,6 +854,7 @@ export function renderWorldDetailPage(
       <div class="w-crumb-actions">
         <button type="button" class="btn primary" id="w-copy-share" data-share="${esc(shareUrl)}">Copy Share Link</button>
         <button type="button" class="btn" id="w-copy-embed" data-embed="${esc(embedCode)}">Copy Embed Code</button>
+        <button type="button" class="btn" id="w-claim-toggle">Claim / Edit World</button>
         <a class="btn" href="/plaza?world=${encodeURIComponent(world.slug)}">View in 3D Plaza</a>
         <a class="btn" href="${esc(world.world_url)}" target="_blank" rel="noopener noreferrer">Open Direct &nearr;</a>
       </div>
@@ -826,6 +927,28 @@ export function renderWorldDetailPage(
         <h2>Gameplay Screenshots</h2>
         <div class="w-shots-grid">${shotsHtml || `<p style="color:var(--muted);">No additional screenshots.</p>`}</div>
       </div>
+    </section>
+
+    <section class="panel w-claim-panel" id="w-claim-panel" ${world.is_curated ? "" : 'style="display:none;"'}>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+        <h2 style="margin:0;">Creator Claim, Update, or Removal</h2>
+        ${world.is_curated ? `<span class="badge curated">CURATED SPOTLIGHT</span>` : ""}
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:10px;">Are you the creator of <b>${esc(world.title)}</b>? Claim your credit, update the model/repo metadata, or request immediate removal.</p>
+      <form id="w-claim-form" class="quick-sub-grid" autocomplete="off">
+        <select class="inp" id="c-type" aria-label="Request type">
+          <option value="claim">Claim Creator Credit</option>
+          <option value="update">Update Model / Repo / Info</option>
+          <option value="remove">Request Removal</option>
+        </select>
+        <input class="inp" id="c-handle" type="text" required maxlength="100" placeholder="Your handle (e.g. @yourhandle or GitHub name)">
+        <input class="inp" id="c-proof" type="text" required maxlength="240" placeholder="Proof link (X post, GitHub repo) or contact email">
+        <input class="inp" id="c-note" type="text" maxlength="500" placeholder="Details or requested changes (optional)" style="grid-column:1 / -1;">
+        <div style="grid-column:1 / -1;display:flex;gap:8px;align-items:center;">
+          <button type="submit" class="btn primary" id="c-submit-btn">Send Creator Request</button>
+        </div>
+      </form>
+      <div class="status-box" id="w-claim-status"></div>
     </section>
 
     ${
@@ -948,6 +1071,53 @@ export function renderWorldDetailPage(
     }
     bindCopy('w-copy-share', 'data-share', 'Share Link Copied!');
     bindCopy('w-copy-embed', 'data-embed', 'Embed Code Copied!');
+
+    var claimToggle = document.getElementById('w-claim-toggle');
+    var claimPanel = document.getElementById('w-claim-panel');
+    if (claimToggle && claimPanel) {
+      claimToggle.addEventListener('click', function(){
+        claimPanel.style.display = '';
+        claimPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    }
+    var claimForm = document.getElementById('w-claim-form');
+    var claimStatus = document.getElementById('w-claim-status');
+    var claimBtn = document.getElementById('c-submit-btn');
+    if (claimForm && claimStatus) {
+      claimForm.addEventListener('submit', function(ev){
+        ev.preventDefault();
+        if (claimBtn) claimBtn.disabled = true;
+        claimStatus.className = 'status-box ok';
+        claimStatus.style.display = 'block';
+        claimStatus.textContent = 'Submitting creator request...';
+        fetch('/api/world/' + encodeURIComponent(worldSlug) + '/claim', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            claim_type: document.getElementById('c-type').value || 'claim',
+            creator_handle: (document.getElementById('c-handle').value || '').trim(),
+            proof_contact: (document.getElementById('c-proof').value || '').trim(),
+            note: (document.getElementById('c-note').value || '').trim()
+          })
+        })
+          .then(function(r){ return r.json().then(function(d){ return { ok: r.ok, d: d }; }); })
+          .then(function(res){
+            if (!res.ok || !res.d.ok) {
+              claimStatus.className = 'status-box err';
+              claimStatus.textContent = (res.d && res.d.error) || 'Could not submit request.';
+            } else {
+              claimStatus.className = 'status-box ok';
+              claimStatus.textContent = res.d.message || 'Creator request submitted!';
+              claimForm.reset();
+            }
+          })
+          .catch(function(err){
+            claimStatus.className = 'status-box err';
+            claimStatus.textContent = 'Network error: ' + err.message;
+          })
+          .finally(function(){ if (claimBtn) claimBtn.disabled = false; });
+      });
+    }
   })();
   </script>`;
 
