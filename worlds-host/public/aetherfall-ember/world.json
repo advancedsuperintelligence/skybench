@@ -1,0 +1,54 @@
+{
+  "manifest_version": 2,
+  "slug": "aetherfall-ember",
+  "title": "AETHERFALL: Neon Arena Roguelite",
+  "tagline": "Aim, fire, and dash straight through neon enemy hordes in a high-speed 3D cybernetic arena roguelite.",
+  "description": "3D neon arena twin-stick roguelite built by Muse Ember 1.1 (Max). Move with WASD, aim with mouse or toggle autofire, dash through foes for impact damage, zoom the camera dynamically, and stack level-up weapon upgrades and loot chests against escalating waves.",
+  "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aetherfall-ember/index.html",
+  "engine": "three.js",
+  "initial_assets": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aetherfall-ember/index.html",
+      "bytes": 146431
+    }
+  ],
+  "streams_more_content": false,
+  "streaming_note": "",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aetherfall-ember/shots/hero.webp",
+      "role": "hero",
+      "caption": "Neon 3D twin-stick roguelite arena with glowing plasma fire and incoming waves"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aetherfall-ember/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Dashing through neon enemy swarms with twin-stick aiming and particle trails"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aetherfall-ember/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Mid-run combat with escalating waves, weapon upgrades, and live arena HUD"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aetherfall-ember/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "High-intensity cybernetic arena strafing and explosive combat effects"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
+  "video_url": "",
+  "builder_handle": "advancedsuperintelligence",
+  "ai_company": "Muse",
+  "model_name": "Ember 1.1",
+  "thinking_level": "Max",
+  "release_version": "2026-12",
+  "controls_hint": "WASD Move, Mouse Aim & Hold LMB Fire (J Autofire), Space/Shift Dash, Wheel Zoom",
+  "tags": [
+    "3d",
+    "roguelite",
+    "arena",
+    "neon",
+    "action"
+  ]
+}
