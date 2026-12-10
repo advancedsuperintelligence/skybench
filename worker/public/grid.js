@@ -44,7 +44,12 @@
   const SHOWDOWNS = {
     dioramas: {
       label: "Hyper-Detailed Dioramas",
-      slugs: ["kiri-no-mori-gemini4", "eldermere-opus"],
+      slugs: [
+        "kiri-no-mori-gemini4",
+        "kiri-no-mori-glm54",
+        "kiri-no-mori-gemini4-neon",
+        "eldermere-opus",
+      ],
     },
     sunforge: {
       label: "Sunforge: Skybound",

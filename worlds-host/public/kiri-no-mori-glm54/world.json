@@ -1,0 +1,47 @@
+{
+  "manifest_version": 2,
+  "slug": "kiri-no-mori-glm54",
+  "title": "Kiri-no-Mori (GLM-5.4)",
+  "tagline": "Zhipu GLM-5.4's rendition of the Kiri-no-Mori misty Japanese forest shrine cutaway diorama with planar reflections, DoF, and four lighting moods.",
+  "description": "Hyper-detailed procedural Three.js cutaway diorama built with Zhipu GLM-5.4 from the same prompt as Gemini 4 Carbon and Gemini 4 Neon. Features planar water reflections, depth of field, four atmospheric lighting moods, volumetric god rays, drifting petals, and camera presets in a 1.04 MB single-file bundle.",
+  "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/kiri-no-mori-glm54/index.html",
+  "engine": "Three.js",
+  "initial_assets": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/kiri-no-mori-glm54/index.html",
+      "bytes": 1095660
+    }
+  ],
+  "streams_more_content": false,
+  "screenshots_are_real_gameplay": true,
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/kiri-no-mori-glm54/hero.webp",
+      "role": "hero",
+      "caption": "Kiri-no-Mori (GLM-5.4) overview in Dusk lighting with planar water reflections and sakura blossoms"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/kiri-no-mori-glm54/play-1.webp",
+      "role": "gameplay",
+      "caption": "Daylight mood showing sculpted foliage, arched bridge, and river"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/kiri-no-mori-glm54/play-2.webp",
+      "role": "gameplay",
+      "caption": "Midnight mood with glowing shrine lanterns and starfield"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/kiri-no-mori-glm54/play-3.webp",
+      "role": "gameplay",
+      "caption": "Dawn mood highlighting mist, strata plinth, and architectural detail"
+    }
+  ],
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/kiri-no-mori-glm54.mp4",
+  "builder_handle": "advancedsuperintelligence",
+  "ai_company": "Zhipu",
+  "model_name": "GLM-5.4",
+  "thinking_level": "Standard",
+  "release_version": "1.0.0",
+  "controls_hint": "Drag to Orbit · Scroll to Zoom · Switch Moods · Camera Presets & Depth of Field",
+  "tags": ["diorama", "japanese-shrine", "procedural-3d", "threejs", "glm-5.4", "showdown"]
+}

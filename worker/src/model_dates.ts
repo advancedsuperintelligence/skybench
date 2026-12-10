@@ -19,6 +19,7 @@ interface ReleaseRule {
 
 const RELEASE_RULES: ReleaseRule[] = [
   // December 2026 frontier releases
+  { match: /glm[\s-]*5\.4/i, released_at: "2026-12-10", label: "Dec 10, 2026" },
   { match: /gemini\s*4\s*neon/i, released_at: "2026-12-09", label: "Dec 9, 2026" },
   { match: /gemini\s*4/i, released_at: "2026-12-09", label: "Dec 9, 2026" },
   { match: /sonnet\s*5\.6/i, released_at: "2026-12-08", label: "Dec 8, 2026" },

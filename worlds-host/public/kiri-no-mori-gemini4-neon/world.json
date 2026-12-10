@@ -1,0 +1,47 @@
+{
+  "manifest_version": 2,
+  "slug": "kiri-no-mori-gemini4-neon",
+  "title": "Kiri-no-Mori (Gemini 4 Neon)",
+  "tagline": "Google Gemini 4 Neon's rendition of the Kiri-no-Mori Japanese shrine cutaway diorama with click-to-ripple resin river, tilt-shift lens, and starfield.",
+  "description": "Hyper-detailed procedural Three.js cutaway diorama built with Google Gemini 4 Neon (post-processing pass order & ResizeObserver flicker fixed for rock-solid rendering). Features click-to-ripple optical resin river, swimming koi, karahafu tea-house, festival garlands, tilt-shift lens shader, and four lighting moods in a 1.04 MB single-file bundle.",
+  "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/kiri-no-mori-gemini4-neon/index.html",
+  "engine": "Three.js",
+  "initial_assets": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/kiri-no-mori-gemini4-neon/index.html",
+      "bytes": 1094788
+    }
+  ],
+  "streams_more_content": false,
+  "screenshots_are_real_gameplay": true,
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/kiri-no-mori-gemini4-neon/hero.webp",
+      "role": "hero",
+      "caption": "Kiri-no-Mori (Gemini 4 Neon) overview in Dusk lighting with glowing tea-house and koi river"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/kiri-no-mori-gemini4-neon/play-1.webp",
+      "role": "gameplay",
+      "caption": "Daylight mood showing backlit sakura, crimson maples, and quartz grottoes"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/kiri-no-mori-gemini4-neon/play-2.webp",
+      "role": "gameplay",
+      "caption": "Midnight mood with glowing festival garlands, fireflies, and starfield"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/kiri-no-mori-gemini4-neon/play-3.webp",
+      "role": "gameplay",
+      "caption": "Dawn mood revealing ogee walnut plinth and optical resin cutaway"
+    }
+  ],
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/kiri-no-mori-gemini4-neon.mp4",
+  "builder_handle": "advancedsuperintelligence",
+  "ai_company": "Google",
+  "model_name": "Gemini 4 Neon",
+  "thinking_level": "Standard",
+  "release_version": "1.0.0",
+  "controls_hint": "Drag to Orbit · Scroll to Zoom · Click River for Ripples · Switch Moods & Camera Presets",
+  "tags": ["diorama", "japanese-shrine", "procedural-3d", "threejs", "gemini-4-neon", "showdown"]
+}
