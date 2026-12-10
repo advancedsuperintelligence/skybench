@@ -19,7 +19,7 @@ function fmtSize(bytes: number): string {
 function renderShell(opts: {
   title: string;
   description: string;
-  activeNav: "plaza" | "grid" | "leaderboard" | "create" | "about" | "world";
+  activeNav: "plaza" | "grid" | "battle" | "leaderboard" | "create" | "about" | "world";
   body: string;
   extraHead?: string;
   extraScripts?: string;
@@ -54,6 +54,7 @@ function renderShell(opts: {
     </a>
     <nav class="nav-links" aria-label="Primary navigation">
       <a class="nav-btn ${opts.activeNav === "grid" ? "active" : ""}" href="/">2D Grid</a>
+      <a class="nav-btn ${opts.activeNav === "battle" ? "active" : ""}" href="/battle">Blind Battle</a>
       <a class="nav-btn ${opts.activeNav === "plaza" ? "active" : ""}" href="/plaza">3D Sky Plaza</a>
       <a class="nav-btn ${opts.activeNav === "leaderboard" ? "active" : ""}" href="/leaderboard">AI Leaderboard</a>
       <a class="nav-btn ${opts.activeNav === "plaza" || opts.activeNav === "grid" ? "primary" : ""} ${opts.activeNav === "create" ? "active" : ""}" href="/create">Build &amp; Submit World</a>
@@ -228,6 +229,7 @@ export function renderLeaderboardPage(snapshot: PlazaSnapshot, sponsorEmail: str
         <td>${m.featherweight_count}</td>
         <td>${fmtSize(m.avg_initial_bytes)}</td>
         <td><b>${m.total_votes}</b></td>
+        <td><b class="elo-val">${m.avg_arena_elo}</b>${m.arena_matches > 0 ? ` <span style="font-size:11px;color:var(--muted);">(${m.arena_matches}m)</span>` : ""}</td>
         <td><b>${m.efficiency_index}</b> pts/10MB</td>
       </tr>`
     )
@@ -266,7 +268,7 @@ export function renderLeaderboardPage(snapshot: PlazaSnapshot, sponsorEmail: str
           </div>
           ${w.source_repo_url ? `<div style="font-size:11.5px;color:var(--muted);">Source / Repo: <a href="${esc(w.source_repo_url)}" target="_blank" rel="noopener noreferrer">${esc(w.source_repo_url.replace(/^https?:\/\//, ""))}</a></div>` : ""}
           <div style="font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;margin-top:4px;">
-            <span>${w.votes_count} ${w.votes_count === 1 ? "vote" : "votes"} · ${w.plays_count} ${w.plays_count === 1 ? "play" : "plays"}</span>
+            <span>${w.votes_count} ${w.votes_count === 1 ? "vote" : "votes"} · ${w.plays_count} ${w.plays_count === 1 ? "play" : "plays"} · <b>Elo ${w.arena_elo}</b></span>
             <span>${w.efficiency_score} pts/10MB</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
@@ -304,11 +306,11 @@ export function renderLeaderboardPage(snapshot: PlazaSnapshot, sponsorEmail: str
           <thead>
             <tr>
               <th>Rank</th><th>AI Company</th><th>Model Name</th><th>Thinking Level</th><th>Release</th>
-              <th>Ring 1</th><th>Online</th><th>Featherweight</th><th>Avg Download</th><th>Votes</th><th>Efficiency</th>
+              <th>Ring 1</th><th>Online</th><th>Featherweight</th><th>Avg Download</th><th>Votes</th><th>Arena Elo</th><th>Efficiency</th>
             </tr>
           </thead>
           <tbody>
-            ${modelRows || `<tr><td colspan="11">No worlds registered yet.</td></tr>`}
+            ${modelRows || `<tr><td colspan="12">No worlds registered yet.</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -673,6 +675,7 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
         >
         <select id="grid-sort" class="g-select" aria-label="Sort worlds">
           <option value="frontier">Sort: Frontier Bias (Newest Models + Popularity)</option>
+          <option value="elo">Sort: Arena Elo (Highest Rated)</option>
           <option value="model_date">Sort: Lab Model Release Date (Newest)</option>
           <option value="popular">Sort: Most Popular (Votes &amp; Plays)</option>
           <option value="submitted">Sort: Recently Submitted</option>
@@ -694,6 +697,16 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
           <button type="button" class="g-pill" data-quick="fw">Featherweight</button>
           <button type="button" class="g-pill" data-quick="video">Has Video Clip</button>
         </div>
+      </div>
+      <div class="grid-bar-row showdown-bar" id="grid-showdowns" role="group" aria-label="Same-Prompt Showdowns">
+        <div class="grid-pills">
+          <span class="showdown-label">Same-Prompt Showdowns:</span>
+          <button type="button" class="g-pill showdown-pill active" data-showdown="all">All Worlds</button>
+          <button type="button" class="g-pill showdown-pill" data-showdown="dioramas">Hyper-Detailed Dioramas</button>
+          <button type="button" class="g-pill showdown-pill" data-showdown="sunforge">Sunforge: Skybound</button>
+          <button type="button" class="g-pill showdown-pill" data-showdown="arena">Infinite Arena Games</button>
+        </div>
+        <a class="g-pill battle-cta-pill" href="/battle">Blind A/B Battle Arena &rarr;</a>
       </div>
     </section>
 
@@ -1128,5 +1141,438 @@ export function renderWorldDetailPage(
     body,
     extraHead,
     extraScripts: worldScript,
+  });
+}
+
+export function renderBattlePage(snapshot: PlazaSnapshot, sponsorEmail: string): string {
+  const playableCount = snapshot.worlds.filter((w) => w.playable).length;
+  const body = `
+  <main class="battle-page">
+    <section class="battle-header">
+      <div>
+        <div class="hud-kicker">Blind A/B World Arena · Live Elo Ranking</div>
+        <h1>Which AI Built the Better 3D World?</h1>
+        <p class="battle-sub">Watch both looping gameplay clips side by side or click <b>Play Live 3D</b> inside either pane. Model identities stay hidden until you vote.</p>
+      </div>
+      <div class="battle-stats-strip">
+        <span class="stat-chip green"><b>${playableCount}</b> Live Worlds</span>
+        <span class="stat-chip gold">Judged this session: <b id="b-session-count">0</b></span>
+        <a class="btn" href="/leaderboard">View Elo Leaderboard &rarr;</a>
+      </div>
+    </section>
+
+    <div class="battle-status" id="b-status" role="status" aria-live="polite"></div>
+
+    <section class="battle-grid" id="b-grid" aria-label="Blind A/B Arena Matchup">
+      <article class="battle-pane" id="pane-a" data-side="a">
+        <div class="battle-pane-head">
+          <div class="battle-pane-id">
+            <span class="battle-side-badge side-a">WORLD A</span>
+            <h2 id="title-a">Loading mystery world...</h2>
+          </div>
+          <div class="battle-pane-tools">
+            <span class="g-chip engine" id="eng-a">WebGL / Three.js</span>
+            <span class="g-chip size" id="size-a">--</span>
+            <button type="button" class="btn primary battle-play-btn" id="play-a">&#9654; Play Live 3D</button>
+          </div>
+        </div>
+        <div class="battle-viewport" id="vp-a">
+          <img id="poster-a" class="battle-media" alt="World A preview">
+          <video id="video-a" class="battle-media battle-video" autoplay loop muted playsinline></video>
+          <div class="portal-loader hidden" id="loader-a">
+            <div class="portal-spinner"></div>
+            <div>Loading World A live 3D...</div>
+          </div>
+          <iframe
+            id="frame-a"
+            class="battle-frame"
+            sandbox="allow-scripts allow-same-origin allow-pointer-lock"
+            allow="autoplay; fullscreen; gamepad; xr-spatial-tracking"
+            referrerpolicy="no-referrer"
+            title="World A Live 3D"
+          ></iframe>
+        </div>
+        <div class="battle-pane-foot">
+          <p class="battle-tagline" id="tagline-a">Fetching blind matchup...</p>
+          <div class="battle-controls" id="controls-a"></div>
+          <div class="battle-reveal" id="reveal-a" aria-live="polite"></div>
+        </div>
+      </article>
+
+      <article class="battle-pane" id="pane-b" data-side="b">
+        <div class="battle-pane-head">
+          <div class="battle-pane-id">
+            <span class="battle-side-badge side-b">WORLD B</span>
+            <h2 id="title-b">Loading mystery world...</h2>
+          </div>
+          <div class="battle-pane-tools">
+            <span class="g-chip engine" id="eng-b">WebGL / Three.js</span>
+            <span class="g-chip size" id="size-b">--</span>
+            <button type="button" class="btn primary battle-play-btn" id="play-b">&#9654; Play Live 3D</button>
+          </div>
+        </div>
+        <div class="battle-viewport" id="vp-b">
+          <img id="poster-b" class="battle-media" alt="World B preview">
+          <video id="video-b" class="battle-media battle-video" autoplay loop muted playsinline></video>
+          <div class="portal-loader hidden" id="loader-b">
+            <div class="portal-spinner"></div>
+            <div>Loading World B live 3D...</div>
+          </div>
+          <iframe
+            id="frame-b"
+            class="battle-frame"
+            sandbox="allow-scripts allow-same-origin allow-pointer-lock"
+            allow="autoplay; fullscreen; gamepad; xr-spatial-tracking"
+            referrerpolicy="no-referrer"
+            title="World B Live 3D"
+          ></iframe>
+        </div>
+        <div class="battle-pane-foot">
+          <p class="battle-tagline" id="tagline-b">Fetching blind matchup...</p>
+          <div class="battle-controls" id="controls-b"></div>
+          <div class="battle-reveal" id="reveal-b" aria-live="polite"></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="battle-vote-bar" id="b-vote-bar" aria-label="Cast your blind vote">
+      <div class="battle-vote-btns" id="b-vote-btns">
+        <button type="button" class="battle-vote-btn win-a" id="vote-a" data-winner="a">
+          <span>&#9664; World A Wins</span>
+          <kbd>A</kbd>
+        </button>
+        <button type="button" class="battle-vote-btn tie" id="vote-tie" data-winner="tie">
+          <span>Tie</span>
+          <kbd>T</kbd>
+        </button>
+        <button type="button" class="battle-vote-btn win-b" id="vote-b" data-winner="b">
+          <span>World B Wins &#9654;</span>
+          <kbd>B</kbd>
+        </button>
+        <button type="button" class="battle-vote-btn skip" id="vote-skip">
+          <span>Skip Pair</span>
+          <kbd>S</kbd>
+        </button>
+      </div>
+      <div class="battle-next-wrap" id="b-next-wrap" style="display:none;">
+        <button type="button" class="battle-next-btn" id="btn-next-pair">Next Matchup &rarr; <kbd>Enter</kbd></button>
+        <a class="btn" href="/leaderboard">See Full Elo Standings</a>
+      </div>
+    </section>
+
+    <footer class="footer-note">
+      <span>SkyBench Blind A/B Arena (@advancedsuperintelligence) · Standard Elo (K = 24)</span>
+      <span>Sponsor inquiries: <a href="mailto:${esc(sponsorEmail)}">${esc(sponsorEmail)}</a></span>
+    </footer>
+  </main>`;
+
+  const battleScript = `<script>
+  (function(){
+    var currentPair = null;
+    var hasVoted = false;
+    var isLoading = false;
+    var sessionCount = 0;
+    var recentSlugs = [];
+    var liveState = { a: false, b: false };
+    var loadTimers = { a: null, b: null };
+
+    var statusEl = document.getElementById('b-status');
+    var sessionEl = document.getElementById('b-session-count');
+    var voteBtnsWrap = document.getElementById('b-vote-btns');
+    var nextWrap = document.getElementById('b-next-wrap');
+    var btnNext = document.getElementById('btn-next-pair');
+    var btnSkip = document.getElementById('vote-skip');
+
+    function escHtml(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function fmtSz(bytes) {
+      if (!bytes || bytes <= 0) return '0 MB';
+      var mb = bytes / (1024 * 1024);
+      return mb >= 0.95 ? mb.toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
+    }
+
+    function fmtEngine(eng) {
+      return /webgpu/i.test(String(eng || '')) ? { label: 'WebGPU', cls: 'webgpu' } : { label: 'WebGL / Three.js', cls: 'webgl' };
+    }
+
+    function labColor(company) {
+      var c = String(company || '').toLowerCase();
+      if (c.indexOf('anthropic') !== -1) return '#ff9c6e';
+      if (c.indexOf('openai') !== -1) return '#4ef2a6';
+      if (c.indexOf('google') !== -1) return '#74b8ff';
+      if (c.indexOf('stepfun') !== -1) return '#c084fc';
+      if (c.indexOf('muse') !== -1) return '#f472b6';
+      return '#ffd47a';
+    }
+
+    function setStatus(msg, isErr) {
+      if (!statusEl) return;
+      if (!msg) {
+        statusEl.style.display = 'none';
+        statusEl.textContent = '';
+        return;
+      }
+      statusEl.style.display = 'block';
+      statusEl.className = 'battle-status ' + (isErr ? 'err' : 'info');
+      statusEl.textContent = msg;
+    }
+
+    function stopLive(side) {
+      liveState[side] = false;
+      clearTimeout(loadTimers[side]);
+      var frame = document.getElementById('frame-' + side);
+      var loader = document.getElementById('loader-' + side);
+      var btn = document.getElementById('play-' + side);
+      var video = document.getElementById('video-' + side);
+      if (frame) {
+        frame.classList.remove('active');
+        frame.src = 'about:blank';
+      }
+      if (loader) loader.classList.add('hidden');
+      if (btn) {
+        btn.textContent = '\\u25B6 Play Live 3D';
+        btn.classList.add('primary');
+      }
+      if (video && video.getAttribute('src')) {
+        video.play().catch(function(){});
+      }
+    }
+
+    function toggleLive(side) {
+      if (!currentPair) return;
+      if (liveState[side]) {
+        stopLive(side);
+        return;
+      }
+      var w = side === 'a' ? currentPair.world_a : currentPair.world_b;
+      if (!w || !w.world_url) return;
+      liveState[side] = true;
+      var frame = document.getElementById('frame-' + side);
+      var loader = document.getElementById('loader-' + side);
+      var btn = document.getElementById('play-' + side);
+      var video = document.getElementById('video-' + side);
+      if (video && video.pause) { try { video.pause(); } catch(e){} }
+      if (loader) loader.classList.remove('hidden');
+      clearTimeout(loadTimers[side]);
+      loadTimers[side] = setTimeout(function(){
+        if (loader) loader.classList.add('hidden');
+      }, 3500);
+      if (frame) {
+        frame.onload = function(){
+          clearTimeout(loadTimers[side]);
+          if (loader) loader.classList.add('hidden');
+        };
+        frame.classList.add('active');
+        frame.src = w.world_url;
+      }
+      if (btn) {
+        btn.textContent = 'Back to Clip';
+        btn.classList.remove('primary');
+      }
+    }
+
+    function renderPane(side, w) {
+      stopLive(side);
+      var pane = document.getElementById('pane-' + side);
+      var titleEl = document.getElementById('title-' + side);
+      var engEl = document.getElementById('eng-' + side);
+      var sizeEl = document.getElementById('size-' + side);
+      var posterEl = document.getElementById('poster-' + side);
+      var videoEl = document.getElementById('video-' + side);
+      var taglineEl = document.getElementById('tagline-' + side);
+      var controlsEl = document.getElementById('controls-' + side);
+      var revealEl = document.getElementById('reveal-' + side);
+
+      if (pane) pane.classList.remove('is-winner', 'is-loser', 'is-tie', 'is-revealed');
+      if (titleEl) titleEl.textContent = w.title || 'Mystery World';
+      var eng = fmtEngine(w.engine);
+      if (engEl) {
+        engEl.textContent = eng.label;
+        engEl.className = 'g-chip engine ' + eng.cls;
+      }
+      if (sizeEl) sizeEl.textContent = fmtSz(w.initial_download_bytes);
+      if (taglineEl) taglineEl.textContent = w.tagline || '';
+      if (controlsEl) {
+        controlsEl.textContent = w.controls_hint ? ('Controls: ' + w.controls_hint) : '';
+        controlsEl.style.display = w.controls_hint ? '' : 'none';
+      }
+      if (revealEl) {
+        revealEl.innerHTML = '';
+        revealEl.classList.remove('open');
+      }
+
+      var hero = (w.screenshots && w.screenshots.find(function(s){ return s.role === 'hero'; })) || null;
+      var imgUrl = hero ? hero.url : (w.preview_endpoint || '');
+      if (posterEl) {
+        posterEl.src = imgUrl;
+        posterEl.alt = (w.title || 'World') + ' preview';
+      }
+      if (videoEl) {
+        if (w.preview_clip_url) {
+          videoEl.style.display = 'block';
+          videoEl.poster = imgUrl;
+          videoEl.src = w.preview_clip_url;
+          videoEl.load();
+          videoEl.play().catch(function(){});
+        } else {
+          videoEl.pause();
+          videoEl.removeAttribute('src');
+          videoEl.load();
+          videoEl.style.display = 'none';
+        }
+      }
+    }
+
+    function setVoteButtonsDisabled(disabled) {
+      document.querySelectorAll('#b-vote-btns button').forEach(function(b){ b.disabled = disabled; });
+    }
+
+    function loadNextPair() {
+      if (isLoading) return;
+      isLoading = true;
+      hasVoted = false;
+      setStatus('');
+      setVoteButtonsDisabled(true);
+      if (voteBtnsWrap) voteBtnsWrap.style.display = 'flex';
+      if (nextWrap) nextWrap.style.display = 'none';
+
+      var excl = recentSlugs.slice(-6).join(',');
+      var url = '/api/battle/pair' + (excl ? ('?exclude=' + encodeURIComponent(excl)) : '');
+      fetch(url, { cache: 'no-store' })
+        .then(function(r){ return r.json().then(function(d){ return { ok: r.ok, d: d }; }); })
+        .then(function(res){
+          if (!res.ok || !res.d || !res.d.ok) {
+            setStatus((res.d && res.d.error) || 'Could not load a matchup. Please retry.', true);
+            return;
+          }
+          currentPair = { world_a: res.d.world_a, world_b: res.d.world_b };
+          recentSlugs.push(res.d.world_a.slug, res.d.world_b.slug);
+          if (recentSlugs.length > 10) recentSlugs = recentSlugs.slice(-10);
+          renderPane('a', res.d.world_a);
+          renderPane('b', res.d.world_b);
+          setVoteButtonsDisabled(false);
+        })
+        .catch(function(err){
+          setStatus('Network error loading matchup: ' + err.message, true);
+        })
+        .finally(function(){
+          isLoading = false;
+        });
+    }
+
+    function renderReveal(side, info, outcome) {
+      var pane = document.getElementById('pane-' + side);
+      var revealEl = document.getElementById('reveal-' + side);
+      if (!revealEl) return;
+      var col = labColor(info.ai_company);
+      var deltaStr = info.elo_delta > 0 ? ('+' + info.elo_delta) : String(info.elo_delta);
+      var deltaCls = info.elo_delta > 0 ? 'pos' : (info.elo_delta < 0 ? 'neg' : 'flat');
+      var outcomeLabel = outcome === 'win' ? 'WINNER' : (outcome === 'loss' ? 'RUNNER-UP' : 'TIE');
+      if (pane) {
+        pane.classList.add('is-revealed');
+        if (outcome === 'win') pane.classList.add('is-winner');
+        else if (outcome === 'loss') pane.classList.add('is-loser');
+        else pane.classList.add('is-tie');
+      }
+      revealEl.innerHTML =
+        '<div class="reveal-top">' +
+          '<span class="reveal-outcome ' + outcome + '">' + outcomeLabel + '</span>' +
+          '<span class="reveal-elo">Elo <b>' + escHtml(info.elo_after) + '</b> <span class="reveal-delta ' + deltaCls + '">' + escHtml(deltaStr) + '</span></span>' +
+        '</div>' +
+        '<div class="reveal-model">' +
+          '<i class="g-dot" style="background:' + col + '"></i>' +
+          '<strong>' + escHtml(info.ai_company) + '</strong>' +
+          '<span>' + escHtml(info.model_name) + '</span>' +
+          (info.model_release_label ? '<span class="reveal-rel">(' + escHtml(info.model_release_label) + ')</span>' : '') +
+        '</div>' +
+        '<div class="reveal-meta">' +
+          '<span>Record: ' + info.wins + 'W - ' + info.losses + 'L - ' + info.ties + 'T</span>' +
+          '<a href="/w/' + encodeURIComponent(info.slug) + '">World Details &rarr;</a>' +
+        '</div>';
+      revealEl.classList.add('open');
+    }
+
+    function submitVote(winner) {
+      if (!currentPair || hasVoted || isLoading) return;
+      hasVoted = true;
+      setVoteButtonsDisabled(true);
+      setStatus('');
+
+      fetch('/api/battle/vote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slug_a: currentPair.world_a.slug,
+          slug_b: currentPair.world_b.slug,
+          winner: winner
+        })
+      })
+        .then(function(r){ return r.json().then(function(d){ return { ok: r.ok, d: d }; }); })
+        .then(function(res){
+          if (!res.ok || !res.d || !res.d.ok) {
+            hasVoted = false;
+            setVoteButtonsDisabled(false);
+            setStatus((res.d && res.d.error) || 'Could not record vote.', true);
+            return;
+          }
+          sessionCount += 1;
+          if (sessionEl) sessionEl.textContent = String(sessionCount);
+          var outA = winner === 'a' ? 'win' : (winner === 'b' ? 'loss' : 'tie');
+          var outB = winner === 'b' ? 'win' : (winner === 'a' ? 'loss' : 'tie');
+          renderReveal('a', res.d.world_a, outA);
+          renderReveal('b', res.d.world_b, outB);
+          if (voteBtnsWrap) voteBtnsWrap.style.display = 'none';
+          if (nextWrap) nextWrap.style.display = 'flex';
+        })
+        .catch(function(err){
+          hasVoted = false;
+          setVoteButtonsDisabled(false);
+          setStatus('Network error submitting vote: ' + err.message, true);
+        });
+    }
+
+    var playA = document.getElementById('play-a');
+    var playB = document.getElementById('play-b');
+    if (playA) playA.addEventListener('click', function(){ toggleLive('a'); });
+    if (playB) playB.addEventListener('click', function(){ toggleLive('b'); });
+
+    document.querySelectorAll('#b-vote-btns button[data-winner]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        submitVote(btn.getAttribute('data-winner'));
+      });
+    });
+    if (btnSkip) btnSkip.addEventListener('click', loadNextPair);
+    if (btnNext) btnNext.addEventListener('click', loadNextPair);
+
+    window.addEventListener('keydown', function(e){
+      if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      var k = e.key.toLowerCase();
+      if (!hasVoted) {
+        if (k === 'a' || k === '1') submitVote('a');
+        else if (k === 't' || k === '2') submitVote('tie');
+        else if (k === 'b' || k === '3') submitVote('b');
+        else if (k === 's') loadNextPair();
+      } else {
+        if (k === 'n' || e.key === 'Enter') loadNextPair();
+      }
+    });
+
+    loadNextPair();
+  })();
+  </script>`;
+
+  return renderShell({
+    title: "Blind A/B Arena Battle | SkyBench",
+    description:
+      "Compare two mystery AI-built 3D worlds side by side, watch gameplay clips or play live, and vote to reveal both AI models and update SkyBench Arena Elo.",
+    activeNav: "battle",
+    body,
+    extraScripts: battleScript,
   });
 }

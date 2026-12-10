@@ -1,4 +1,7 @@
 import type {
+  ArenaRatingRow,
+  BattleRevealWorld,
+  BlindBattleWorld,
   ModelLeaderboardEntry,
   PlacedSkyWorld,
   PlazaSnapshot,
@@ -90,7 +93,8 @@ export function isProvingWorld(
 export function layoutSkyWorlds(
   rows: WorldRow[],
   nowMs = Date.now(),
-  screenshotsByWorld?: Map<string, ScreenshotMeta[]>
+  screenshotsByWorld?: Map<string, ScreenshotMeta[]>,
+  ratingsBySlug?: Map<string, ArenaRatingRow>
 ): {
   placed: PlacedSkyWorld[];
   rings: Array<{ ring: number; label: string; radius: number; capacity: number }>;
@@ -236,7 +240,8 @@ export function layoutSkyWorlds(
           x,
           z,
           cfg.radius,
-          screenshotsByWorld?.get(item.row.id) || []
+          screenshotsByWorld?.get(item.row.id) || [],
+          ratingsBySlug?.get(item.row.slug)
         )
       );
     }
@@ -278,7 +283,8 @@ export function layoutSkyWorlds(
           x,
           z,
           provingRadius,
-          screenshotsByWorld?.get(row.id) || []
+          screenshotsByWorld?.get(row.id) || [],
+          ratingsBySlug?.get(row.slug)
         )
       );
     });
@@ -311,7 +317,8 @@ export function layoutSkyWorlds(
           x,
           z,
           offlineRadius,
-          screenshotsByWorld?.get(row.id) || []
+          screenshotsByWorld?.get(row.id) || [],
+          ratingsBySlug?.get(row.slug)
         )
       );
     });
@@ -339,7 +346,8 @@ function toPlaced(
   x: number,
   z: number,
   radius: number,
-  screenshots: ScreenshotMeta[]
+  screenshots: ScreenshotMeta[],
+  rating?: ArenaRatingRow
 ): PlacedSkyWorld {
   const playable = row.status === "online" || row.status === "fading";
   const initialBytes = effectiveInitialBytes(row);
@@ -395,6 +403,10 @@ function toPlaced(
     is_curated: Boolean(row.is_curated),
     source_repo_url: row.source_repo_url || "",
     license_spdx: row.license_spdx || "",
+    arena_elo: Math.round(rating?.elo ?? 1500),
+    arena_wins: rating?.wins ?? 0,
+    arena_losses: rating?.losses ?? 0,
+    arena_ties: rating?.ties ?? 0,
     created_at: row.created_at,
   };
 }
@@ -417,6 +429,11 @@ export function buildModelLeaderboard(worlds: PlacedSkyWorld[]): ModelLeaderboar
     const avgBytes = Math.round(list.reduce((s, w) => s + w.initial_download_bytes, 0) / list.length);
     const avgScore = Math.round((list.reduce((s, w) => s + w.score, 0) / list.length) * 10) / 10;
     const eff = Math.round((list.reduce((s, w) => s + w.efficiency_score, 0) / list.length) * 100) / 100;
+    const avgElo = Math.round(list.reduce((s, w) => s + (w.arena_elo || 1500), 0) / list.length);
+    const arenaMatches = list.reduce(
+      (s, w) => s + (w.arena_wins || 0) + (w.arena_losses || 0) + (w.arena_ties || 0),
+      0
+    );
     out.push({
       ai_company: first.ai_company,
       model_name: first.model_name,
@@ -433,6 +450,8 @@ export function buildModelLeaderboard(worlds: PlacedSkyWorld[]): ModelLeaderboar
       avg_initial_bytes: avgBytes,
       avg_score: avgScore,
       efficiency_index: eff,
+      avg_arena_elo: avgElo,
+      arena_matches: arenaMatches,
     });
   }
 
@@ -446,7 +465,7 @@ export function buildModelLeaderboard(worlds: PlacedSkyWorld[]): ModelLeaderboar
 }
 
 export async function loadPlazaSnapshot(db: D1Database): Promise<PlazaSnapshot> {
-  const [rowsRes, shotsRes, hbRow] = await Promise.all([
+  const [rowsRes, shotsRes, hbRow, ratingsRes] = await Promise.all([
     db
       .prepare(
         `SELECT id, slug, title, tagline, description, world_url, manifest_url, preview_url,
@@ -482,6 +501,10 @@ export async function loadPlazaSnapshot(db: D1Database): Promise<PlazaSnapshot> 
         sha256: string;
       }>(),
     db.prepare(`SELECT ran_at FROM heartbeat_runs ORDER BY id DESC LIMIT 1`).first<{ ran_at: string }>(),
+    db
+      .prepare(`SELECT slug, elo, wins, losses, ties, updated_at FROM arena_ratings`)
+      .all<ArenaRatingRow>()
+      .catch(() => ({ results: [] as ArenaRatingRow[] })),
   ]);
 
   const rows = rowsRes.results || [];
@@ -500,7 +523,12 @@ export async function loadPlazaSnapshot(db: D1Database): Promise<PlazaSnapshot> 
     shotsMap.set(s.world_id, arr);
   }
 
-  const { placed, rings } = layoutSkyWorlds(rows, Date.now(), shotsMap);
+  const ratingsMap = new Map<string, ArenaRatingRow>();
+  for (const r of ratingsRes.results || []) {
+    ratingsMap.set(r.slug, r);
+  }
+
+  const { placed, rings } = layoutSkyWorlds(rows, Date.now(), shotsMap, ratingsMap);
   const model_leaderboard = buildModelLeaderboard(placed);
 
   const companies = new Set(placed.map((w) => w.ai_company));
@@ -975,4 +1003,280 @@ export async function runStaggeredHeartbeatBatch(
     .run();
 
   return { checked: rows.length, online, fading, offline };
+}
+
+export const ARENA_DEFAULT_ELO = 1500;
+export const ARENA_ELO_K = 24;
+
+export function computeEloUpdate(
+  eloA: number,
+  eloB: number,
+  winner: "a" | "b" | "tie",
+  k = ARENA_ELO_K
+): { newEloA: number; newEloB: number; deltaA: number; deltaB: number } {
+  const expectedA = 1 / (1 + Math.pow(10, (eloB - eloA) / 400));
+  const expectedB = 1 - expectedA;
+  const scoreA = winner === "a" ? 1 : winner === "b" ? 0 : 0.5;
+  const scoreB = 1 - scoreA;
+  const newEloA = Math.round((eloA + k * (scoreA - expectedA)) * 10) / 10;
+  const newEloB = Math.round((eloB + k * (scoreB - expectedB)) * 10) / 10;
+  const deltaA = Math.round(newEloA) - Math.round(eloA);
+  const deltaB = Math.round(newEloB) - Math.round(eloB);
+  return { newEloA, newEloB, deltaA, deltaB };
+}
+
+export function toBlindBattleWorld(w: PlacedSkyWorld): BlindBattleWorld {
+  return {
+    slug: w.slug,
+    title: w.title,
+    tagline: w.tagline,
+    world_url: w.world_url,
+    preview_endpoint: w.preview_endpoint,
+    preview_clip_url: w.preview_clip_url,
+    screenshots: w.screenshots,
+    initial_download_bytes: w.initial_download_bytes,
+    engine: w.engine,
+    controls_hint: w.controls_hint,
+  };
+}
+
+function pickWeighted<T>(items: T[], weightFn: (item: T) => number, rng = Math.random): T {
+  let total = 0;
+  for (const it of items) total += Math.max(0.01, weightFn(it));
+  let r = rng() * total;
+  for (const it of items) {
+    r -= Math.max(0.01, weightFn(it));
+    if (r <= 0) return it;
+  }
+  return items[items.length - 1];
+}
+
+export function pickBattlePair(
+  worlds: PlacedSkyWorld[],
+  excludeSlugs: string[] = [],
+  rng = Math.random
+): { world_a: BlindBattleWorld; world_b: BlindBattleWorld } | null {
+  const playable = worlds.filter((w) => w.playable);
+  if (playable.length < 2) return null;
+
+  const excl = new Set(excludeSlugs.map((s) => s.toLowerCase()));
+  const filtered = playable.filter((w) => !excl.has(w.slug.toLowerCase()));
+  const pool = filtered.length >= 2 ? filtered : playable;
+
+  // Bias toward worlds that have looping MP4 preview clips
+  const worldA = pickWeighted(pool, (w) => (w.preview_clip_url ? 5 : 1), rng);
+  const others = pool.filter((w) => w.slug !== worldA.slug);
+
+  // Bias opponent toward different AI company / model AND having a preview clip
+  const worldB = pickWeighted(
+    others,
+    (w) => {
+      let weight = w.preview_clip_url ? 5 : 1;
+      if (w.ai_company.toLowerCase() !== worldA.ai_company.toLowerCase()) {
+        weight *= 4;
+      } else if (w.model_name.toLowerCase() !== worldA.model_name.toLowerCase()) {
+        weight *= 2;
+      }
+      return weight;
+    },
+    rng
+  );
+
+  // Randomize A/B side assignment
+  if (rng() < 0.5) {
+    return { world_a: toBlindBattleWorld(worldB), world_b: toBlindBattleWorld(worldA) };
+  }
+  return { world_a: toBlindBattleWorld(worldA), world_b: toBlindBattleWorld(worldB) };
+}
+
+export async function recordBattleVote(
+  db: D1Database,
+  slugA: string,
+  slugB: string,
+  winner: "a" | "b" | "tie",
+  voterHash: string
+): Promise<{
+  ok: boolean;
+  status?: number;
+  error?: string;
+  match_id?: string;
+  winner?: "a" | "b" | "tie";
+  world_a?: BattleRevealWorld;
+  world_b?: BattleRevealWorld;
+}> {
+  const cleanA = slugA.trim().toLowerCase();
+  const cleanB = slugB.trim().toLowerCase();
+  if (!cleanA || !cleanB || cleanA === cleanB) {
+    return { ok: false, status: 400, error: "Two distinct worlds are required for a battle vote." };
+  }
+  if (winner !== "a" && winner !== "b" && winner !== "tie") {
+    return { ok: false, status: 400, error: "Winner must be 'a', 'b', or 'tie'." };
+  }
+
+  // Rate limit: max 60 battle votes per hour per voter_hash, plus 60s cooldown on identical pair
+  const hourAgo = new Date(Date.now() - 3600_000).toISOString();
+  const minAgo = new Date(Date.now() - 60_000).toISOString();
+  const [recentCount, dupPair] = await Promise.all([
+    db
+      .prepare(`SELECT COUNT(*) AS cnt FROM arena_matches WHERE voter_hash = ? AND created_at > ?`)
+      .bind(voterHash, hourAgo)
+      .first<{ cnt: number }>(),
+    db
+      .prepare(
+        `SELECT id FROM arena_matches
+         WHERE voter_hash = ? AND created_at > ?
+           AND ((slug_a = ? AND slug_b = ?) OR (slug_a = ? AND slug_b = ?))
+         LIMIT 1`
+      )
+      .bind(voterHash, minAgo, cleanA, cleanB, cleanB, cleanA)
+      .first<{ id: string }>(),
+  ]);
+
+  if ((recentCount?.cnt || 0) >= 60) {
+    return { ok: false, status: 429, error: "Battle vote rate limit reached (60/hour). Please try again shortly." };
+  }
+  if (dupPair) {
+    return { ok: false, status: 429, error: "You already voted on this exact matchup. Click Next Matchup!" };
+  }
+
+  const [wA, wB, rA, rB] = await Promise.all([
+    db
+      .prepare(
+        `SELECT slug, title, ai_company, model_name, thinking_level, engine, world_url, status, created_at
+         FROM worlds WHERE slug = ? LIMIT 1`
+      )
+      .bind(cleanA)
+      .first<{
+        slug: string;
+        title: string;
+        ai_company: string;
+        model_name: string;
+        thinking_level: string;
+        engine: string;
+        world_url: string;
+        status: WorldStatus;
+        created_at: string;
+      }>(),
+    db
+      .prepare(
+        `SELECT slug, title, ai_company, model_name, thinking_level, engine, world_url, status, created_at
+         FROM worlds WHERE slug = ? LIMIT 1`
+      )
+      .bind(cleanB)
+      .first<{
+        slug: string;
+        title: string;
+        ai_company: string;
+        model_name: string;
+        thinking_level: string;
+        engine: string;
+        world_url: string;
+        status: WorldStatus;
+        created_at: string;
+      }>(),
+    db.prepare(`SELECT slug, elo, wins, losses, ties, updated_at FROM arena_ratings WHERE slug = ? LIMIT 1`).bind(cleanA).first<ArenaRatingRow>(),
+    db.prepare(`SELECT slug, elo, wins, losses, ties, updated_at FROM arena_ratings WHERE slug = ? LIMIT 1`).bind(cleanB).first<ArenaRatingRow>(),
+  ]);
+
+  if (!wA || !wB) {
+    return { ok: false, status: 404, error: "One or both worlds were not found." };
+  }
+  if (wA.status === "quarantined" || wB.status === "quarantined") {
+    return { ok: false, status: 400, error: "Cannot vote on a quarantined world." };
+  }
+
+  const curA = { elo: rA?.elo ?? ARENA_DEFAULT_ELO, wins: rA?.wins ?? 0, losses: rA?.losses ?? 0, ties: rA?.ties ?? 0 };
+  const curB = { elo: rB?.elo ?? ARENA_DEFAULT_ELO, wins: rB?.wins ?? 0, losses: rB?.losses ?? 0, ties: rB?.ties ?? 0 };
+
+  const { newEloA, newEloB, deltaA, deltaB } = computeEloUpdate(curA.elo, curB.elo, winner, ARENA_ELO_K);
+
+  const nextA = {
+    elo: newEloA,
+    wins: curA.wins + (winner === "a" ? 1 : 0),
+    losses: curA.losses + (winner === "b" ? 1 : 0),
+    ties: curA.ties + (winner === "tie" ? 1 : 0),
+  };
+  const nextB = {
+    elo: newEloB,
+    wins: curB.wins + (winner === "b" ? 1 : 0),
+    losses: curB.losses + (winner === "a" ? 1 : 0),
+    ties: curB.ties + (winner === "tie" ? 1 : 0),
+  };
+
+  const now = new Date().toISOString();
+  const matchId = `m_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO arena_matches (id, slug_a, slug_b, winner, voter_hash, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      )
+      .bind(matchId, wA.slug, wB.slug, winner, voterHash, now),
+    db
+      .prepare(
+        `INSERT INTO arena_ratings (slug, elo, wins, losses, ties, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(slug) DO UPDATE SET
+           elo = excluded.elo,
+           wins = excluded.wins,
+           losses = excluded.losses,
+           ties = excluded.ties,
+           updated_at = excluded.updated_at`
+      )
+      .bind(wA.slug, nextA.elo, nextA.wins, nextA.losses, nextA.ties, now),
+    db
+      .prepare(
+        `INSERT INTO arena_ratings (slug, elo, wins, losses, ties, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(slug) DO UPDATE SET
+           elo = excluded.elo,
+           wins = excluded.wins,
+           losses = excluded.losses,
+           ties = excluded.ties,
+           updated_at = excluded.updated_at`
+      )
+      .bind(wB.slug, nextB.elo, nextB.wins, nextB.losses, nextB.ties, now),
+  ]);
+
+  const relA = resolveModelRelease(wA.ai_company, wA.model_name, wA.created_at);
+  const relB = resolveModelRelease(wB.ai_company, wB.model_name, wB.created_at);
+
+  return {
+    ok: true,
+    match_id: matchId,
+    winner,
+    world_a: {
+      slug: wA.slug,
+      title: wA.title,
+      ai_company: wA.ai_company,
+      model_name: wA.model_name,
+      model_release_label: relA.label,
+      thinking_level: wA.thinking_level,
+      engine: wA.engine || "WebGL / Three.js",
+      world_url: wA.world_url,
+      elo_before: Math.round(curA.elo),
+      elo_after: Math.round(nextA.elo),
+      elo_delta: deltaA,
+      wins: nextA.wins,
+      losses: nextA.losses,
+      ties: nextA.ties,
+    },
+    world_b: {
+      slug: wB.slug,
+      title: wB.title,
+      ai_company: wB.ai_company,
+      model_name: wB.model_name,
+      model_release_label: relB.label,
+      thinking_level: wB.thinking_level,
+      engine: wB.engine || "WebGL / Three.js",
+      world_url: wB.world_url,
+      elo_before: Math.round(curB.elo),
+      elo_after: Math.round(nextB.elo),
+      elo_delta: deltaB,
+      wins: nextB.wins,
+      losses: nextB.losses,
+      ties: nextB.ties,
+    },
+  };
 }

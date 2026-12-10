@@ -4,7 +4,9 @@ import {
   loadPlazaSnapshot,
   loadPreviewBlob,
   loadScreenshotBlob,
+  pickBattlePair,
   pingSingleWorld,
+  recordBattleVote,
   recordPlayHeartbeat,
   recordWorldReport,
   recordWorldVote,
@@ -14,6 +16,7 @@ import {
 import type { Env, WorldManifestInput, WorldStatus } from "./types";
 import {
   renderAboutPage,
+  renderBattlePage,
   renderCreatePage,
   renderGridPage,
   renderLeaderboardPage,
@@ -168,6 +171,43 @@ export default {
         200,
         { "Cache-Control": `public, max-age=${PLAZA_CACHE_TTL_SEC}` }
       );
+    }
+
+    // Blind A/B Battle Arena APIs
+    if (method === "GET" && path === "/api/battle/pair") {
+      const snap = await getCachedPlazaSnapshot(env, origin);
+      const excludeRaw = url.searchParams.get("exclude") || "";
+      const excludeSlugs = excludeRaw
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const pair = pickBattlePair(snap.worlds, excludeSlugs);
+      if (!pair) {
+        return jsonResp({ ok: false, error: "Not enough playable worlds for a battle matchup." }, 503);
+      }
+      return jsonResp({ ok: true, ...pair }, 200, { "Cache-Control": "no-store" });
+    }
+
+    if (method === "POST" && path === "/api/battle/vote") {
+      let body: Record<string, unknown>;
+      try {
+        body = (await request.json()) as Record<string, unknown>;
+      } catch {
+        return jsonResp({ ok: false, error: "Request body must be valid JSON." }, 400);
+      }
+      const slugA = String(body.slug_a || "").trim();
+      const slugB = String(body.slug_b || "").trim();
+      const winnerRaw = String(body.winner || "").trim().toLowerCase();
+      if (winnerRaw !== "a" && winnerRaw !== "b" && winnerRaw !== "tie") {
+        return jsonResp({ ok: false, error: "winner must be 'a', 'b', or 'tie'." }, 400);
+      }
+      const voterHash = await clientHash(request, "battle-v1");
+      const res = await recordBattleVote(env.DB, slugA, slugB, winnerRaw, voterHash);
+      if (!res.ok) {
+        return jsonResp({ ok: false, error: res.error }, res.status || 400);
+      }
+      await purgePlazaCache(origin);
+      return jsonResp(res, 200, { "Cache-Control": "no-store" });
     }
 
     // Cached Screenshot Endpoint: GET /api/shot/:slug/:idx (edge-cached 24h immutable)
@@ -429,8 +469,8 @@ export default {
           );
         }
         const frameCheck = checkFrameHeaders(res.headers);
-        iframeAllowed = frameCheck.ok;
-        if (!frameCheck.ok) iframeNote = frameCheck.reason || "Host blocks iframe embedding";
+        iframeAllowed = frameCheck.length === 0;
+        if (!iframeAllowed) iframeNote = frameCheck[0] || "Host blocks iframe embedding";
         const ct = (res.headers.get("content-type") || "").toLowerCase();
         if (ct.includes("text/html")) {
           const text = (await res.text()).slice(0, 16384);
@@ -617,6 +657,10 @@ export default {
       const html = renderWorldDetailPage(snap, worldPageMatch[1], origin, sponsorEmail);
       if (!html) return htmlResp("<h1>World not found</h1><p><a href='/'>Back to SkyBench</a></p>", 404);
       return htmlResp(html, 200, { "Cache-Control": "public, max-age=30" });
+    }
+    if (method === "GET" && path === "/battle") {
+      const snap = await getCachedPlazaSnapshot(env, origin);
+      return htmlResp(renderBattlePage(snap, sponsorEmail), 200, { "Cache-Control": "public, max-age=30" });
     }
     if (method === "GET" && path === "/leaderboard") {
       const snap = await getCachedPlazaSnapshot(env, origin);

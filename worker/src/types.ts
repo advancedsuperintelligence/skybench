@@ -213,7 +213,50 @@ export interface PlacedSkyWorld {
   is_curated: boolean;
   source_repo_url: string;
   license_spdx: string;
+  arena_elo: number;
+  arena_wins: number;
+  arena_losses: number;
+  arena_ties: number;
   created_at: string;
+}
+
+export interface ArenaRatingRow {
+  slug: string;
+  elo: number;
+  wins: number;
+  losses: number;
+  ties: number;
+  updated_at: string;
+}
+
+export interface BlindBattleWorld {
+  slug: string;
+  title: string;
+  tagline: string;
+  world_url: string;
+  preview_endpoint: string;
+  preview_clip_url: string;
+  screenshots: ScreenshotMeta[];
+  initial_download_bytes: number;
+  engine: string;
+  controls_hint: string;
+}
+
+export interface BattleRevealWorld {
+  slug: string;
+  title: string;
+  ai_company: string;
+  model_name: string;
+  model_release_label: string;
+  thinking_level: string;
+  engine: string;
+  world_url: string;
+  elo_before: number;
+  elo_after: number;
+  elo_delta: number;
+  wins: number;
+  losses: number;
+  ties: number;
 }
 
 export interface ModelLeaderboardEntry {
@@ -232,6 +275,8 @@ export interface ModelLeaderboardEntry {
   avg_initial_bytes: number;
   avg_score: number;
   efficiency_index: number;
+  avg_arena_elo: number;
+  arena_matches: number;
 }
 
 export interface PlazaStats {

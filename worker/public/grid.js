@@ -18,6 +18,7 @@
   const modelEl = document.getElementById("grid-model");
   const labBarEl = document.getElementById("grid-labs");
   const quickBarEl = document.getElementById("grid-quick");
+  const showdownBarEl = document.getElementById("grid-showdowns");
   const biasBtn = document.getElementById("btn-new-bias");
   const densityBtn = document.getElementById("btn-density");
   const clearBtn = document.getElementById("btn-clear-filters");
@@ -40,11 +41,34 @@
   const portalRandom = document.getElementById("portal-random");
   const portalReport = document.getElementById("portal-report");
 
+  const SHOWDOWNS = {
+    dioramas: {
+      label: "Hyper-Detailed Dioramas",
+      slugs: ["kiri-no-mori-gemini4", "eldermere-opus"],
+    },
+    sunforge: {
+      label: "Sunforge: Skybound",
+      slugs: ["sunforge-skybound", "sunforge-skybound-haiku"],
+    },
+    arena: {
+      label: "Infinite Arena Games",
+      slugs: [
+        "voidrush-opus",
+        "void-dept-sol61",
+        "aetherfall-ember",
+        "emberwake-opus",
+        "lumen-spark",
+        "ouroboros-gemini4",
+      ],
+    },
+  };
+
   const params = new URLSearchParams(window.location.search);
   const state = {
     q: params.get("q") || "",
     lab: params.get("lab") || "all",
     model: params.get("model") || "all",
+    showdown: params.get("showdown") || "all",
     sort: params.get("sort") || "frontier",
     newModelBias: params.get("bias") === "on",
     onlyNewModels: params.get("new") === "1",
@@ -75,6 +99,13 @@
     const mb = bytes / (1024 * 1024);
     if (mb >= 0.95) return `${mb.toFixed(1)} MB`;
     return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
+  function formatEngineChip(engine) {
+    if (/webgpu/i.test(String(engine || ""))) {
+      return { label: "WebGPU", cls: "webgpu" };
+    }
+    return { label: "WebGL / Three.js", cls: "webgl" };
   }
 
   function labColor(company) {
@@ -137,6 +168,7 @@
     if (state.newModelBias) p.set("bias", "on");
     if (state.lab !== "all") p.set("lab", state.lab);
     if (state.model !== "all") p.set("model", state.model);
+    if (state.showdown !== "all") p.set("showdown", state.showdown);
     if (state.q.trim()) p.set("q", state.q.trim());
     if (state.onlyNewModels) p.set("new", "1");
     if (state.onlySpotlights) p.set("spotlights", "1");
@@ -239,6 +271,12 @@
         b.classList.toggle("active", on);
       });
     }
+    if (showdownBarEl) {
+      showdownBarEl.querySelectorAll("button[data-showdown]").forEach((b) => {
+        const k = b.getAttribute("data-showdown") || "all";
+        b.classList.toggle("active", state.showdown === k);
+      });
+    }
   }
 
   function stopGridVideo() {
@@ -328,7 +366,9 @@
   function getFilteredAndSorted() {
     const refNowMs = getRefNowMs();
     const q = state.q.trim().toLowerCase();
+    const activeShowdown = state.showdown !== "all" ? SHOWDOWNS[state.showdown] || null : null;
     const list = allWorlds.filter((w) => {
+      if (activeShowdown && !activeShowdown.slugs.includes(w.slug)) return false;
       if (state.lab !== "all" && (w.ai_company || "").toLowerCase() !== state.lab.toLowerCase()) return false;
       if (state.model !== "all" && `${w.ai_company}::${w.model_name}` !== state.model) return false;
       if (state.onlyNewModels && !isNewModel(w, refNowMs)) return false;
@@ -361,6 +401,11 @@
         const diff = frontierBiasScore(b, refNowMs) - frontierBiasScore(a, refNowMs);
         if (Math.abs(diff) > 0.01) return diff;
         return parseIsoDateMs(b.model_released_at) - parseIsoDateMs(a.model_released_at);
+      }
+      if (state.sort === "elo") {
+        const diff = (b.arena_elo || 1500) - (a.arena_elo || 1500);
+        if (diff !== 0) return diff;
+        return popularityScore(b) - popularityScore(a);
       }
       if (state.sort === "model_date") {
         const diff = parseIsoDateMs(b.model_released_at) - parseIsoDateMs(a.model_released_at);
@@ -428,6 +473,9 @@
           : "";
         const freshTag = fresh ? `<span class="g-chip new-model">NEW MODEL</span>` : "";
         const clipTag = w.preview_clip_url ? `<span class="g-chip clip">HOVER CLIP</span>` : "";
+        const eng = formatEngineChip(w.engine);
+        const engineTag = `<span class="g-chip engine ${eng.cls}">${esc(eng.label)}</span>`;
+        const eloText = (w.arena_wins || 0) + (w.arena_losses || 0) + (w.arena_ties || 0) > 0 ? ` · Elo ${w.arena_elo || 1500}` : "";
 
         return `
         <article class="g-card" data-slug="${esc(w.slug)}">
@@ -437,6 +485,7 @@
               <div class="g-media-left">
                 ${freshTag}
                 ${ringTag}
+                ${engineTag}
               </div>
               <div class="g-media-right">
                 ${clipTag}
@@ -458,7 +507,7 @@
             <h2 class="g-title">${esc(w.title)}</h2>
             <p class="g-tagline">${esc(w.tagline)}</p>
             <div class="g-meta-foot">
-              <span class="g-builder">by ${esc(w.builder_handle)} · ${w.plays_count || 0} plays</span>
+              <span class="g-builder">by ${esc(w.builder_handle)} · ${w.plays_count || 0} plays${eloText}</span>
               <div class="g-actions">
                 <button type="button" class="g-act-btn vote-btn" data-vote-slug="${esc(w.slug)}" title="Upvote this world">&#9650; <span>${w.votes_count || 0}</span></button>
                 <button type="button" class="g-act-btn primary" data-play-slug="${esc(w.slug)}">&#9654; Play</button>
@@ -764,11 +813,21 @@
       });
     });
   }
+  if (showdownBarEl) {
+    showdownBarEl.querySelectorAll("button[data-showdown]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const k = btn.getAttribute("data-showdown") || "all";
+        state.showdown = state.showdown === k && k !== "all" ? "all" : k;
+        renderGrid();
+      });
+    });
+  }
   if (clearBtn) {
     clearBtn.addEventListener("click", () => {
       state.q = "";
       state.lab = "all";
       state.model = "all";
+      state.showdown = "all";
       state.sort = "frontier";
       state.newModelBias = false;
       state.onlyNewModels = false;

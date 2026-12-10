@@ -245,6 +245,7 @@ export interface ParsedManifestV2 {
   screenshots: Array<{ url: string; role: ScreenshotRole; caption: string }>;
   screenshots_are_real_gameplay: true;
   video_url: string;
+  preview_clip_url?: string;
   builder_handle: string;
   ai_company: string;
   model_name: string;

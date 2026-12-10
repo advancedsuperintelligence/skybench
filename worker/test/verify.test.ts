@@ -3,7 +3,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { computeTurnDuration, expDamp, radiansPerPixel, stepInertia } from "../public/camera_math.js";
-import { buildModelLeaderboard, islandHalfAngleDeg, layoutSkyWorlds, OFFLINE_RING_NUM, PROVING_RING_NUM } from "../src/store";
+import {
+  buildModelLeaderboard,
+  computeEloUpdate,
+  islandHalfAngleDeg,
+  layoutSkyWorlds,
+  OFFLINE_RING_NUM,
+  pickBattlePair,
+  PROVING_RING_NUM,
+} from "../src/store";
 import type { WorldRow } from "../src/types";
 import {
   checkFrameHeaders,
@@ -381,6 +389,33 @@ async function run() {
   assert.ok(computeTurnDuration(Math.PI / 2) >= 0.74);
   const inert = stepInertia(1.0, 0.1, 6, 0.02);
   assert.ok(inert.delta > 0 && inert.nextVel < 1.0);
+
+  // 8b. Blind A/B Arena Elo math & blind pairing (must hide ai_company & model_name)
+  const eqWin = computeEloUpdate(1500, 1500, "a", 24);
+  assert.equal(eqWin.deltaA, 12);
+  assert.equal(eqWin.deltaB, -12);
+  assert.equal(eqWin.newEloA, 1512);
+  assert.equal(eqWin.newEloB, 1488);
+  const eqTie = computeEloUpdate(1500, 1500, "tie", 24);
+  assert.equal(eqTie.deltaA, 0);
+  assert.equal(eqTie.deltaB, 0);
+  const upset = computeEloUpdate(1400, 1600, "a", 24);
+  assert.ok(upset.deltaA > 12 && upset.deltaB < -12, `Expected upset delta > 12, got ${upset.deltaA}`);
+
+  const battleRows = [
+    mkRow("world-alpha", 10, "online", { ai_company: "Google", model_name: "Gemini 4", preview_clip_url: "https://example.pages.dev/a.mp4" }),
+    mkRow("world-beta", 10, "online", { ai_company: "Anthropic", model_name: "Claude Opus", preview_clip_url: "https://example.pages.dev/b.mp4" }),
+    mkRow("world-offline", 10, "offline", { ai_company: "OpenAI", model_name: "GPT-6" }),
+  ];
+  const battlePlaced = layoutSkyWorlds(battleRows, Date.parse("2026-12-08T13:00:00Z")).placed;
+  const pair = pickBattlePair(battlePlaced);
+  assert.ok(pair);
+  assert.notEqual(pair.world_a.slug, pair.world_b.slug);
+  assert.ok(pair.world_a.slug !== "world-offline" && pair.world_b.slug !== "world-offline");
+  assert.equal("ai_company" in pair.world_a, false);
+  assert.equal("model_name" in pair.world_a, false);
+  assert.equal("ai_company" in pair.world_b, false);
+  assert.equal("model_name" in pair.world_b, false);
 
   // 9. Repo cleanliness check: ZERO em dashes & ZERO local user paths across worker/src and worker/public
   const emDashRe = new RegExp(String.fromCharCode(0x2014) + "|&m" + "dash;", "i");
