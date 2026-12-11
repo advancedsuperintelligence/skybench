@@ -91,12 +91,15 @@ html[data-theme="light"] body:not(.page-grid) .brand-title {
 }
 html[data-theme="light"] body:not(.page-grid) .brand-sub { color: var(--muted); }
 
-/* Chamfered Crest Plaque on 2D Grid Hero */
+/* Chamfered Crest Plaque on 2D Grid Hero (exact mockup frame + crest) */
 body.page-grid .brand-plaque {
   position: relative;
-  padding: 10px 34px 12px 14px;
-  background: url('/ui-frames/plaque-frame.svg') 0 0 / 100% 100% no-repeat;
-  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.68));
+  padding: 8px 34px 13px 12px;
+  background: url('/ui-frames/plaque-box.webp') 0 0 / 100% 100% no-repeat;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65));
+}
+body.page-grid .brand-crest img {
+  display: block; width: 48px; height: 37px; object-fit: contain;
 }
 body.page-grid .brand-plaque .brand-title {
   font-size: 23px;
@@ -188,15 +191,15 @@ html[data-theme="light"] body:not(.page-grid) .nav-btn.active {
 }
 button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-/* Golden-Hour Shipyard & 360m Colossus Panoramic Hero Banner (2D Grid) */
+/* Golden-Hour Shipyard & 360m Colossus Panoramic Hero Banner (exact mockup aspect 2048:300 = 14.65vw) */
 .titan-hero {
-  position: relative; width: 100%; height: clamp(212px, 18.5vw, 340px); overflow: hidden;
-  background: #131c2a;
-  border-bottom: 1px solid rgba(226, 182, 90, 0.28);
+  position: relative; width: 100%; height: clamp(190px, 15vw, 290px); overflow: hidden;
+  background: #111824;
+  border-bottom: 1px solid rgba(226, 182, 90, 0.22);
 }
 .titan-hero-bg {
   position: absolute; inset: 0;
-  background: url('/skybench-banner.webp') center 50% / cover no-repeat;
+  background: url('/skybench-banner.webp') center top / cover no-repeat;
 }
 .titan-hero-vignette {
   position: absolute; inset: 0; pointer-events: none;
@@ -516,13 +519,13 @@ input.inp {
 .grid-toolbar {
   position: relative; z-index: 20;
   background: transparent;
-  border: 13px solid transparent;
-  border-image-source: url('/ui-frames/console-frame.svg');
-  border-image-slice: 38 fill;
-  border-image-width: 38px;
-  border-image-outset: 5px;
-  padding: 2px 4px; margin-bottom: 16px;
-  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.62));
+  border: 14px solid transparent;
+  border-image-source: url('/ui-frames/console-deck.webp');
+  border-image-slice: 28 248 24 248 fill;
+  border-image-width: 16px 132px 14px 132px;
+  border-image-outset: 7px 5px 5px 5px;
+  padding: 4px 4px 2px; margin-bottom: 16px;
+  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.58));
   display: flex; flex-direction: column; gap: 9px;
 }
 html[data-theme="light"] .grid-toolbar {
@@ -535,26 +538,8 @@ html[data-theme="light"] .grid-toolbar {
   filter: none;
   box-shadow: var(--shadow);
 }
-/* Top-center & bottom-center stepped metallic docking tabs on the console deck */
-.grid-toolbar::before {
-  content: ""; position: absolute; left: 50%; transform: translateX(-50%);
-  top: -19px; width: 144px; height: 7px; pointer-events: none;
-  background: linear-gradient(180deg, #8aa3c4 0%, #374860 55%, #172030 100%);
-  border: 1px solid rgba(226, 182, 90, 0.55);
-  border-bottom: 0;
-  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 100%, 0 100%);
-}
-/* Protruding machined side armor clamps on left & right of console deck */
-.grid-toolbar::after {
-  content: ""; position: absolute; top: 50%; transform: translateY(-50%);
-  left: -20px; right: -20px; height: 48px; pointer-events: none;
-  background:
-    linear-gradient(180deg, #f0cb75 0%, #b47d24 50%, #6b4712 100%) left center / 5px 46px no-repeat,
-    linear-gradient(180deg, #f0cb75 0%, #b47d24 50%, #6b4712 100%) right center / 5px 46px no-repeat;
-  opacity: 0.88;
-}
-html[data-theme="light"] .grid-toolbar::before,
-html[data-theme="light"] .grid-toolbar::after { display: none; }
+.grid-toolbar::before,
+.grid-toolbar::after { display: none; }
 .grid-bar-top {
   display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
 }
@@ -645,13 +630,13 @@ html[data-theme="light"] .g-pill.active {
   overflow: visible;
   background: transparent;
   border: 10px solid transparent;
-  border-image-source: url('/ui-frames/card-frame.svg');
-  border-image-slice: 34 fill;
-  border-image-width: 34px;
-  border-image-outset: 4px;
+  border-image-source: url('/ui-frames/card-std.webp');
+  border-image-slice: 56 56 56 56 fill;
+  border-image-width: 28px;
+  border-image-outset: 5px;
   padding: 0;
   display: flex; flex-direction: column;
-  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.55));
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.52));
   transition: transform 0.16s ease, filter 0.16s ease;
 }
 html[data-theme="light"] .g-card {
@@ -664,48 +649,16 @@ html[data-theme="light"] .g-card {
   filter: none;
   box-shadow: 0 8px 20px rgba(17, 32, 68, 0.08);
 }
-/* Stepped top-center & bottom-center docking ridges sticking out from the card frame */
-.g-card::before {
-  content: ""; position: absolute; left: 50%; transform: translateX(-50%);
-  top: -15px; bottom: -15px; width: 92px; pointer-events: none; z-index: 6;
-  background:
-    linear-gradient(180deg, #7c95b8 0%, #2a394e 100%) top center / 86px 4px no-repeat,
-    linear-gradient(180deg, #2a394e 0%, #5b7294 100%) bottom center / 86px 4px no-repeat;
-}
-/* Protruding machined side locking lugs on left & right vertical edges */
-.g-card::after {
-  content: ""; position: absolute; top: 34%; bottom: 30%;
-  left: -16px; right: -16px; pointer-events: none; z-index: 6;
-  background:
-    linear-gradient(180deg, #f3ce77 0%, #b57d24 52%, #684410 100%) left top / 4px 28px no-repeat,
-    linear-gradient(180deg, #f3ce77 0%, #b57d24 52%, #684410 100%) right top / 4px 28px no-repeat,
-    linear-gradient(180deg, #5e7494 0%, #28364a 100%) left bottom / 3.5px 18px no-repeat,
-    linear-gradient(180deg, #5e7494 0%, #28364a 100%) right bottom / 3.5px 18px no-repeat;
-}
-html[data-theme="light"] .g-card::before,
-html[data-theme="light"] .g-card::after { display: none; }
+.g-card::before,
+.g-card::after { display: none; }
 .g-card:hover {
   transform: translateY(-2px);
-  border-image-source: url('/ui-frames/card-frame-active.svg');
-  filter: drop-shadow(0 0 12px rgba(229, 184, 92, 0.24)) drop-shadow(0 16px 28px rgba(0, 0, 0, 0.62));
+  border-image-source: url('/ui-frames/card-act.webp');
+  filter: drop-shadow(0 0 10px rgba(229, 184, 92, 0.2)) drop-shadow(0 14px 26px rgba(0, 0, 0, 0.58));
 }
 .g-card.selected {
-  border-image-source: url('/ui-frames/card-frame-active.svg');
-  filter: drop-shadow(0 0 16px rgba(229, 184, 92, 0.34)) drop-shadow(0 16px 28px rgba(0, 0, 0, 0.62));
-}
-.g-card.selected::before,
-.g-card:hover::before {
-  background:
-    linear-gradient(180deg, #fff1c2 0%, #c88e2d 100%) top center / 92px 4.5px no-repeat,
-    linear-gradient(180deg, #c88e2d 0%, #ffe6a1 100%) bottom center / 92px 4.5px no-repeat;
-}
-.g-card.selected::after,
-.g-card:hover::after {
-  background:
-    linear-gradient(180deg, #fff2c4 0%, #e5b24d 50%, #996719 100%) left top / 4.5px 32px no-repeat,
-    linear-gradient(180deg, #fff2c4 0%, #e5b24d 50%, #996719 100%) right top / 4.5px 32px no-repeat,
-    linear-gradient(180deg, #f3ce77 0%, #9e6b1d 100%) left bottom / 4px 20px no-repeat,
-    linear-gradient(180deg, #f3ce77 0%, #9e6b1d 100%) right bottom / 4px 20px no-repeat;
+  border-image-source: url('/ui-frames/card-act.webp');
+  filter: drop-shadow(0 0 14px rgba(229, 184, 92, 0.28)) drop-shadow(0 14px 26px rgba(0, 0, 0, 0.58));
 }
 html[data-theme="light"] .g-card.selected,
 html[data-theme="light"] .g-card:hover {
@@ -966,12 +919,12 @@ body.w-embed-mode .w-stage-card { border-radius: 0; border: 0; margin: 0; box-sh
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   background: transparent;
   border: 9px solid transparent;
-  border-image-source: url('/ui-frames/dropbar-frame.svg');
-  border-image-slice: 24 fill;
-  border-image-width: 24px;
+  border-image-source: url('/ui-frames/drop-bar.webp');
+  border-image-slice: 16 140 16 140 fill;
+  border-image-width: 9px 78px 9px 78px;
   border-image-outset: 3px;
-  padding: 2px 5px; margin-bottom: 18px;
-  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.48));
+  padding: 2px 6px; margin-bottom: 18px;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
 }
 html[data-theme="light"] .quick-drop-bar {
   border: 1px solid var(--border);
@@ -982,14 +935,7 @@ html[data-theme="light"] .quick-drop-bar {
   filter: none;
   box-shadow: 0 4px 12px rgba(17, 32, 68, 0.08);
 }
-.quick-drop-bar::before {
-  content: ""; position: absolute; top: 50%; transform: translateY(-50%);
-  left: -13px; right: -13px; height: 22px; pointer-events: none;
-  background:
-    linear-gradient(180deg, #f3ce77 0%, #9e6b1d 100%) left center / 4px 20px no-repeat,
-    linear-gradient(180deg, #f3ce77 0%, #9e6b1d 100%) right center / 4px 20px no-repeat;
-}
-html[data-theme="light"] .quick-drop-bar::before { display: none; }
+.quick-drop-bar::before { display: none; }
 .quick-drop-label {
   font-size: 12px; font-weight: 800; color: var(--gold); white-space: nowrap;
   padding-right: 4px;
@@ -1440,4 +1386,258 @@ body.w-embed-mode .w-claim-panel { display: none !important; }
   .battle-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ==========================================================================
+   3D Sky Plaza (/plaza): Titan Protocol Obsidian & Warm-Gold Beveled HUD
+   ========================================================================== */
+body.page-plaza .topbar {
+  background: linear-gradient(180deg, rgba(16, 14, 12, 0.94) 0%, rgba(12, 11, 10, 0.88) 100%);
+  border-bottom: 1.5px solid rgba(226, 182, 90, 0.48);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55), inset 0 -1px 0 rgba(255, 224, 152, 0.14);
+}
+body.page-plaza .topbar .nav-btn,
+body.page-plaza .topbar button.btn.theme-pill {
+  background: linear-gradient(180deg, rgba(36, 30, 24, 0.92), rgba(18, 15, 13, 0.96));
+  border: 1px solid rgba(214, 174, 96, 0.36);
+  border-radius: 6px;
+  color: #efe2c8;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 180, 0.12), 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+body.page-plaza .topbar .nav-btn:hover,
+body.page-plaza .topbar button.btn.theme-pill:hover {
+  background: linear-gradient(180deg, rgba(72, 56, 30, 0.92), rgba(38, 29, 16, 0.96));
+  border-color: #f0c975;
+  color: #fff8e6;
+}
+body.page-plaza .topbar .nav-btn.active {
+  background: linear-gradient(180deg, #f3cd74 0%, #c98d2e 100%);
+  border-color: #fff0c2;
+  color: #181104;
+  box-shadow: 0 0 16px rgba(240, 192, 96, 0.45), inset 0 1px 0 rgba(255, 250, 230, 0.72);
+}
+body.page-plaza .topbar .nav-btn.primary {
+  background: linear-gradient(180deg, rgba(64, 48, 24, 0.94), rgba(32, 24, 13, 0.96));
+  border-color: rgba(232, 186, 94, 0.65);
+  color: #ffe9b8;
+}
+
+/* Top-Left Overview Panel */
+body.page-plaza .hud-card {
+  position: relative;
+  background: linear-gradient(180deg, rgba(24, 20, 17, 0.88) 0%, rgba(14, 12, 11, 0.92) 100%);
+  border: 1.5px solid rgba(226, 182, 90, 0.64);
+  border-radius: 10px;
+  padding: 13px 15px;
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 232, 178, 0.24),
+    inset 0 0 0 1px rgba(226, 182, 90, 0.14);
+}
+body.page-plaza .hud-card::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgba(226, 182, 90, 0.22);
+  border-radius: 7px;
+  pointer-events: none;
+}
+body.page-plaza .hud-kicker {
+  color: #e9be66;
+  letter-spacing: 0.95px;
+}
+body.page-plaza .hud-headline {
+  color: #fff6e4;
+}
+body.page-plaza .hud-sub {
+  color: #c8bca6;
+}
+body.page-plaza .stat-chip {
+  background: rgba(42, 34, 24, 0.82);
+  border: 1px solid rgba(218, 176, 92, 0.4);
+  border-radius: 999px;
+  color: #e6dac2;
+  padding: 3px 9px;
+}
+body.page-plaza .stat-chip b,
+body.page-plaza .stat-chip.gold b,
+body.page-plaza .stat-chip.green b {
+  color: #f4ce7a;
+}
+body.page-plaza .filter-chip {
+  background: rgba(34, 28, 22, 0.85);
+  border: 1px solid rgba(206, 168, 92, 0.34);
+  color: #d6c8ae;
+  border-radius: 999px;
+}
+body.page-plaza .filter-chip:hover {
+  color: #fff5df;
+  border-color: #f0c975;
+  background: rgba(88, 66, 30, 0.55);
+}
+body.page-plaza .filter-chip.active {
+  background: linear-gradient(180deg, rgba(168, 122, 46, 0.52), rgba(92, 66, 24, 0.62));
+  border-color: #f2cc78;
+  color: #fff7e2;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 184, 0.35);
+}
+body.page-plaza .hud-card a.btn {
+  background: linear-gradient(180deg, rgba(48, 38, 25, 0.92), rgba(24, 19, 14, 0.96));
+  border: 1px solid rgba(216, 174, 92, 0.45);
+  border-radius: 6px;
+  color: #f2e2c2;
+  text-decoration: none;
+}
+body.page-plaza .hud-card a.btn.primary {
+  background: linear-gradient(180deg, rgba(132, 94, 34, 0.92), rgba(78, 54, 18, 0.96));
+  border-color: #ebc26c;
+  color: #fff6df;
+}
+body.page-plaza .hud-card a.btn:hover {
+  border-color: #ffe09a;
+  color: #ffffff;
+}
+body.page-plaza .hud-card a:not(.btn) {
+  color: #e8c170;
+}
+
+/* Bottom-Left Sky Radar */
+body.page-plaza .radar-wrap {
+  background: linear-gradient(180deg, rgba(24, 20, 17, 0.9) 0%, rgba(13, 11, 10, 0.94) 100%);
+  border: 1.5px solid rgba(226, 182, 90, 0.62);
+  border-radius: 10px;
+  padding: 9px 10px 8px;
+  box-shadow:
+    0 18px 36px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 232, 178, 0.22);
+}
+body.page-plaza .radar-head {
+  color: #d4c4a8;
+}
+body.page-plaza .radar-head b {
+  color: #f4cf7a;
+}
+body.page-plaza #radar-canvas {
+  border-radius: 8px;
+  border: 1px solid rgba(226, 182, 90, 0.36);
+}
+body.page-plaza .radar-legend {
+  color: #cbbba0;
+}
+
+/* Bottom Center Compass Dock */
+body.page-plaza .compass-dock {
+  background: linear-gradient(180deg, rgba(24, 20, 17, 0.9) 0%, rgba(14, 12, 11, 0.94) 100%);
+  border: 1.5px solid rgba(226, 182, 90, 0.58);
+  border-radius: 10px;
+  padding: 6px 11px;
+  box-shadow:
+    0 16px 36px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 232, 178, 0.2);
+}
+body.page-plaza .dir-btn {
+  background: rgba(42, 34, 24, 0.84);
+  border: 1px solid rgba(216, 174, 92, 0.42);
+  color: #efe2c8;
+  border-radius: 6px;
+}
+body.page-plaza .dir-btn:hover,
+body.page-plaza .dir-btn.active {
+  border-color: #f4cf7a;
+  color: #181104;
+  background: linear-gradient(180deg, #f3cd74 0%, #c98d2e 100%);
+  box-shadow: 0 0 12px rgba(240, 192, 96, 0.42);
+}
+body.page-plaza .controls-note {
+  color: #c8baa2;
+}
+
+/* Right Inspect Drawer & Hover Tip */
+body.page-plaza .inspect-card {
+  background: linear-gradient(180deg, rgba(24, 20, 17, 0.93) 0%, rgba(13, 11, 10, 0.96) 100%);
+  border: 1.5px solid rgba(226, 182, 90, 0.68);
+  border-radius: 10px;
+  box-shadow:
+    0 20px 44px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(255, 232, 178, 0.22);
+}
+body.page-plaza .hover-tip {
+  background: rgba(20, 17, 14, 0.94);
+  border: 1.5px solid rgba(226, 182, 90, 0.68);
+  border-radius: 8px;
+  color: #efe2c8;
+}
+
+/* Golden Dive-In CTA Pill */
+body.page-plaza .dive-pill {
+  background: linear-gradient(180deg, #ffe298 0%, #e4ab42 100%);
+  color: #1a1205;
+  border: 1.5px solid rgba(255, 246, 218, 0.88);
+  border-radius: 8px;
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.58),
+    0 0 22px rgba(240, 186, 76, 0.45);
+}
+body.page-plaza .dive-pill:hover {
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.65),
+    0 0 28px rgba(255, 212, 116, 0.68);
+}
+
+/* Light Mode Overrides for /plaza Coastal Daylight Shipyard */
+html[data-theme="light"] body.page-plaza .topbar {
+  background: rgba(246, 250, 255, 0.92);
+  border-bottom: 1.5px solid rgba(176, 126, 36, 0.42);
+  box-shadow: 0 6px 20px rgba(17, 32, 68, 0.12);
+}
+html[data-theme="light"] body.page-plaza .topbar .nav-btn,
+html[data-theme="light"] body.page-plaza .topbar button.btn.theme-pill {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(154, 114, 42, 0.34);
+  color: #1b2436;
+  box-shadow: none;
+}
+html[data-theme="light"] body.page-plaza .topbar .nav-btn.active {
+  background: linear-gradient(180deg, #f3cd74 0%, #c98d2e 100%);
+  border-color: #a86f14;
+  color: #181104;
+}
+html[data-theme="light"] body.page-plaza .hud-card,
+html[data-theme="light"] body.page-plaza .radar-wrap,
+html[data-theme="light"] body.page-plaza .compass-dock,
+html[data-theme="light"] body.page-plaza .inspect-card,
+html[data-theme="light"] body.page-plaza .hover-tip {
+  background: rgba(248, 251, 255, 0.92);
+  border-color: rgba(176, 126, 36, 0.54);
+  color: #152033;
+  box-shadow: 0 14px 32px rgba(17, 32, 68, 0.14);
+}
+html[data-theme="light"] body.page-plaza .hud-card::before {
+  border-color: rgba(176, 126, 36, 0.18);
+}
+html[data-theme="light"] body.page-plaza .hud-headline { color: #111b2e; }
+html[data-theme="light"] body.page-plaza .hud-sub,
+html[data-theme="light"] body.page-plaza .radar-head,
+html[data-theme="light"] body.page-plaza .radar-legend,
+html[data-theme="light"] body.page-plaza .controls-note { color: #465773; }
+html[data-theme="light"] body.page-plaza .stat-chip,
+html[data-theme="light"] body.page-plaza .filter-chip,
+html[data-theme="light"] body.page-plaza .dir-btn,
+html[data-theme="light"] body.page-plaza .hud-card a.btn {
+  background: rgba(235, 241, 250, 0.9);
+  border-color: rgba(154, 114, 42, 0.32);
+  color: #1a2538;
+}
+html[data-theme="light"] body.page-plaza .stat-chip b,
+html[data-theme="light"] body.page-plaza .stat-chip.gold b,
+html[data-theme="light"] body.page-plaza .stat-chip.green b,
+html[data-theme="light"] body.page-plaza .radar-head b,
+html[data-theme="light"] body.page-plaza .hud-kicker,
+html[data-theme="light"] body.page-plaza .hud-card a:not(.btn) {
+  color: #9e640b;
+}
+html[data-theme="light"] body.page-plaza .filter-chip.active {
+  background: rgba(226, 182, 90, 0.28);
+  border-color: #b47818;
+  color: #2b1a02;
 }

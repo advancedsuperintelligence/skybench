@@ -50,22 +50,7 @@ function renderShell(opts: {
   <header class="topbar">
     <a class="brand brand-plaque" href="/">
       <span class="brand-crest" aria-hidden="true">
-        <svg viewBox="0 0 64 56" width="40" height="36" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="sbGold" x1="0" y1="0" x2="64" y2="56" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#fff0bc"/>
-              <stop offset="48%" stop-color="#e4b656"/>
-              <stop offset="100%" stop-color="#9e6d22"/>
-            </linearGradient>
-          </defs>
-          <path d="M3 13L18 17L23 26L11 24L3 13Z" fill="url(#sbGold)" opacity="0.9"/>
-          <path d="M7 25L20 28L23 36L13 34L7 25Z" fill="url(#sbGold)" opacity="0.72"/>
-          <path d="M61 13L46 17L41 26L53 24L61 13Z" fill="url(#sbGold)" opacity="0.9"/>
-          <path d="M57 25L44 28L41 36L51 34L57 25Z" fill="url(#sbGold)" opacity="0.72"/>
-          <path d="M32 5L46 13V31L32 49L18 31V13L32 5Z" fill="#101824" stroke="url(#sbGold)" stroke-width="2.6"/>
-          <path d="M32 11L40 16V28L32 40L24 28V16L32 11Z" fill="url(#sbGold)" opacity="0.22" stroke="url(#sbGold)" stroke-width="1.3"/>
-          <path d="M32 15L37 24L32 33L27 24L32 15Z" fill="url(#sbGold)"/>
-        </svg>
+        <img src="/ui-frames/crest-emblem.webp" alt="" width="48" height="37">
       </span>
       <div class="brand-text">
         <div class="brand-title">SKYBENCH</div>
@@ -228,6 +213,7 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
     description:
       "User-validated 3D floating sky-world benchmark challenging AI models and humans to build real-time 3D playable browser worlds with honest gameplay screenshots.",
     activeNav: "plaza",
+    bodyClass: "page-plaza",
     body,
     extraHead: `<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>`,
     extraScripts: `<script type="module" src="/skyplaza.js"></script>`,
