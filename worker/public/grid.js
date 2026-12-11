@@ -22,6 +22,8 @@
   const biasBtn = document.getElementById("btn-new-bias");
   const densityBtn = document.getElementById("btn-density");
   const clearBtn = document.getElementById("btn-clear-filters");
+  const mobileFiltersBtn = document.getElementById("btn-mobile-filters");
+  const toolbarEl = document.querySelector(".grid-toolbar");
 
   // Portal modal elements
   const portalOverlay = document.getElementById("portal-overlay");
@@ -300,6 +302,22 @@
         b.classList.toggle("active", state.showdown === k);
       });
     }
+    if (mobileFiltersBtn && toolbarEl) {
+      let activeCount = 0;
+      if (state.sort !== "frontier") activeCount++;
+      if (state.model !== "all") activeCount++;
+      if (state.showdown !== "all") activeCount++;
+      if (state.newModelBias) activeCount++;
+      if (state.onlyNewModels) activeCount++;
+      if (state.onlySpotlights) activeCount++;
+      if (state.onlyFeatherweight) activeCount++;
+      if (state.onlyVideo) activeCount++;
+      const isOpen = toolbarEl.classList.contains("mobile-filters-open");
+      const countTxt = activeCount > 0 ? ` (${activeCount})` : "";
+      mobileFiltersBtn.innerHTML = `Filters${countTxt} ${isOpen ? "&#9652;" : "&#9662;"}`;
+      mobileFiltersBtn.classList.toggle("active", isOpen || activeCount > 0);
+      mobileFiltersBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    }
   }
 
   function stopGridVideo() {
@@ -331,10 +349,14 @@
     const vid = document.createElement("video");
     vid.className = "g-card-video";
     vid.muted = true;
+    vid.defaultMuted = true;
     vid.loop = true;
     vid.playsInline = true;
     vid.autoplay = true;
     vid.preload = "auto";
+    vid.setAttribute("muted", "");
+    vid.setAttribute("playsinline", "");
+    vid.setAttribute("webkit-playsinline", "");
     vid.src = clipUrl;
     const markPlaying = () => {
       if (activeHoverWrap === wrap) {
@@ -862,6 +884,25 @@
       buildLabPills();
       buildModelSelect();
       renderGrid();
+    });
+  }
+
+  if (mobileFiltersBtn && toolbarEl) {
+    const hasInitialExtraFilters =
+      state.sort !== "frontier" ||
+      state.model !== "all" ||
+      state.showdown !== "all" ||
+      state.newModelBias ||
+      state.onlyNewModels ||
+      state.onlySpotlights ||
+      state.onlyFeatherweight ||
+      state.onlyVideo;
+    if (hasInitialExtraFilters) {
+      toolbarEl.classList.add("mobile-filters-open");
+    }
+    mobileFiltersBtn.addEventListener("click", () => {
+      toolbarEl.classList.toggle("mobile-filters-open");
+      syncQuickChips();
     });
   }
 

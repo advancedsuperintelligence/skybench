@@ -1912,8 +1912,12 @@ gltfLoader.load(
 // ---------- Shared Single-Video Preview Engine (Focus + Hover on 3D Portals) ----------
 const previewVideo = document.createElement("video");
 previewVideo.muted = true;
+previewVideo.defaultMuted = true;
 previewVideo.loop = true;
 previewVideo.playsInline = true;
+previewVideo.setAttribute("muted", "");
+previewVideo.setAttribute("playsinline", "");
+previewVideo.setAttribute("webkit-playsinline", "");
 previewVideo.crossOrigin = "anonymous";
 previewVideo.preload = "auto";
 const previewVideoTex = new THREE.VideoTexture(previewVideo);
@@ -2473,6 +2477,7 @@ function populatePlaza(data) {
     if (el) el.textContent = v;
   };
   setTxt("st-online", `${s.online_worlds + s.fading_worlds}`);
+  setTxt("st-online-mob", `${s.online_worlds + s.fading_worlds}`);
   setTxt("st-fw", `${s.featherweight_worlds}`);
   setTxt("st-votes", `${s.total_votes}`);
   setTxt("st-votes-label", s.total_votes === 1 ? "Vote" : "Votes");
@@ -2643,7 +2648,7 @@ function renderInspectCard(w) {
     </div>
     ${
       w.preview_clip_url
-        ? `<video class="inspect-img" id="ic-hero-img" src="${escapeHtml(w.preview_clip_url)}" poster="${escapeHtml(heroShot.url)}" autoplay loop muted playsinline title="Click to view full-res screenshot"></video>`
+        ? `<video class="inspect-img" id="ic-hero-img" src="${escapeHtml(w.preview_clip_url)}" poster="${escapeHtml(heroShot.url)}" autoplay loop muted playsinline webkit-playsinline title="Click to view full-res screenshot"></video>`
         : `<img class="inspect-img" id="ic-hero-img" src="${escapeHtml(heroShot.url)}" alt="${escapeHtml(heroShot.caption || w.title)}" title="Click to enlarge">`
     }
     <div class="inspect-actions" style="margin:6px 0 8px;">
@@ -2679,6 +2684,14 @@ function renderInspectCard(w) {
     <div id="ping-msg" style="font-size:11.5px;color:var(--muted);margin-top:8px;"></div>
   `;
   inspectCard.classList.add("open");
+  const hudCardEl = document.getElementById("plaza-hud-card");
+  if (hudCardEl && hudCardEl.classList.contains("mobile-open")) {
+    hudCardEl.classList.remove("mobile-open");
+    const hudToggleEl = document.getElementById("hud-mobile-toggle");
+    const hudChevEl = document.getElementById("hud-mobile-chevron");
+    if (hudToggleEl) hudToggleEl.setAttribute("aria-expanded", "false");
+    if (hudChevEl) hudChevEl.innerHTML = "Info / Filters &#9662;";
+  }
 
   const heroEl = document.getElementById("ic-hero-img");
   if (heroEl) heroEl.onclick = () => openLightbox(heroShot.url, heroShot.caption || w.title);
@@ -2865,6 +2878,23 @@ document.getElementById("portal-report").onclick = async () => {
   alert("Report logged for review. Thank you.");
 };
 
+// Mobile HUD Card Toggle (/plaza)
+const hudCardEl = document.getElementById("plaza-hud-card");
+const hudMobileToggle = document.getElementById("hud-mobile-toggle");
+const hudMobileChevron = document.getElementById("hud-mobile-chevron");
+if (hudCardEl && hudMobileToggle) {
+  hudMobileToggle.addEventListener("click", () => {
+    const open = hudCardEl.classList.toggle("mobile-open");
+    hudMobileToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    if (hudMobileChevron) {
+      hudMobileChevron.innerHTML = open ? "Hide &#9652;" : "Info / Filters &#9662;";
+    }
+    if (open && window.innerWidth <= 768 && inspectCard) {
+      inspectCard.classList.remove("open");
+    }
+  });
+}
+
 // AI Company filter chips in top-left HUD
 const companyFilterBar = document.getElementById("company-filters");
 if (companyFilterBar) {
@@ -2959,18 +2989,50 @@ function hitTest(clientX, clientY) {
   return h ? h.world : null;
 }
 
+const activePointers = new Map();
+let primaryPointerId = null;
+let pinchStartDist = 0;
+let pinchStartFov = 54;
+
+function getPinchDistance() {
+  const pts = Array.from(activePointers.values());
+  if (pts.length < 2) return 0;
+  return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+}
+
 canvas.addEventListener("pointerdown", (e) => {
-  state.dragging = true;
-  state.moved = false;
-  state.turnAnim = null;
-  state.velYaw = 0;
-  state.lastX = e.clientX;
-  state.lastY = e.clientY;
-  state.lastMoveTime = performance.now();
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePointers.size === 1) {
+    primaryPointerId = e.pointerId;
+    state.dragging = true;
+    state.moved = false;
+    state.turnAnim = null;
+    state.velYaw = 0;
+    state.lastX = e.clientX;
+    state.lastY = e.clientY;
+    state.lastMoveTime = performance.now();
+  } else if (activePointers.size === 2) {
+    state.moved = true;
+    state.velYaw = 0;
+    pinchStartDist = getPinchDistance();
+    pinchStartFov = state.targetFov;
+  }
 });
 
 window.addEventListener("pointermove", (e) => {
-  if (state.dragging) {
+  if (activePointers.has(e.pointerId)) {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }
+  if (activePointers.size >= 2) {
+    const dist = getPinchDistance();
+    if (pinchStartDist > 12 && dist > 12) {
+      const scale = pinchStartDist / dist;
+      state.targetFov = clamp(pinchStartFov * scale, 38, 70);
+    }
+    hoverTip.style.display = "none";
+    return;
+  }
+  if (state.dragging && (primaryPointerId === null || e.pointerId === primaryPointerId)) {
     const now = performance.now();
     const dt = Math.max((now - state.lastMoveTime) / 1000, 1 / 240);
     const dx = e.clientX - state.lastX;
@@ -2986,6 +3048,7 @@ window.addEventListener("pointermove", (e) => {
     hoverTip.style.display = "none";
     return;
   }
+  if (e.pointerType === "touch") return;
   const hit = hitTestDetailed(e.clientX, e.clientY);
   if (hoveredPlayMesh && (!hit || hit.object !== hoveredPlayMesh)) {
     hoveredPlayMesh.scale.setScalar(1.0);
@@ -3012,22 +3075,37 @@ window.addEventListener("pointermove", (e) => {
   }
 });
 
-window.addEventListener("pointerup", (e) => {
+function handlePointerEnd(e) {
+  activePointers.delete(e.pointerId);
+  if (activePointers.size === 1) {
+    const [remId, remPt] = activePointers.entries().next().value;
+    primaryPointerId = remId;
+    state.lastX = remPt.x;
+    state.lastY = remPt.y;
+    state.lastMoveTime = performance.now();
+    return;
+  }
   if (!state.dragging) return;
-  state.dragging = false;
-  if (performance.now() - state.lastMoveTime > 90) state.velYaw = 0;
-  if (!state.moved && e.target === canvas) {
-    const hit = hitTestDetailed(e.clientX, e.clientY);
-    if (hit && hit.world) {
-      if (hit.action === "play" && hit.world.playable) {
-        focusWorld(hit.world, false);
-        openPortalOverlay(hit.world);
-      } else {
-        focusWorld(hit.world, true);
+  if (activePointers.size === 0) {
+    state.dragging = false;
+    primaryPointerId = null;
+    if (performance.now() - state.lastMoveTime > 90) state.velYaw = 0;
+    if (!state.moved && e.target === canvas) {
+      const hit = hitTestDetailed(e.clientX, e.clientY);
+      if (hit && hit.world) {
+        if (hit.action === "play" && hit.world.playable) {
+          focusWorld(hit.world, false);
+          openPortalOverlay(hit.world);
+        } else {
+          focusWorld(hit.world, true);
+        }
       }
     }
   }
-});
+}
+
+window.addEventListener("pointerup", handlePointerEnd);
+window.addEventListener("pointercancel", handlePointerEnd);
 
 canvas.addEventListener("dblclick", (e) => {
   const w = hitTest(e.clientX, e.clientY);

@@ -65,12 +65,17 @@ function renderShell(opts: {
       <a class="nav-btn ${opts.activeNav === "plaza" ? "primary" : ""} ${opts.activeNav === "create" ? "active" : ""}" href="/create">Build &amp; Submit World</a>
       <a class="nav-btn ${opts.activeNav === "about" ? "active" : ""}" href="/about">Rules &amp; Sponsor</a>
       <a class="nav-btn" href="/llms.txt">llms.txt</a>
-      <button type="button" class="btn theme-pill" id="theme-toggle">Light Mode</button>
     </nav>
+    <button type="button" class="btn theme-pill" id="theme-toggle">Light Mode</button>
   </header>
   ${opts.body}
   <script>
     (function(){
+      var nav = document.querySelector('.topbar .nav-links');
+      var act = nav && nav.querySelector('.nav-btn.active');
+      if (nav && act && nav.scrollWidth > nav.clientWidth) {
+        nav.scrollLeft = Math.max(0, act.offsetLeft - 14);
+      }
       var btn = document.getElementById('theme-toggle');
       if (!btn) return;
       function sync() {
@@ -98,30 +103,36 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
     <canvas id="sky-canvas" aria-label="Interactive 3D SkyBench Floating Sky Islands Plaza"></canvas>
 
     <section class="hud-top-left" aria-label="SkyBench overview">
-      <div class="hud-card">
-        <div class="hud-kicker">Real-Time 3D · User-Voted AI Benchmark</div>
-        <div class="hud-headline">Self-Hosted 3D Floating Sky Worlds</div>
-        <p class="hud-sub">Every island is a real-time 3D world hosted by its creator (&lt;= 100 MB initial download, streaming allowed) with real gameplay screenshots. Top-voted worlds float to Ring 1.</p>
-        <div class="stat-row">
-          <span class="stat-chip green"><b id="st-online">${s.online_worlds + s.fading_worlds}</b> Online</span>
-          <span class="stat-chip gold"><b id="st-fw">${s.featherweight_worlds}</b> Featherweight</span>
-          <span class="stat-chip"><b id="st-votes">${s.total_votes}</b> <span id="st-votes-label">${s.total_votes === 1 ? "Vote" : "Votes"}</span></span>
-          ${s.proving_worlds > 0 ? `<span class="stat-chip"><b id="st-proving">${s.proving_worlds}</b> Proving</span>` : `<span class="stat-chip" style="display:none;"><b id="st-proving">0</b> Proving</span>`}
-          ${s.offline_worlds > 0 ? `<span class="stat-chip"><b id="st-offline">${s.offline_worlds}</b> Offline</span>` : `<span class="stat-chip" style="display:none;"><b id="st-offline">0</b> Offline</span>`}
-        </div>
-        <div class="filter-row" id="company-filters" role="group" aria-label="Filter by AI company">
-          <button type="button" class="filter-chip active" data-company="all">All</button>
-          <button type="button" class="filter-chip" data-company="Anthropic"><i class="dot dot-anthropic"></i>Anthropic</button>
-          <button type="button" class="filter-chip" data-company="OpenAI"><i class="dot dot-openai"></i>OpenAI</button>
-          <button type="button" class="filter-chip" data-company="Google"><i class="dot dot-google"></i>Google</button>
-        </div>
-        <div style="margin-top:9px;display:flex;gap:6px;flex-wrap:wrap;">
-          <a class="btn primary" style="font-size:11.5px;padding:5px 10px;" href="/">Open 2D Grid View</a>
-          <a class="btn" style="font-size:11.5px;padding:5px 10px;" href="/create#existing">Submit via AI</a>
-          <a class="btn" style="font-size:11.5px;padding:5px 10px;" href="/create#new">Build New</a>
-        </div>
-        <div style="margin-top:8px;font-size:11px;color:var(--muted);">
-          Sponsor inquiries: <a href="mailto:${esc(sponsorEmail)}">${esc(sponsorEmail)}</a>
+      <div class="hud-card" id="plaza-hud-card">
+        <button type="button" class="hud-mobile-toggle" id="hud-mobile-toggle" aria-expanded="false">
+          <span class="hud-mobile-summary"><i class="dot dot-openai"></i><b>3D Sky Plaza</b> &middot; <span id="st-online-mob">${s.online_worlds + s.fading_worlds}</span> Online</span>
+          <span class="hud-mobile-chevron" id="hud-mobile-chevron">Info / Filters &#9662;</span>
+        </button>
+        <div class="hud-card-body" id="plaza-hud-body">
+          <div class="hud-kicker">Real-Time 3D · User-Voted AI Benchmark</div>
+          <div class="hud-headline">Self-Hosted 3D Floating Sky Worlds</div>
+          <p class="hud-sub">Every island is a real-time 3D world hosted by its creator (&lt;= 100 MB initial download, streaming allowed) with real gameplay screenshots. Top-voted worlds float to Ring 1.</p>
+          <div class="stat-row">
+            <span class="stat-chip green"><b id="st-online">${s.online_worlds + s.fading_worlds}</b> Online</span>
+            <span class="stat-chip gold"><b id="st-fw">${s.featherweight_worlds}</b> Featherweight</span>
+            <span class="stat-chip"><b id="st-votes">${s.total_votes}</b> <span id="st-votes-label">${s.total_votes === 1 ? "Vote" : "Votes"}</span></span>
+            ${s.proving_worlds > 0 ? `<span class="stat-chip"><b id="st-proving">${s.proving_worlds}</b> Proving</span>` : `<span class="stat-chip" style="display:none;"><b id="st-proving">0</b> Proving</span>`}
+            ${s.offline_worlds > 0 ? `<span class="stat-chip"><b id="st-offline">${s.offline_worlds}</b> Offline</span>` : `<span class="stat-chip" style="display:none;"><b id="st-offline">0</b> Offline</span>`}
+          </div>
+          <div class="filter-row" id="company-filters" role="group" aria-label="Filter by AI company">
+            <button type="button" class="filter-chip active" data-company="all">All</button>
+            <button type="button" class="filter-chip" data-company="Anthropic"><i class="dot dot-anthropic"></i>Anthropic</button>
+            <button type="button" class="filter-chip" data-company="OpenAI"><i class="dot dot-openai"></i>OpenAI</button>
+            <button type="button" class="filter-chip" data-company="Google"><i class="dot dot-google"></i>Google</button>
+          </div>
+          <div style="margin-top:9px;display:flex;gap:6px;flex-wrap:wrap;">
+            <a class="btn primary" style="font-size:11.5px;padding:5px 10px;" href="/">Open 2D Grid View</a>
+            <a class="btn" style="font-size:11.5px;padding:5px 10px;" href="/create#existing">Submit via AI</a>
+            <a class="btn" style="font-size:11.5px;padding:5px 10px;" href="/create#new">Build New</a>
+          </div>
+          <div style="margin-top:8px;font-size:11px;color:var(--muted);">
+            Sponsor inquiries: <a href="mailto:${esc(sponsorEmail)}">${esc(sponsorEmail)}</a>
+          </div>
         </div>
       </div>
     </section>
@@ -152,7 +163,7 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
       <button type="button" class="dir-btn" data-dir-deg="90" title="Look East">E</button>
       <button type="button" class="dir-btn" data-dir-deg="180" title="Look South">S</button>
       <button type="button" class="dir-btn" data-dir-deg="270" title="Look West">W</button>
-      <button type="button" class="btn" id="btn-random-dir">Random World</button>
+      <button type="button" class="btn" id="btn-random-dir"><span class="rand-full">Random World</span><span class="rand-short">Random</span></button>
       <span class="controls-note">Drag to Look · Scroll to Zoom · Arrows Switch Island/Ring · Enter Play · A/D Turn</span>
       <button type="button" class="dir-btn" id="btn-sfx" title="Toggle subtle UI chimes" aria-label="Toggle UI chimes">&#128263;</button>
       <div class="look-gear-wrap">
@@ -696,6 +707,7 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
             </svg>
           </span>
         </div>
+        <button type="button" id="btn-mobile-filters" class="g-pill mobile-filters-btn" aria-expanded="false">Filters &#9662;</button>
         <select id="grid-sort" class="g-select" aria-label="Sort worlds">
           <option value="frontier">Sort: Frontier Bias (Newest Models + Popularity)</option>
           <option value="elo">Sort: Arena Elo (Highest Rated)</option>
@@ -737,7 +749,7 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
 
     <div class="grid-status-row">
       <span id="grid-count">Loading ${snapshot.worlds.length} live worlds...</span>
-      <span>Arrow keys to browse · Enter to play · Hover any card for live clip</span>
+      <span class="desktop-hint">Arrow keys to browse · Enter to play · Hover any card for live clip</span>
     </div>
 
     <form class="quick-drop-bar" action="/create" method="GET" aria-label="Quick submit a 3D AI game URL">
@@ -916,7 +928,7 @@ export function renderWorldDetailPage(
       <div class="w-stage-viewport" id="w-stage-viewport">
         ${
           world.preview_clip_url
-            ? `<video id="w-preview-video" class="w-preview-video" src="${esc(world.preview_clip_url)}" poster="${esc(heroPath)}" autoplay loop muted playsinline></video>`
+            ? `<video id="w-preview-video" class="w-preview-video" src="${esc(world.preview_clip_url)}" poster="${esc(heroPath)}" autoplay loop muted playsinline webkit-playsinline></video>`
             : `<img id="w-preview-img" class="w-preview-video" src="${esc(heroPath)}" alt="${esc(world.title)}">`
         }
         <div class="w-stage-overlay" id="w-stage-overlay">
@@ -1203,7 +1215,7 @@ export function renderBattlePage(snapshot: PlazaSnapshot, sponsorEmail: string):
         </div>
         <div class="battle-viewport" id="vp-a">
           <img id="poster-a" class="battle-media" alt="World A preview">
-          <video id="video-a" class="battle-media battle-video" autoplay loop muted playsinline></video>
+          <video id="video-a" class="battle-media battle-video" autoplay loop muted playsinline webkit-playsinline></video>
           <div class="portal-loader hidden" id="loader-a">
             <div class="portal-spinner"></div>
             <div>Loading World A live 3D...</div>
@@ -1238,7 +1250,7 @@ export function renderBattlePage(snapshot: PlazaSnapshot, sponsorEmail: string):
         </div>
         <div class="battle-viewport" id="vp-b">
           <img id="poster-b" class="battle-media" alt="World B preview">
-          <video id="video-b" class="battle-media battle-video" autoplay loop muted playsinline></video>
+          <video id="video-b" class="battle-media battle-video" autoplay loop muted playsinline webkit-playsinline></video>
           <div class="portal-loader hidden" id="loader-b">
             <div class="portal-spinner"></div>
             <div>Loading World B live 3D...</div>
@@ -1440,6 +1452,12 @@ export function renderBattlePage(snapshot: PlazaSnapshot, sponsorEmail: string):
       }
       if (videoEl) {
         if (w.preview_clip_url) {
+          videoEl.muted = true;
+          videoEl.defaultMuted = true;
+          videoEl.playsInline = true;
+          videoEl.setAttribute('muted', '');
+          videoEl.setAttribute('playsinline', '');
+          videoEl.setAttribute('webkit-playsinline', '');
           videoEl.style.display = 'block';
           videoEl.poster = imgUrl;
           videoEl.src = w.preview_clip_url;
