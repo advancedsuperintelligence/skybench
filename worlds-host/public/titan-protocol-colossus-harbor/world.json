@@ -1,0 +1,57 @@
+{
+  "manifest_version": 2,
+  "slug": "titan-protocol-colossus-harbor",
+  "title": "TITAN PROTOCOL: Colossus Harbor Pinball",
+  "tagline": "3D industrial harbor pinball cabinet with 16-substep capsule physics, 3rd cross-shot flipper, brass wireform ramps, and 3-ball Titan Multiball.",
+  "description": "Complete zero-asset 3D pinball machine built in a single 481 KB Three.js HTML file. Features a full bolted cabinet, sculpted 3D Colossus & gantry crane topper, dynamic diagnostic LCD backbox, 16-substep analytical swept-capsule flipper physics, 3D Catmull-Rom Lighthouse & Suspension Bridge wireform habitrails, T-I-T-A-N drop-target blast gate & Dry Dock multiball lock, procedural Web Audio solenoids/foghorn, and 4 camera presets.",
+  "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/titan-protocol-colossus-harbor/index.html",
+  "engine": "three.js",
+  "initial_assets": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/titan-protocol-colossus-harbor/index.html",
+      "bytes": 492354
+    }
+  ],
+  "streams_more_content": false,
+  "streaming_note": "",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/titan-protocol-colossus-harbor/shots/hero.webp",
+      "role": "hero",
+      "caption": "Full 3D pinball cabinet with sculpted Colossus gantry topper, backlit translite, live LCD scoreboard, and harbor playfield"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/titan-protocol-colossus-harbor/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "3-Ball Titan Multiball Emergency Core Overdrive with mirror-chrome pinballs and glowing shot arrows"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/titan-protocol-colossus-harbor/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Arcade Player View showing 3rd upper-left cross-shot flipper, Lighthouse spiral ramp, Dry Dock, and Suspension Bridge"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/titan-protocol-colossus-harbor/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "Competitive top-down Keith Elwin fan layout with brass wireform habitrails and C-A-R-G-O / T-I-T-A-N target banks"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/titan-protocol-colossus-harbor.mp4",
+  "video_url": "",
+  "builder_handle": "advancedsuperintelligence",
+  "ai_company": "Google",
+  "model_name": "Gemini 4 Neon",
+  "thinking_level": "xHigh",
+  "release_version": "2026-12-11",
+  "controls_hint": "Shift or A/L or Left/Right Arrows: Flippers | Hold Space or Down: Plunger | Z or /: Nudge | 1-4: Cameras | G: Glare",
+  "tags": [
+    "3d",
+    "pinball",
+    "physics",
+    "colossus",
+    "threejs",
+    "arcade",
+    "spotlight"
+  ]
+}
