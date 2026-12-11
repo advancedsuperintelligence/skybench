@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#172233"/>
+      <stop offset="100%" stop-color="#0d1420"/>
+    </linearGradient>
+    <linearGradient id="steelTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5d7290"/>
+      <stop offset="50%" stop-color="#2c3a4f"/>
+      <stop offset="100%" stop-color="#172130"/>
+    </linearGradient>
+    <linearGradient id="goldBevel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffeab0"/>
+      <stop offset="38%" stop-color="#dfa94a"/>
+      <stop offset="76%" stop-color="#a87624"/>
+      <stop offset="100%" stop-color="#6e4b14"/>
+    </linearGradient>
+    <linearGradient id="goldEdge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7d688"/>
+      <stop offset="50%" stop-color="#c99338"/>
+      <stop offset="100%" stop-color="#7c5417"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Main chamfered gunmetal chassis body -->
+  <path d="M16 5 H144 L155 16 V144 L144 155 H16 L5 144 V16 Z"
+        fill="url(#bgGrad)" stroke="#3b4d68" stroke-width="1.6"/>
+  <!-- Inner recessed steel hairline -->
+  <path d="M18 9 H142 L151 18 V142 L142 151 H18 L9 142 V18 Z"
+        fill="none" stroke="#6f87ab" stroke-opacity="0.32" stroke-width="1"/>
+  <!-- Top & bottom machined rail accent plates -->
+  <rect x="34" y="4" width="92" height="3.5" rx="1" fill="url(#steelTop)" stroke="#7c95b8" stroke-opacity="0.35" stroke-width="0.6"/>
+  <rect x="34" y="152.5" width="92" height="3.5" rx="1" fill="#1b2638" stroke="#536888" stroke-opacity="0.35" stroke-width="0.6"/>
+  <!-- Left & right vertical rail channels -->
+  <rect x="4" y="34" width="3.2" height="92" fill="#1e2b3e" stroke="#677fa3" stroke-opacity="0.3" stroke-width="0.6"/>
+  <rect x="152.8" y="34" width="3.2" height="92" fill="#1e2b3e" stroke="#677fa3" stroke-opacity="0.3" stroke-width="0.6"/>
+
+  <!-- TOP-LEFT protruding chamfered armor clamp -->
+  <g>
+    <path d="M12 1 H33 L30 7 H15 L7 15 V30 L1 33 V12 Z" fill="url(#goldBevel)" stroke="#3b2608" stroke-width="0.9"/>
+    <path d="M13 2.5 H31 L29 5.5 H14.5 L5.5 14.5 V29 L2.5 31 V13 Z" fill="none" stroke="#fff3c8" stroke-opacity="0.65" stroke-width="0.8"/>
+    <circle cx="11.5" cy="11.5" r="1.6" fill="#121822" stroke="#f2cf7c" stroke-width="0.6"/>
+  </g>
+
+  <!-- TOP-RIGHT protruding chamfered armor clamp -->
+  <g transform="translate(160,0) scale(-1,1)">
+    <path d="M12 1 H33 L30 7 H15 L7 15 V30 L1 33 V12 Z" fill="url(#goldBevel)" stroke="#3b2608" stroke-width="0.9"/>
+    <path d="M13 2.5 H31 L29 5.5 H14.5 L5.5 14.5 V29 L2.5 31 V13 Z" fill="none" stroke="#fff3c8" stroke-opacity="0.65" stroke-width="0.8"/>
+    <circle cx="11.5" cy="11.5" r="1.6" fill="#121822" stroke="#f2cf7c" stroke-width="0.6"/>
+  </g>
+
+  <!-- BOTTOM-LEFT protruding chamfered armor clamp -->
+  <g transform="translate(0,160) scale(1,-1)">
+    <path d="M12 1 H33 L30 7 H15 L7 15 V30 L1 33 V12 Z" fill="url(#goldEdge)" stroke="#3b2608" stroke-width="0.9"/>
+    <path d="M13 2.5 H31 L29 5.5 H14.5 L5.5 14.5 V29 L2.5 31 V13 Z" fill="none" stroke="#ffeab2" stroke-opacity="0.5" stroke-width="0.8"/>
+    <circle cx="11.5" cy="11.5" r="1.6" fill="#121822" stroke="#e4b85c" stroke-width="0.6"/>
+  </g>
+
+  <!-- BOTTOM-RIGHT protruding chamfered armor clamp -->
+  <g transform="translate(160,160) scale(-1,-1)">
+    <path d="M12 1 H33 L30 7 H15 L7 15 V30 L1 33 V12 Z" fill="url(#goldEdge)" stroke="#3b2608" stroke-width="0.9"/>
+    <path d="M13 2.5 H31 L29 5.5 H14.5 L5.5 14.5 V29 L2.5 31 V13 Z" fill="none" stroke="#ffeab2" stroke-opacity="0.5" stroke-width="0.8"/>
+    <circle cx="11.5" cy="11.5" r="1.6" fill="#121822" stroke="#e4b85c" stroke-width="0.6"/>
+  </g>
+</svg>

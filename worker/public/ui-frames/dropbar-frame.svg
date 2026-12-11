@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 64" width="160" height="64">
+  <defs>
+    <linearGradient id="barBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#172233"/>
+      <stop offset="100%" stop-color="#0d1420"/>
+    </linearGradient>
+    <linearGradient id="goldEar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffeab0"/>
+      <stop offset="50%" stop-color="#d7a042"/>
+      <stop offset="100%" stop-color="#7c5417"/>
+    </linearGradient>
+  </defs>
+
+  <path d="M12 4 H148 L156 12 V52 L148 60 H12 L4 52 V12 Z"
+        fill="url(#barBg)" stroke="#4c6180" stroke-width="1.5"/>
+  <path d="M14 8 H146 L152 14 V50 L146 56 H14 L8 50 V14 Z"
+        fill="none" stroke="#85a0c4" stroke-opacity="0.25" stroke-width="0.9"/>
+
+  <!-- Protruding gold-trimmed bracket ears at all 4 corners -->
+  <path d="M10 1 H28 L25 6 H12 L6 12 V22 L1 24 V10 Z" fill="url(#goldEar)" stroke="#3b2608" stroke-width="0.8"/>
+  <circle cx="9.5" cy="9.5" r="1.4" fill="#0e141f" stroke="#f2cf7c" stroke-width="0.5"/>
+
+  <g transform="translate(160,0) scale(-1,1)">
+    <path d="M10 1 H28 L25 6 H12 L6 12 V22 L1 24 V10 Z" fill="url(#goldEar)" stroke="#3b2608" stroke-width="0.8"/>
+    <circle cx="9.5" cy="9.5" r="1.4" fill="#0e141f" stroke="#f2cf7c" stroke-width="0.5"/>
+  </g>
+  <g transform="translate(0,64) scale(1,-1)">
+    <path d="M10 1 H28 L25 6 H12 L6 12 V22 L1 24 V10 Z" fill="url(#goldEar)" opacity="0.85" stroke="#3b2608" stroke-width="0.8"/>
+    <circle cx="9.5" cy="9.5" r="1.4" fill="#0e141f" stroke="#dfa94a" stroke-width="0.5"/>
+  </g>
+  <g transform="translate(160,64) scale(-1,-1)">
+    <path d="M10 1 H28 L25 6 H12 L6 12 V22 L1 24 V10 Z" fill="url(#goldEar)" opacity="0.85" stroke="#3b2608" stroke-width="0.8"/>
+    <circle cx="9.5" cy="9.5" r="1.4" fill="#0e141f" stroke="#dfa94a" stroke-width="0.5"/>
+  </g>
+</svg>

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <linearGradient id="bgActive" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1b2638"/>
+      <stop offset="100%" stop-color="#0f1724"/>
+    </linearGradient>
+    <linearGradient id="goldFull" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff4c9"/>
+      <stop offset="30%" stop-color="#f2c464"/>
+      <stop offset="70%" stop-color="#c98e2c"/>
+      <stop offset="100%" stop-color="#8b5d16"/>
+    </linearGradient>
+    <linearGradient id="goldRail" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffe8a6"/>
+      <stop offset="50%" stop-color="#d89f3c"/>
+      <stop offset="100%" stop-color="#8f6019"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Luminous gold-framed chamfered chassis -->
+  <path d="M16 4.5 H144 L155.5 16 V144 L144 155.5 H16 L4.5 144 V16 Z"
+        fill="url(#bgActive)" stroke="url(#goldFull)" stroke-width="2.6"/>
+  <!-- Inner bright gold hairline -->
+  <path d="M18 9 H142 L151 18 V142 L142 151 H18 L9 142 V18 Z"
+        fill="none" stroke="#ffd982" stroke-opacity="0.55" stroke-width="1"/>
+  <!-- Top & bottom raised gold rails -->
+  <rect x="34" y="3" width="92" height="3.8" rx="1" fill="url(#goldRail)" stroke="#fff4cc" stroke-opacity="0.55" stroke-width="0.6"/>
+  <rect x="34" y="153.2" width="92" height="3.8" rx="1" fill="url(#goldRail)" stroke="#5c3a0b" stroke-opacity="0.7" stroke-width="0.6"/>
+  <!-- Left & right vertical gold rails -->
+  <rect x="3" y="34" width="3.5" height="92" fill="url(#goldRail)" opacity="0.9"/>
+  <rect x="153.5" y="34" width="3.5" height="92" fill="url(#goldRail)" opacity="0.9"/>
+
+  <!-- 4 Protruding bright-gold armor clamps -->
+  <g>
+    <path d="M12 0.8 H34 L31 7.2 H15 L7.2 15 V31 L0.8 34 V12 Z" fill="url(#goldFull)" stroke="#472d08" stroke-width="0.9"/>
+    <path d="M13 2.5 H31.5 L29.5 5.6 H14.5 L5.6 14.5 V29.5 L2.5 31.5 V13 Z" fill="none" stroke="#fff9df" stroke-opacity="0.88" stroke-width="0.9"/>
+    <circle cx="11.5" cy="11.5" r="1.7" fill="#17120a" stroke="#fff0bb" stroke-width="0.7"/>
+  </g>
+  <g transform="translate(160,0) scale(-1,1)">
+    <path d="M12 0.8 H34 L31 7.2 H15 L7.2 15 V31 L0.8 34 V12 Z" fill="url(#goldFull)" stroke="#472d08" stroke-width="0.9"/>
+    <path d="M13 2.5 H31.5 L29.5 5.6 H14.5 L5.6 14.5 V29.5 L2.5 31.5 V13 Z" fill="none" stroke="#fff9df" stroke-opacity="0.88" stroke-width="0.9"/>
+    <circle cx="11.5" cy="11.5" r="1.7" fill="#17120a" stroke="#fff0bb" stroke-width="0.7"/>
+  </g>
+  <g transform="translate(0,160) scale(1,-1)">
+    <path d="M12 0.8 H34 L31 7.2 H15 L7.2 15 V31 L0.8 34 V12 Z" fill="url(#goldFull)" stroke="#472d08" stroke-width="0.9"/>
+    <path d="M13 2.5 H31.5 L29.5 5.6 H14.5 L5.6 14.5 V29.5 L2.5 31.5 V13 Z" fill="none" stroke="#fff3c7" stroke-opacity="0.75" stroke-width="0.9"/>
+    <circle cx="11.5" cy="11.5" r="1.7" fill="#17120a" stroke="#fff0bb" stroke-width="0.7"/>
+  </g>
+  <g transform="translate(160,160) scale(-1,-1)">
+    <path d="M12 0.8 H34 L31 7.2 H15 L7.2 15 V31 L0.8 34 V12 Z" fill="url(#goldFull)" stroke="#472d08" stroke-width="0.9"/>
+    <path d="M13 2.5 H31.5 L29.5 5.6 H14.5 L5.6 14.5 V29.5 L2.5 31.5 V13 Z" fill="none" stroke="#fff3c7" stroke-opacity="0.75" stroke-width="0.9"/>
+    <circle cx="11.5" cy="11.5" r="1.7" fill="#17120a" stroke="#fff0bb" stroke-width="0.7"/>
+  </g>
+</svg>

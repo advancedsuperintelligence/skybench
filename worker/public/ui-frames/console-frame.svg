@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 140" width="180" height="140">
+  <defs>
+    <linearGradient id="deckBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#192334"/>
+      <stop offset="50%" stop-color="#121a28"/>
+      <stop offset="100%" stop-color="#0c121d"/>
+    </linearGradient>
+    <linearGradient id="steelLip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#89a1c2"/>
+      <stop offset="45%" stop-color="#3c4e68"/>
+      <stop offset="100%" stop-color="#182233"/>
+    </linearGradient>
+    <linearGradient id="goldPlate" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffeab0"/>
+      <stop offset="45%" stop-color="#d7a042"/>
+      <stop offset="100%" stop-color="#7c5417"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Main chamfered steel console housing -->
+  <path d="M18 5 H162 L175 18 V122 L162 135 H18 L5 122 V18 Z"
+        fill="url(#deckBg)" stroke="#4f6482" stroke-width="1.8"/>
+  <!-- Inner recessed deck frame -->
+  <path d="M21 10 H159 L170 21 V119 L159 130 H21 L10 119 V21 Z"
+        fill="none" stroke="#8aa4c9" stroke-opacity="0.28" stroke-width="1"/>
+  <!-- Machined brushed-steel top rail + gold hairline inlay -->
+  <rect x="38" y="3.5" width="104" height="4.2" rx="1" fill="url(#steelLip)"/>
+  <rect x="44" y="6.8" width="92" height="1.2" fill="#e5b85c" opacity="0.65"/>
+  <!-- Bottom steel rail -->
+  <rect x="38" y="132.3" width="104" height="4.2" rx="1" fill="#1e2a3d" stroke="#5c7394" stroke-opacity="0.45" stroke-width="0.7"/>
+  <!-- Side armor rails -->
+  <rect x="3.5" y="34" width="3.8" height="72" fill="#253449" stroke="#6f87ab" stroke-opacity="0.4" stroke-width="0.7"/>
+  <rect x="172.7" y="34" width="3.8" height="72" fill="#253449" stroke="#6f87ab" stroke-opacity="0.4" stroke-width="0.7"/>
+
+  <!-- 4 Heavy protruding steel-and-gold corner armor gussets with bolts -->
+  <g>
+    <path d="M14 1 H38 L34 8 H17 L8 17 V34 L1 38 V14 Z" fill="#2c3b52" stroke="#7c96ba" stroke-width="1"/>
+    <path d="M14 1 H38 L36 4.2 H16 L4.2 16 V36 L1 38 V14 Z" fill="url(#goldPlate)" opacity="0.92"/>
+    <circle cx="13" cy="13" r="2.2" fill="#0d131e" stroke="#f0ca75" stroke-width="0.8"/>
+    <circle cx="26" cy="4.6" r="1.1" fill="#101723"/>
+    <circle cx="4.6" cy="26" r="1.1" fill="#101723"/>
+  </g>
+  <g transform="translate(180,0) scale(-1,1)">
+    <path d="M14 1 H38 L34 8 H17 L8 17 V34 L1 38 V14 Z" fill="#2c3b52" stroke="#7c96ba" stroke-width="1"/>
+    <path d="M14 1 H38 L36 4.2 H16 L4.2 16 V36 L1 38 V14 Z" fill="url(#goldPlate)" opacity="0.92"/>
+    <circle cx="13" cy="13" r="2.2" fill="#0d131e" stroke="#f0ca75" stroke-width="0.8"/>
+    <circle cx="26" cy="4.6" r="1.1" fill="#101723"/>
+    <circle cx="4.6" cy="26" r="1.1" fill="#101723"/>
+  </g>
+  <g transform="translate(0,140) scale(1,-1)">
+    <path d="M14 1 H38 L34 8 H17 L8 17 V34 L1 38 V14 Z" fill="#243145" stroke="#6c84a6" stroke-width="1"/>
+    <path d="M14 1 H38 L36 4.2 H16 L4.2 16 V36 L1 38 V14 Z" fill="url(#goldPlate)" opacity="0.8"/>
+    <circle cx="13" cy="13" r="2.2" fill="#0d131e" stroke="#dfa94a" stroke-width="0.8"/>
+  </g>
+  <g transform="translate(180,140) scale(-1,-1)">
+    <path d="M14 1 H38 L34 8 H17 L8 17 V34 L1 38 V14 Z" fill="#243145" stroke="#6c84a6" stroke-width="1"/>
+    <path d="M14 1 H38 L36 4.2 H16 L4.2 16 V36 L1 38 V14 Z" fill="url(#goldPlate)" opacity="0.8"/>
+    <circle cx="13" cy="13" r="2.2" fill="#0d131e" stroke="#dfa94a" stroke-width="0.8"/>
+  </g>
+</svg>
