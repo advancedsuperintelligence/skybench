@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "slug": "mogged-sonnet56",
   "title": "Mogged",
-  "tagline": "40-second seamlessly looping 3D film and interactive Three.js zoom across 27 orders of magnitude, built solo by Claude Sonnet 5.6 (next) in 3h 33m inside one 401 KB HTML file.",
+  "tagline": "40s looping 3D film and interactive Three.js zoom across 27 orders of magnitude, built solo by Claude Sonnet 5.6 (next) in 3h 33m in one 401 KB HTML file.",
   "description": "Created by @RezAIT00 with routed Claude Sonnet 5.5 / Sonnet 5.6 (next) working autonomously for 3 hours 33 minutes with zero follow-ups. Packs 7,262 lines of procedural Three.js code and an original synthesized D-major orchestral soundtrack into a single 401 KB HTML file with no external 3D models, textures, or audio. Zooms continuously from a 400 m warship and EVA astronaut to a 40 km dreadnought, a 4,000 km world-ship, a spiral galaxy, the cosmic web, and a colossal six-fingered alien holding the universe, with interactive Explore and Touch (F) controls.",
   "world_url": "https://rezait00.github.io/agent-demos/prompts/mogged/generations/sonnet-5.6-next-new-checkpoint/mogged.html",
   "engine": "Three.js",
