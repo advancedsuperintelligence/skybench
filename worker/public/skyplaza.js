@@ -134,35 +134,38 @@ pmrem.dispose();
 
 // ---------- Theme Palettes: Golden-Hour Sunset (dark) & Coastal Daylight (light) ----------
 const SUNSET = {
-  zenith: 0x3b5374,
-  midSky: 0x9b867d,
-  horizon: 0xf4bc7a,
-  band: 0xffe2a2,
-  sunColor: 0xfff0c4,
-  sunDir: new THREE.Vector3(0.62, 0.21, -0.76).normalize(),
-  fogColor: 0xd9ad82,
-  fogNear: 95,
-  fogFar: 430,
-  hemiSky: 0xffddb0,
-  hemiGround: 0x3b485a,
-  hemiI: 1.05,
-  key: 0xffce86,
-  keyI: 2.85,
-  fill: 0x7ba4d0,
-  fillI: 0.65,
-  rim: 0xffb85c,
-  rimI: 1.85,
-  envI: 0.58,
-  exposure: 1.04,
-  waterDeep: 0x1b303f,
-  waterShallow: 0x334d5b,
-  waterReflect: 0xf6c382,
-  cloudColor: 0xf6d5b2,
-  cloudOpacity: 0.72,
-  mistColor: 0xf2dac0,
-  mistOpacity: 0.28,
-  waterfallColor: 0xf5ece2,
-  lampGlow: 0.85,
+  zenith: 0x304868,
+  midSky: 0x8e7c7a,
+  horizon: 0xf4b672,
+  band: 0xffe09c,
+  sunColor: 0xfff0c2,
+  sunDir: new THREE.Vector3(0.62, 0.2, -0.76).normalize(),
+  fogColor: 0xd6a678,
+  fogNear: 105,
+  fogFar: 440,
+  hemiSky: 0x6d86a8,
+  hemiGround: 0x28221e,
+  hemiI: 0.95,
+  key: 0xffcf8e,
+  keyI: 3.15,
+  fill: 0x6d8bb5,
+  fillI: 0.68,
+  rim: 0xffb24c,
+  rimI: 2.15,
+  envI: 0.56,
+  exposure: 1.05,
+  waterDeep: 0x12202b,
+  waterShallow: 0x1f3342,
+  waterReflect: 0xf4bd7a,
+  waterHorizon: 0xffd296,
+  waterSky: 0x5c728c,
+  cloudColor: 0xfff2e0,
+  cloudOpacity: 0.88,
+  mistColor: 0xf6dfc4,
+  mistOpacity: 0.34,
+  waterfallWater: 0x6d939e,
+  waterfallFoam: 0xfff4e4,
+  lampGlow: 0.92,
 };
 
 const DAYLIGHT = {
@@ -176,25 +179,28 @@ const DAYLIGHT = {
   fogNear: 115,
   fogFar: 460,
   hemiSky: 0xd8ecff,
-  hemiGround: 0x7a8fa6,
-  hemiI: 1.2,
+  hemiGround: 0x6a7f96,
+  hemiI: 1.18,
   key: 0xfff2d8,
-  keyI: 2.75,
+  keyI: 2.85,
   fill: 0x9ec5ef,
-  fillI: 0.55,
+  fillI: 0.58,
   rim: 0xffe9bf,
-  rimI: 0.9,
+  rimI: 0.95,
   envI: 0.48,
   exposure: 0.98,
-  waterDeep: 0x154d75,
-  waterShallow: 0x2a7aa3,
+  waterDeep: 0x123e61,
+  waterShallow: 0x21658c,
   waterReflect: 0xcbe5f8,
+  waterHorizon: 0xe6f2fc,
+  waterSky: 0x6fa6db,
   cloudColor: 0xffffff,
-  cloudOpacity: 0.88,
+  cloudOpacity: 0.9,
   mistColor: 0xffffff,
-  mistOpacity: 0.34,
-  waterfallColor: 0xeaf6ff,
-  lampGlow: 0.15,
+  mistOpacity: 0.36,
+  waterfallWater: 0x5fa6c7,
+  waterfallFoam: 0xf4fbff,
+  lampGlow: 0.16,
 };
 
 // ---------- Lights ----------
@@ -276,86 +282,205 @@ function makeSoftGlowTexture() {
   const g = c.getContext("2d");
   const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
   gr.addColorStop(0, "rgba(255,255,255,1)");
-  gr.addColorStop(0.32, "rgba(255,244,210,0.52)");
-  gr.addColorStop(0.7, "rgba(255,205,130,0.14)");
-  gr.addColorStop(1, "rgba(255,180,90,0)");
+  gr.addColorStop(0.24, "rgba(255,244,210,0.62)");
+  gr.addColorStop(0.58, "rgba(255,190,105,0.18)");
+  gr.addColorStop(1, "rgba(255,150,60,0)");
   g.fillStyle = gr;
   g.fillRect(0, 0, 256, 256);
   return canvasTex(c);
 }
 
-function makeCloudPuffTexture(seed) {
+function makeMistPuffTexture(seed = 303) {
   const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 256;
+  c.width = c.height = 256;
   const g = c.getContext("2d");
   const rnd = seededRand(seed);
-  for (let i = 0; i < 28; i++) {
-    const t = i / 27;
-    const x = 86 + rnd() * 340;
-    const baseY = 172 - Math.sin(((x - 86) / 340) * Math.PI) * (58 + rnd() * 34);
-    const y = baseY + rnd() * 28;
-    const r = 34 + rnd() * 54 * (1 - t * 0.28);
-    const gr = g.createRadialGradient(x, y - r * 0.22, r * 0.1, x, y, r);
-    gr.addColorStop(0, "rgba(255,252,245,0.92)");
-    gr.addColorStop(0.55, "rgba(255,235,212,0.48)");
-    gr.addColorStop(1, "rgba(255,220,185,0)");
+  for (let i = 0; i < 18; i++) {
+    const ang = rnd() * Math.PI * 2;
+    const dist = Math.pow(rnd(), 0.7) * 58;
+    const x = 128 + Math.cos(ang) * dist;
+    const y = 128 + Math.sin(ang) * dist * 0.85;
+    const r = 34 + rnd() * 44;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, "rgba(255,252,248,0.28)");
+    gr.addColorStop(0.5, "rgba(255,246,236,0.12)");
+    gr.addColorStop(1, "rgba(255,240,224,0)");
     g.fillStyle = gr;
     g.beginPath();
     g.arc(x, y, r, 0, Math.PI * 2);
     g.fill();
   }
-  g.globalCompositeOperation = "source-atop";
-  const sh = g.createLinearGradient(0, 80, 0, 235);
-  sh.addColorStop(0, "rgba(255,245,225,0)");
-  sh.addColorStop(1, "rgba(92,98,122,0.52)");
-  g.fillStyle = sh;
-  g.fillRect(0, 0, 512, 256);
-  g.globalCompositeOperation = "source-over";
   return canvasTex(c);
 }
 
-function makeWaterfallTexture() {
+function makeEmberSparkTexture() {
   const c = document.createElement("canvas");
-  c.width = 64;
-  c.height = 256;
+  c.width = c.height = 128;
   const g = c.getContext("2d");
-  const rnd = seededRand(777);
-  g.fillStyle = "rgba(240,248,255,0.34)";
-  g.fillRect(0, 0, 64, 256);
-  for (let i = 0; i < 78; i++) {
-    const x = rnd() * 64;
-    const y = rnd() * 256;
-    const h = 22 + rnd() * 76;
-    g.fillStyle = `rgba(255,255,255,${0.32 + rnd() * 0.54})`;
-    g.fillRect(x, y, 1 + rnd() * 2.4, h);
-    g.fillRect(x, y - 256, 1 + rnd() * 2.4, h);
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, "rgba(255,253,235,1)");
+  gr.addColorStop(0.18, "rgba(255,215,118,0.92)");
+  gr.addColorStop(0.45, "rgba(255,124,28,0.42)");
+  gr.addColorStop(0.78, "rgba(210,56,12,0.08)");
+  gr.addColorStop(1, "rgba(180,32,6,0)");
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 128, 128);
+  return canvasTex(c);
+}
+
+// High-resolution procedurally painted volumetric golden-hour cumulus cloud banks (1024x512)
+function makeCloudPuffTexture(seed) {
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 512;
+  const g = c.getContext("2d");
+  const rnd = seededRand(seed);
+
+  // Build organic cumulus dome silhouette puffs
+  const puffs = [];
+  const count = 46;
+  for (let i = 0; i < count; i++) {
+    const u = rnd();
+    const x = 130 + u * 764;
+    const arch = Math.sin(u * Math.PI);
+    const domeH = arch * (155 + rnd() * 75);
+    const y = 370 - domeH * (0.35 + rnd() * 0.65) + (rnd() - 0.5) * 34;
+    const r = (52 + rnd() * 98) * (0.55 + 0.55 * arch);
+    puffs.push({ x, y, r, arch });
   }
+  // Sort back-to-front by vertical height so upper bright domes layer cleanly
+  puffs.sort((a, b) => a.y - b.y);
+
+  // Pass 1: Cool dusty slate-blue shadow body
+  for (const p of puffs) {
+    const gr = g.createRadialGradient(p.x, p.y + p.r * 0.12, p.r * 0.1, p.x, p.y, p.r * 1.06);
+    gr.addColorStop(0, "rgba(116, 126, 148, 0.78)");
+    gr.addColorStop(0.55, "rgba(134, 138, 156, 0.44)");
+    gr.addColorStop(1, "rgba(134, 138, 156, 0)");
+    g.fillStyle = gr;
+    g.beginPath();
+    g.arc(p.x, p.y, p.r * 1.06, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  // Pass 2: Warm cream-amber sunlit cumulus crests
+  for (const p of puffs) {
+    const lift = Math.max(0, (340 - p.y) / 210);
+    const gr = g.createRadialGradient(
+      p.x + p.r * 0.16,
+      p.y - p.r * 0.28,
+      p.r * 0.08,
+      p.x,
+      p.y - p.r * 0.06,
+      p.r * 0.92
+    );
+    const alpha = 0.45 + lift * 0.48;
+    gr.addColorStop(0, `rgba(255, 248, 232, ${alpha.toFixed(2)})`);
+    gr.addColorStop(0.48, `rgba(255, 224, 186, ${(alpha * 0.62).toFixed(2)})`);
+    gr.addColorStop(1, "rgba(255, 200, 150, 0)");
+    g.fillStyle = gr;
+    g.beginPath();
+    g.arc(p.x, p.y - p.r * 0.06, p.r * 0.92, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  // Pass 3: Sunlit golden-peach underside glow & cool upper sky tint clipped to cloud silhouette
+  g.globalCompositeOperation = "source-atop";
+  const underGrad = g.createLinearGradient(0, 140, 0, 440);
+  underGrad.addColorStop(0.0, "rgba(110, 132, 168, 0.26)");
+  underGrad.addColorStop(0.45, "rgba(255, 244, 222, 0.06)");
+  underGrad.addColorStop(0.76, "rgba(248, 178, 118, 0.34)");
+  underGrad.addColorStop(1.0, "rgba(182, 118, 86, 0.46)");
+  g.fillStyle = underGrad;
+  g.fillRect(0, 0, 1024, 512);
+
+  // Subtle rim highlight along right-sunward side
+  const rimGrad = g.createLinearGradient(120, 100, 920, 380);
+  rimGrad.addColorStop(0, "rgba(100, 114, 142, 0.16)");
+  rimGrad.addColorStop(0.65, "rgba(255, 234, 194, 0.05)");
+  rimGrad.addColorStop(1, "rgba(255, 240, 200, 0.28)");
+  g.fillStyle = rimGrad;
+  g.fillRect(0, 0, 1024, 512);
+  g.globalCompositeOperation = "source-over";
+
+  return canvasTex(c);
+}
+
+// Weathered industrial shipyard concrete deck texture (512x512 tiled)
+function makeWeatheredConcreteTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const g = c.getContext("2d");
+  const rnd = seededRand(8181);
+
+  g.fillStyle = "#69635c";
+  g.fillRect(0, 0, 512, 512);
+
+  // Concrete aggregate patches and salt weathering
+  for (let i = 0; i < 420; i++) {
+    const x = rnd() * 512;
+    const y = rnd() * 512;
+    const r = 4 + rnd() * 24;
+    const shade = Math.floor(78 + rnd() * 44);
+    g.fillStyle = `rgba(${shade}, ${shade - 3}, ${shade - 8}, ${(0.06 + rnd() * 0.12).toFixed(2)})`;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  // Dark oil stains & tire tracks
+  for (let i = 0; i < 24; i++) {
+    const x = rnd() * 512;
+    const y = rnd() * 512;
+    const r = 14 + rnd() * 32;
+    const gr = g.createRadialGradient(x, y, 2, x, y, r);
+    gr.addColorStop(0, "rgba(32, 30, 28, 0.28)");
+    gr.addColorStop(1, "rgba(32, 30, 28, 0)");
+    g.fillStyle = gr;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  // Expansion joint grid lines
+  g.strokeStyle = "rgba(38, 35, 32, 0.45)";
+  g.lineWidth = 2;
+  for (let i = 0; i <= 512; i += 64) {
+    g.beginPath();
+    g.moveTo(i, 0);
+    g.lineTo(i, 512);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(0, i);
+    g.lineTo(512, i);
+    g.stroke();
+  }
+
+  // Painted yellow-ochre safety striping along slab edge
+  g.fillStyle = "rgba(214, 166, 62, 0.62)";
+  g.fillRect(0, 10, 512, 8);
+  g.fillRect(0, 494, 512, 8);
+  g.fillStyle = "rgba(232, 224, 206, 0.36)";
+  for (let x = 16; x < 512; x += 64) {
+    g.fillRect(x, 250, 32, 6);
+  }
+
   const t = canvasTex(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3, 3);
   return t;
 }
 
-function makeThrusterFlameTexture() {
-  const c = document.createElement("canvas");
-  c.width = 128;
-  c.height = 256;
-  const g = c.getContext("2d");
-  const grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, "rgba(255,255,242,1.0)");
-  grad.addColorStop(0.22, "rgba(255,220,130,0.92)");
-  grad.addColorStop(0.58, "rgba(255,136,42,0.56)");
-  grad.addColorStop(0.86, "rgba(220,76,18,0.16)");
-  grad.addColorStop(1.0, "rgba(180,48,10,0.0)");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 128, 256);
-  return canvasTex(c);
-}
-
 const softGlowTex = makeSoftGlowTexture();
-const puffTextures = [makeCloudPuffTexture(11), makeCloudPuffTexture(29), makeCloudPuffTexture(53)];
-const waterfallTex = makeWaterfallTexture();
-const thrusterFlameTex = makeThrusterFlameTexture();
+const mistPuffTex = makeMistPuffTexture(303);
+const emberSparkTex = makeEmberSparkTexture();
+const puffTextures = [
+  makeCloudPuffTexture(11),
+  makeCloudPuffTexture(29),
+  makeCloudPuffTexture(53),
+  makeCloudPuffTexture(89),
+];
+const concreteDeckTex = makeWeatheredConcreteTexture();
 
 // ---------- GLB Material Sanitizer ----------
 // Blender's glTF exporter can set emissiveIntensity=1 on non-emissive metals.
@@ -450,7 +575,7 @@ skyDome.renderOrder = -10;
 skyDome.frustumCulled = false;
 scene.add(skyDome);
 
-// ---------- Sparkling Animated Sunset Ocean Water (Y = -22) ----------
+// ---------- Photorealistic Golden-Hour Reflective Harbor Ocean Water (Y = -22) ----------
 const WATER_Y = -22.0;
 const waterUniforms = {
   uTime: { value: 0 },
@@ -459,6 +584,8 @@ const waterUniforms = {
   uDeep: { value: new THREE.Color(SUNSET.waterDeep) },
   uShallow: { value: new THREE.Color(SUNSET.waterShallow) },
   uReflect: { value: new THREE.Color(SUNSET.waterReflect) },
+  uHorizon: { value: new THREE.Color(SUNSET.waterHorizon) },
+  uSky: { value: new THREE.Color(SUNSET.waterSky) },
   uFogColor: { value: new THREE.Color(SUNSET.fogColor) },
 };
 
@@ -475,45 +602,89 @@ const waterMat = new THREE.ShaderMaterial({
   `,
   fragmentShader: `
     uniform float uTime;
-    uniform vec3 uSunDir, uSunColor, uDeep, uShallow, uReflect, uFogColor;
+    uniform vec3 uSunDir, uSunColor, uDeep, uShallow, uReflect, uHorizon, uSky, uFogColor;
     varying vec3 vWorld;
 
-    float wave(vec2 p, vec2 dir, float freq, float speed) {
-      return sin(dot(p, dir) * freq + uTime * speed);
+    float hash21(vec2 p) {
+      p = fract(p * vec2(127.1, 311.7));
+      p += dot(p, p + 34.23);
+      return fract(p.x * p.y);
+    }
+
+    float vnoise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+        u.y
+      );
+    }
+
+    float waveHeight(vec2 p, float detailFade) {
+      float w = 0.0;
+      w += sin(dot(p, vec2(0.84, 0.54)) * 0.21 + uTime * 1.15) * 0.34;
+      w += sin(dot(p, vec2(-0.52, 0.85)) * 0.33 + uTime * 1.48) * 0.26;
+      w += sin(dot(p, vec2(0.94, -0.34)) * 0.58 - uTime * 1.95) * 0.16 * detailFade;
+      w += sin(dot(p, vec2(-0.72, -0.69)) * 0.96 + uTime * 2.45) * 0.11 * detailFade;
+      w += sin(dot(p, vec2(0.32, 0.95)) * 1.65 - uTime * 3.1) * 0.065 * detailFade;
+      // Layered capillary noise ripples for crisp sparkling micro-facets
+      float r1 = vnoise(p * 0.42 + vec2(uTime * 0.32, -uTime * 0.24));
+      float r2 = vnoise(p * 1.05 - vec2(uTime * 0.55, uTime * 0.38)) * detailFade;
+      w += (r1 * 0.22 + r2 * 0.14);
+      return w;
     }
 
     void main() {
       vec2 p = vWorld.xz;
       float dist = length(vWorld.xz - cameraPosition.xz);
-      float detailFade = 1.0 - smoothstep(70.0, 320.0, dist);
+      float detailFade = 1.0 - smoothstep(65.0, 320.0, dist);
 
-      // Multi-directional harbor swell & golden ripples
-      float h1 = wave(p, vec2(0.82, 0.57), 0.24, 1.35);
-      float h2 = wave(p, vec2(-0.46, 0.88), 0.37, 1.75);
-      float h3 = wave(p, vec2(0.95, -0.31), 0.72, 2.2) * detailFade;
-      float h4 = wave(p, vec2(-0.74, -0.67), 1.18, 2.8) * detailFade;
+      // Finite-difference analytical wave normal for crisp reflections & glitter
+      float eps = mix(0.28, 0.9, clamp(dist / 260.0, 0.0, 1.0));
+      float hC = waveHeight(p, detailFade);
+      float hX = waveHeight(p + vec2(eps, 0.0), detailFade);
+      float hZ = waveHeight(p + vec2(0.0, eps), detailFade);
 
-      vec3 n = normalize(vec3(
-        (h1 * 0.055 + h3 * 0.045 - h4 * 0.03),
-        1.0,
-        (h2 * 0.055 - h3 * 0.03 + h4 * 0.04)
-      ));
+      vec3 n = normalize(vec3((hC - hX) * 0.55, 1.0, (hC - hZ) * 0.55));
+      // Sharper micro-ripple normal for sparkling molten-gold sun glitter
+      float m1 = vnoise(p * 1.85 + vec2(uTime * 0.72, -uTime * 0.52)) - 0.5;
+      float m2 = vnoise(p * 3.4 - vec2(uTime * 1.05, uTime * 0.85)) - 0.5;
+      vec3 nGlitter = normalize(n + vec3(m1 * 0.14 + m2 * 0.09, 0.0, m2 * 0.14 - m1 * 0.09) * (0.35 + 0.65 * detailFade));
 
       vec3 V = normalize(cameraPosition - vWorld);
       vec3 L = normalize(uSunDir);
       vec3 H = normalize(L + V);
+      vec3 R = reflect(-V, n);
 
-      float fresnel = pow(1.0 - max(dot(n, V), 0.0), 3.4);
-      vec3 baseCol = mix(uDeep, uShallow, clamp(0.35 + 0.35 * (h1 * 0.5 + 0.5), 0.0, 1.0));
-      vec3 col = mix(baseCol, uReflect, clamp(fresnel * 0.82 + 0.14, 0.0, 0.92));
+      // Deep harbor navy-teal water body with subtle wave-crest teal scatter
+      float crest = smoothstep(-0.35, 0.65, hC);
+      vec3 waterBody = mix(uDeep, uShallow, clamp(0.22 + 0.55 * crest, 0.0, 1.0));
 
-      // Shimmering golden sunset specular trail
-      float specBroad = pow(max(dot(n, H), 0.0), 28.0) * 0.55;
-      float specTight = pow(max(dot(n, H), 0.0), 190.0) * 1.95;
-      col += uSunColor * (specBroad + specTight);
+      // Sharp Schlick Fresnel reflection of the golden-peach sunset sky & warm horizon clouds
+      float ndv = max(dot(n, V), 0.0);
+      float fresnel = 0.04 + 0.96 * pow(1.0 - ndv, 4.2);
 
-      // Distance atmospheric haze blend
-      col = mix(col, uFogColor, smoothstep(105.0, 440.0, dist));
+      float reflElev = clamp(R.y, 0.0, 1.0);
+      vec3 skyRefl = mix(uHorizon, uReflect, smoothstep(0.0, 0.18, reflElev));
+      skyRefl = mix(skyRefl, uSky, smoothstep(0.14, 0.65, reflElev));
+      float sunReflGlow = pow(max(dot(R, L), 0.0), 6.0);
+      skyRefl += uSunColor * sunReflGlow * 0.42;
+
+      vec3 col = mix(waterBody, skyRefl, clamp(fresnel * 0.9, 0.04, 0.92));
+
+      // Multi-lobe sparkling molten-gold sun glitter path across the harbor waves
+      float ndh = max(dot(n, H), 0.0);
+      float ndhFine = max(dot(nGlitter, H), 0.0);
+      float specWarm = pow(ndh, 24.0) * 0.48;
+      float specCore = pow(ndhFine, 140.0) * 1.45;
+      float specSparkle = pow(ndhFine, 520.0) * 4.2;
+      col += mix(uReflect, uSunColor, 0.65) * specWarm;
+      col += uSunColor * (specCore + specSparkle);
+
+      // Subtle atmospheric golden-hour horizon mist blend
+      col = mix(col, uFogColor, smoothstep(115.0, 445.0, dist));
       gl_FragColor = vec4(col, 1.0);
     }
   `,
@@ -526,7 +697,7 @@ oceanMesh.receiveShadow = true;
 oceanMesh.frustumCulled = false;
 scene.add(oceanMesh);
 
-// ---------- Soft Volumetric Golden-Hour Clouds ----------
+// ---------- Volumetric Golden-Hour Cumulus Cloud Deck ----------
 const puffMats = puffTextures.map(
   (t) =>
     new THREE.SpriteMaterial({
@@ -541,13 +712,15 @@ const puffMats = puffTextures.map(
 const puffGroup = new THREE.Group();
 {
   const rnd = seededRand(4242);
-  for (let i = 0; i < 42; i++) {
-    const a = (i / 42) * Math.PI * 2 + (rnd() - 0.5) * 0.18;
-    const rad = 140 + rnd() * 220;
-    const y = 26 + rnd() * 58;
-    const w = 44 + rnd() * 68;
+  // Lower horizon golden-peach cloud banks + upper sunlit cumulus deck
+  for (let i = 0; i < 54; i++) {
+    const a = (i / 54) * Math.PI * 2 + (rnd() - 0.5) * 0.16;
+    const isHorizonBank = i % 3 === 0;
+    const rad = isHorizonBank ? 185 + rnd() * 190 : 145 + rnd() * 210;
+    const y = isHorizonBank ? 14 + rnd() * 22 : 34 + rnd() * 58;
+    const w = isHorizonBank ? 68 + rnd() * 88 : 48 + rnd() * 72;
     const sp = new THREE.Sprite(puffMats[i % puffMats.length]);
-    sp.scale.set(w, w * 0.46, 1);
+    sp.scale.set(w, w * (isHorizonBank ? 0.42 : 0.48), 1);
     sp.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
     puffGroup.add(sp);
   }
@@ -575,14 +748,20 @@ const lighthouseBeaconMat = new THREE.SpriteMaterial({
 const cargoShips = [];
 
 {
-  const concreteMat = new THREE.MeshStandardMaterial({ color: 0x625d58, roughness: 0.92, metalness: 0.04 });
-  const concreteCapMat = new THREE.MeshStandardMaterial({ color: 0x7a736b, roughness: 0.88, metalness: 0.05 });
-  const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x353b42, roughness: 0.56, metalness: 0.72 });
-  const craneSteelMat = new THREE.MeshStandardMaterial({ color: 0x5c574f, roughness: 0.62, metalness: 0.62 });
-  const craneAccentMat = new THREE.MeshStandardMaterial({ color: 0xb68b4c, roughness: 0.52, metalness: 0.58 });
-  const seawallDarkMat = new THREE.MeshStandardMaterial({ color: 0x3f4346, roughness: 0.95, metalness: 0.05 });
-  const bridgeSteelMat = new THREE.MeshStandardMaterial({ color: 0x7b6b5d, roughness: 0.68, metalness: 0.45 });
-  const skylineMat = new THREE.MeshStandardMaterial({ color: 0x484d58, roughness: 0.85, metalness: 0.18 });
+  const concreteMat = new THREE.MeshStandardMaterial({
+    map: concreteDeckTex,
+    color: 0xb6afa6,
+    roughness: 0.9,
+    metalness: 0.05,
+  });
+  const concreteCapMat = new THREE.MeshStandardMaterial({ color: 0x766f66, roughness: 0.86, metalness: 0.06 });
+  const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x2e343c, roughness: 0.54, metalness: 0.74 });
+  const pilingSteelMat = new THREE.MeshStandardMaterial({ color: 0x222830, roughness: 0.65, metalness: 0.68 });
+  const craneSteelMat = new THREE.MeshStandardMaterial({ color: 0x57524b, roughness: 0.6, metalness: 0.64 });
+  const craneAccentMat = new THREE.MeshStandardMaterial({ color: 0xb88c4b, roughness: 0.5, metalness: 0.58 });
+  const seawallDarkMat = new THREE.MeshStandardMaterial({ color: 0x383c40, roughness: 0.95, metalness: 0.05 });
+  const bridgeSteelMat = new THREE.MeshStandardMaterial({ color: 0x756658, roughness: 0.66, metalness: 0.48 });
+  const skylineMat = new THREE.MeshStandardMaterial({ color: 0x3b424d, roughness: 0.88, metalness: 0.16 });
   const whiteMat = new THREE.MeshStandardMaterial({ color: 0xebe6dd, roughness: 0.78, metalness: 0.04 });
   const redMat = new THREE.MeshStandardMaterial({ color: 0xb8382c, roughness: 0.72, metalness: 0.12 });
   const containerColors = [0x9e342b, 0x2c5678, 0xc26c2d, 0x2f5e4e, 0x7c4632, 0x3c4b5c];
@@ -591,20 +770,43 @@ const cargoShips = [];
   );
 
   const PIER_Y = WATER_Y + 0.5; // -21.5
+  const pilingGeo = new THREE.CylinderGeometry(0.32, 0.36, 4.2, 8);
+  const bollardGeo = new THREE.CylinderGeometry(0.18, 0.22, 0.55, 8);
 
   function addPier(x, z, w, d, rotY = 0) {
     const pg = new THREE.Group();
     pg.position.set(x, PIER_Y, z);
     pg.rotation.y = rotY;
-    const base = new THREE.Mesh(new THREE.BoxGeometry(w, 2.2, d), seawallDarkMat);
-    base.position.y = -0.7;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w, 1.8, d), seawallDarkMat);
+    base.position.y = -0.55;
     base.receiveShadow = true;
     const deck = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.5, d + 0.4), concreteMat);
     deck.position.y = 0.55;
     deck.receiveShadow = true;
-    const curb = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.22, d + 0.6), concreteCapMat);
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(w + 0.65, 0.22, d + 0.65), concreteCapMat);
     curb.position.y = 0.82;
     pg.add(base, deck, curb);
+
+    // Dark-steel structural pilings & dockside mooring bollards along perimeter
+    const stepX = Math.max(6.5, w / Math.max(2, Math.floor(w / 7.5)));
+    const stepZ = Math.max(6.5, d / Math.max(2, Math.floor(d / 7.5)));
+    for (const sz of [-d * 0.48, d * 0.48]) {
+      for (let px = -w * 0.46; px <= w * 0.47; px += stepX) {
+        const pile = new THREE.Mesh(pilingGeo, pilingSteelMat);
+        pile.position.set(px, -1.65, sz);
+        pg.add(pile);
+        const bol = new THREE.Mesh(bollardGeo, darkSteelMat);
+        bol.position.set(px, 1.12, sz * 0.96);
+        pg.add(bol);
+      }
+    }
+    for (const sx of [-w * 0.48, w * 0.48]) {
+      for (let pz = -d * 0.38; pz <= d * 0.39; pz += stepZ) {
+        const pile = new THREE.Mesh(pilingGeo, pilingSteelMat);
+        pile.position.set(sx, -1.65, pz);
+        pg.add(pile);
+      }
+    }
     shipyardGroup.add(pg);
   }
 
@@ -717,6 +919,15 @@ const cargoShips = [];
     const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 11.0, 6), darkSteelMat);
     cable.position.set(0, 20.5, 16.6);
     cr.add(cable);
+    // Warm harbor floodlight halos on crane machinery house and jib tip
+    const cabLight = new THREE.Sprite(harborLampGlowMat);
+    cabLight.position.set(0, 13.6, 1.5);
+    cabLight.scale.set(4.2, 4.2, 1);
+    cr.add(cabLight);
+    const boomLight = new THREE.Sprite(harborLampGlowMat);
+    boomLight.position.set(0, 26.2, 16.8);
+    boomLight.scale.set(3.4, 3.4, 1);
+    cr.add(boomLight);
     shipyardGroup.add(cr);
   }
 
@@ -727,19 +938,20 @@ const cargoShips = [];
   addGantryCrane(-80, -34, 1.15, 1.1);
   addGantryCrane(56, 46, 2.4, 1.05);
 
-  // Harbor lamp posts with warm golden glow sprites
-  const lampPostGeo = new THREE.CylinderGeometry(0.08, 0.12, 4.6, 6);
+  // Harbor floodlight towers & lamp posts with warm golden glow halos
+  const lampPostGeo = new THREE.CylinderGeometry(0.08, 0.13, 5.2, 6);
   const lampSpots = [
-    [-20, -52], [-34, -62], [24, -38], [46, -44],
-    [76, -64], [76, -92], [36, -80], [66, -80],
+    [-20, -52], [-34, -62], [-18, -64], [24, -38], [46, -44],
+    [76, -64], [76, -92], [36, -80], [66, -80], [52, -74],
+    [16, -92], [86, -48],
   ];
   for (const [lx, lz] of lampSpots) {
     const post = new THREE.Mesh(lampPostGeo, darkSteelMat);
-    post.position.set(lx, PIER_Y + 3.2, lz);
+    post.position.set(lx, PIER_Y + 3.4, lz);
     shipyardGroup.add(post);
     const glow = new THREE.Sprite(harborLampGlowMat);
-    glow.position.set(lx, PIER_Y + 5.6, lz);
-    glow.scale.set(3.8, 3.8, 1);
+    glow.position.set(lx, PIER_Y + 6.1, lz);
+    glow.scale.set(4.8, 4.8, 1);
     shipyardGroup.add(glow);
   }
 
@@ -812,56 +1024,125 @@ const cargoShips = [];
     const br = new THREE.Group();
     br.position.set(175, WATER_Y, -165);
     br.rotation.y = -0.62;
-    const deckLen = 260;
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(deckLen, 2.2, 8.0), bridgeSteelMat);
-    deck.position.y = 18;
+    const deckLen = 280;
+    const deckY = 18;
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(deckLen, 2.2, 8.4), bridgeSteelMat);
+    deck.position.y = deckY;
     br.add(deck);
+
+    // Twin Art-Deco suspension towers with cross-bracing
     for (const tx of [-58, 58]) {
       for (const tz of [-4.2, 4.2]) {
-        const col = new THREE.Mesh(new THREE.BoxGeometry(3.2, 54, 3.2), bridgeSteelMat);
-        col.position.set(tx, 27, tz);
+        const col = new THREE.Mesh(new THREE.BoxGeometry(3.0, 56, 3.0), bridgeSteelMat);
+        col.position.set(tx, 28, tz);
         br.add(col);
       }
-      for (const cy of [18, 36, 51]) {
-        const cross = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 10.6), bridgeSteelMat);
+      for (const cy of [18, 30, 42, 53]) {
+        const cross = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.1, 10.6), bridgeSteelMat);
         cross.position.set(tx, cy, 0);
         br.add(cross);
       }
     }
-    // Catenary cable curves
-    const pts = [];
-    for (let i = 0; i <= 24; i++) {
-      const u = i / 24;
-      const x = -58 + u * 116;
+
+    // Main center-span catenary cables + side-span backstay cables + vertical suspender cables
+    const mainPts = [];
+    const mainSpanY = (x) => {
+      const u = (x + 58) / 116;
       const sag = Math.pow(u * 2 - 1, 2);
-      pts.push(new THREE.Vector3(x, 21 + sag * 31, 0));
+      return 21 + sag * 33;
+    };
+    for (let i = 0; i <= 28; i++) {
+      const x = -58 + (i / 28) * 116;
+      mainPts.push(new THREE.Vector3(x, mainSpanY(x), 0));
     }
-    const curve = new THREE.CatmullRomCurve3(pts);
-    const cableGeo = new THREE.TubeGeometry(curve, 24, 0.45, 6, false);
+    const leftBackPts = [];
+    const rightBackPts = [];
+    for (let i = 0; i <= 14; i++) {
+      const u = i / 14;
+      const lx = -132 + u * 74;
+      const ly = deckY + Math.pow(u, 1.85) * 36;
+      leftBackPts.push(new THREE.Vector3(lx, ly, 0));
+      const rx = 58 + u * 74;
+      const ry = deckY + Math.pow(1 - u, 1.85) * 36;
+      rightBackPts.push(new THREE.Vector3(rx, ry, 0));
+    }
+
+    const mainCableGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(mainPts), 32, 0.5, 6, false);
+    const leftBackGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(leftBackPts), 16, 0.46, 6, false);
+    const rightBackGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rightBackPts), 16, 0.46, 6, false);
     for (const tz of [-4.0, 4.0]) {
-      const cMesh = new THREE.Mesh(cableGeo, bridgeSteelMat);
-      cMesh.position.z = tz;
-      br.add(cMesh);
+      const mMesh = new THREE.Mesh(mainCableGeo, bridgeSteelMat);
+      mMesh.position.z = tz;
+      const lMesh = new THREE.Mesh(leftBackGeo, bridgeSteelMat);
+      lMesh.position.z = tz;
+      const rMesh = new THREE.Mesh(rightBackGeo, bridgeSteelMat);
+      rMesh.position.z = tz;
+      br.add(mMesh, lMesh, rMesh);
     }
+
+    // Vertical suspender cables connecting catenary cables down to bridge deck
+    const suspPositions = [];
+    for (let x = -52; x <= 52; x += 6.5) {
+      suspPositions.push({ x, topY: mainSpanY(x) });
+    }
+    for (let i = 1; i <= 9; i++) {
+      const u = i / 10;
+      const ly = deckY + Math.pow(u, 1.85) * 36;
+      suspPositions.push({ x: -132 + u * 74, topY: ly });
+      suspPositions.push({ x: 58 + (1 - u) * 74, topY: ly });
+    }
+    const suspGeo = new THREE.CylinderGeometry(0.11, 0.11, 1, 5);
+    const suspInst = new THREE.InstancedMesh(suspGeo, bridgeSteelMat, suspPositions.length * 2);
+    const sDummy = new THREE.Object3D();
+    let sIdx = 0;
+    for (const sp of suspPositions) {
+      const h = Math.max(0.5, sp.topY - deckY);
+      for (const tz of [-4.0, 4.0]) {
+        sDummy.position.set(sp.x, deckY + h * 0.5, tz);
+        sDummy.scale.set(1, h, 1);
+        sDummy.updateMatrix();
+        suspInst.setMatrixAt(sIdx++, sDummy.matrix);
+      }
+    }
+    suspInst.instanceMatrix.needsUpdate = true;
+    br.add(suspInst);
     shipyardGroup.add(br);
   }
 
-  // Distant Coastal City Skyline Silhouette along the far horizon
+  // Detailed Dark-Haze Coastal City Skyline Silhouette along the far horizon (towers + setback crowns + spires)
   {
     const skyRnd = seededRand(5150);
     const bGeo = new THREE.BoxGeometry(1, 1, 1);
-    const bCount = 72;
-    const cityInst = new THREE.InstancedMesh(bGeo, skylineMat, bCount);
+    const towerCount = 86;
+    const parts = [];
+    for (let i = 0; i < towerCount; i++) {
+      const ang = -1.35 + (i / towerCount) * 2.7;
+      const rad = 250 + skyRnd() * 72;
+      const w = 5.5 + skyRnd() * 13.5;
+      const d = 5.5 + skyRnd() * 13.5;
+      const h = 11 + Math.pow(skyRnd(), 1.65) * 48;
+      const cx = Math.sin(ang) * rad;
+      const cz = -Math.cos(ang) * rad;
+      const ry = skyRnd() * Math.PI;
+      parts.push({ x: cx, y: WATER_Y + h * 0.5 - 1, z: cz, sx: w, sy: h, sz: d, ry });
+      // Setback upper tier on taller towers
+      if (h > 28) {
+        const ch = 4 + skyRnd() * 10;
+        parts.push({ x: cx, y: WATER_Y + h + ch * 0.5 - 1.2, z: cz, sx: w * 0.62, sy: ch, sz: d * 0.62, ry });
+        // Rooftop communications spire
+        if (skyRnd() > 0.45) {
+          const sh = 5 + skyRnd() * 11;
+          parts.push({ x: cx, y: WATER_Y + h + ch + sh * 0.5 - 1.2, z: cz, sx: 0.55, sy: sh, sz: 0.55, ry });
+        }
+      }
+    }
+    const cityInst = new THREE.InstancedMesh(bGeo, skylineMat, parts.length);
     const dummy = new THREE.Object3D();
-    for (let i = 0; i < bCount; i++) {
-      const ang = -1.25 + (i / bCount) * 2.5; // sweeping northern/eastern/western coast
-      const rad = 255 + skyRnd() * 65;
-      const w = 6 + skyRnd() * 14;
-      const d = 6 + skyRnd() * 14;
-      const h = 10 + Math.pow(skyRnd(), 1.8) * 44;
-      dummy.position.set(Math.sin(ang) * rad, WATER_Y + h * 0.5 - 1, -Math.cos(ang) * rad);
-      dummy.scale.set(w, h, d);
-      dummy.rotation.y = skyRnd() * Math.PI;
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.scale.set(p.sx, p.sy, p.sz);
+      dummy.rotation.y = p.ry;
       dummy.updateMatrix();
       cityInst.setMatrixAt(i, dummy.matrix);
     }
@@ -1063,54 +1344,238 @@ gltfLoader.load(
   }
 );
 
-// ---------- Island Effects: Thrusters, Waterfalls, Mist ----------
+// ---------- Island Effects: Volumetric GLSL Jet Thrusters, Curved Parabolic Waterfalls & Mist ----------
 const THRUSTER_NOZZLES = [
   new THREE.Vector3(-1.6, -2.9, 0.9),
   new THREE.Vector3(1.6, -2.9, 0.9),
   new THREE.Vector3(0.0, -3.2, -1.3),
 ];
 
-const thrusterOuterGeo = new THREE.ConeGeometry(0.56, 3.1, 14, 1, true);
-thrusterOuterGeo.rotateX(Math.PI);
-thrusterOuterGeo.translate(0, -1.55, 0);
+function makeParabolicPlumeGeometry(topR, bulgeR, tipR, length, radialSegs = 28, heightSegs = 24) {
+  const positions = [];
+  const uvs = [];
+  const indices = [];
 
-const thrusterInnerGeo = new THREE.ConeGeometry(0.28, 2.0, 12, 1, true);
-thrusterInnerGeo.rotateX(Math.PI);
-thrusterInnerGeo.translate(0, -1.0, 0);
+  for (let iy = 0; iy <= heightSegs; iy++) {
+    const v = iy / heightSegs; // 0 at nozzle mouth, 1 at tail tip
+    const y = 0.08 - v * length;
+    // Slight supersonic expansion right outside the nozzle lip, then smooth parabolic taper
+    const swell = Math.sin(Math.min(1, v / 0.26) * Math.PI * 0.5);
+    const taper = Math.pow(1 - v, 0.76);
+    const r = tipR + (topR * (1 - swell) + bulgeR * swell - tipR) * taper;
 
-const thrusterOuterMat = new THREE.MeshBasicMaterial({
-  map: thrusterFlameTex,
-  color: 0xffa642,
+    for (let ix = 0; ix <= radialSegs; ix++) {
+      const u = ix / radialSegs;
+      const theta = u * Math.PI * 2;
+      positions.push(Math.cos(theta) * r, y, Math.sin(theta) * r);
+      uvs.push(u, v);
+    }
+  }
+
+  const row = radialSegs + 1;
+  for (let iy = 0; iy < heightSegs; iy++) {
+    for (let ix = 0; ix < radialSegs; ix++) {
+      const a = iy * row + ix;
+      const b = a + 1;
+      const c = a + row;
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const thrusterOuterGeo = makeParabolicPlumeGeometry(0.46, 0.66, 0.08, 3.85, 28, 24);
+const thrusterInnerGeo = makeParabolicPlumeGeometry(0.26, 0.34, 0.03, 2.45, 24, 20);
+
+const thrusterUniforms = {
+  uTime: { value: 0 },
+};
+
+const THRUSTER_NOISE_GLSL = `
+  float hash21(vec2 p) {
+    p = fract(p * vec2(127.1, 311.7));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+  }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+      mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+      u.y
+    );
+  }
+  float fbm(vec2 p) {
+    float s = 0.0;
+    float a = 0.52;
+    for (int i = 0; i < 4; i++) {
+      s += a * vnoise(p);
+      p = p * 2.04 + vec2(13.7, 9.2);
+      a *= 0.5;
+    }
+    return s;
+  }
+`;
+
+// Volumetric outer turbulent jet-flame envelope (zero hard cone edges via Fresnel + FBM dissolution)
+const thrusterOuterMat = new THREE.ShaderMaterial({
+  uniforms: thrusterUniforms,
   transparent: true,
-  opacity: 0.85,
   blending: THREE.AdditiveBlending,
   depthWrite: false,
   side: THREE.DoubleSide,
   toneMapped: false,
+  vertexShader: `
+    uniform float uTime;
+    varying vec2 vUv;
+    varying vec3 vWorldNormal;
+    varying vec3 vViewDir;
+    varying float vSeed;
+    void main() {
+      vUv = uv;
+      vec3 originW = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+      vSeed = fract(sin(dot(originW.xz, vec2(12.9898, 78.233))) * 43758.5453);
+      vec3 pos = position;
+      // Subtle high-velocity exhaust turbulence & tail flicker
+      float sway = pow(uv.y, 1.6) * 0.095;
+      float phase = uTime * 15.0 + vSeed * 31.4;
+      pos.x += sin(phase - uv.y * 8.0) * sway;
+      pos.z += cos(phase * 1.13 - uv.y * 7.5) * sway;
+      float breath = 1.0 + sin(uTime * 22.0 + vSeed * 19.0 - uv.y * 6.0) * 0.055 * uv.y;
+      pos.xz *= breath;
+      vec4 wp = modelMatrix * vec4(pos, 1.0);
+      vWorldNormal = normalize(mat3(modelMatrix) * normal);
+      vViewDir = normalize(cameraPosition - wp.xyz);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    varying vec2 vUv;
+    varying vec3 vWorldNormal;
+    varying vec3 vViewDir;
+    varying float vSeed;
+    ${THRUSTER_NOISE_GLSL}
+    void main() {
+      float ang = vUv.x * 6.2831853;
+      vec2 ring = vec2(cos(ang), sin(ang));
+      float scroll = uTime * 8.4 + vSeed * 25.0;
+      float n1 = fbm(vec2(ring.x * 1.45 + vSeed * 7.0, vUv.y * 3.6 - scroll));
+      float n2 = fbm(vec2(ring.y * 2.2 - vSeed * 5.0, vUv.y * 6.2 - scroll * 1.38));
+      float turb = n1 * 0.62 + n2 * 0.38;
+
+      // Soft radial Fresnel falloff eliminates any hard silhouette edges
+      float ndv = abs(dot(normalize(vWorldNormal), normalize(vViewDir)));
+      float radialSoft = pow(smoothstep(0.05, 0.86, ndv), 1.45);
+
+      float mouthIn = smoothstep(0.0, 0.07, vUv.y);
+      float tailFade = 1.0 - smoothstep(0.28, 0.96, vUv.y + (turb - 0.5) * 0.36);
+
+      // Temperature gradient: white-gold nozzle -> molten amber-orange -> crimson-orange plasma tail
+      vec3 colHot = vec3(1.0, 0.976, 0.886);    // #fff9e2
+      vec3 colMid = vec3(1.0, 0.541, 0.094);    // #ff8a18
+      vec3 colTail = vec3(0.76, 0.18, 0.04);    // smoky crimson-orange
+
+      float tempT = clamp(vUv.y * 1.12 - (turb - 0.5) * 0.22, 0.0, 1.0);
+      vec3 col = mix(colHot, colMid, smoothstep(0.04, 0.42, tempT));
+      col = mix(col, colTail, smoothstep(0.42, 0.92, tempT));
+
+      // Extra glowing plasma ribbons inside the flame envelope
+      float streak = smoothstep(0.38, 0.82, turb);
+      col *= 0.85 + streak * 0.65;
+
+      float alpha = radialSoft * mouthIn * tailFade * (0.58 + 0.42 * turb) * 0.92;
+      if (alpha < 0.004) discard;
+      gl_FragColor = vec4(col * alpha, alpha);
+    }
+  `,
 });
 
-const thrusterInnerMat = new THREE.MeshBasicMaterial({
-  map: thrusterFlameTex,
-  color: 0xfff3c8,
+// Inner high-velocity supersonic Mach-diamond core shader
+const thrusterInnerMat = new THREE.ShaderMaterial({
+  uniforms: thrusterUniforms,
   transparent: true,
-  opacity: 0.95,
   blending: THREE.AdditiveBlending,
   depthWrite: false,
   side: THREE.DoubleSide,
   toneMapped: false,
+  vertexShader: `
+    varying vec2 vUv;
+    varying vec3 vWorldNormal;
+    varying vec3 vViewDir;
+    varying float vSeed;
+    void main() {
+      vUv = uv;
+      vec3 originW = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+      vSeed = fract(sin(dot(originW.xz, vec2(12.9898, 78.233))) * 43758.5453);
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldNormal = normalize(mat3(modelMatrix) * normal);
+      vViewDir = normalize(cameraPosition - wp.xyz);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    varying vec2 vUv;
+    varying vec3 vWorldNormal;
+    varying vec3 vViewDir;
+    varying float vSeed;
+    ${THRUSTER_NOISE_GLSL}
+    void main() {
+      float ndv = abs(dot(normalize(vWorldNormal), normalize(vViewDir)));
+      float radialSoft = pow(smoothstep(0.08, 0.9, ndv), 1.55);
+
+      // Standing supersonic Mach shock-diamond nodes pulsing near the nozzle
+      float pulse = sin(uTime * 28.0 + vSeed * 19.0) * 0.12;
+      float diamonds = pow(max(0.0, cos(vUv.y * 23.0 - 0.6 + pulse)), 4.0) * (1.0 - vUv.y * 0.72);
+      float n = vnoise(vec2(vUv.x * 5.0, vUv.y * 7.0 - uTime * 13.0 + vSeed * 15.0));
+
+      float mouthIn = smoothstep(0.0, 0.05, vUv.y);
+      float tailFade = pow(1.0 - smoothstep(0.18, 0.96, vUv.y), 1.35);
+
+      vec3 coreWhite = vec3(1.0, 0.985, 0.91);
+      vec3 coreGold = vec3(1.0, 0.76, 0.28);
+      vec3 col = mix(coreWhite, coreGold, smoothstep(0.12, 0.72, vUv.y));
+      col += coreWhite * diamonds * 0.85;
+
+      float alpha = radialSoft * mouthIn * tailFade * (0.78 + 0.35 * diamonds + 0.14 * n);
+      if (alpha < 0.004) discard;
+      gl_FragColor = vec4(col * alpha, alpha);
+    }
+  `,
 });
 
 const thrusterGlowMat = new THREE.SpriteMaterial({
   map: softGlowTex,
-  color: 0xffb452,
+  color: 0xffa438,
   transparent: true,
-  opacity: 0.82,
+  opacity: 0.78,
   depthWrite: false,
   blending: THREE.AdditiveBlending,
+  toneMapped: false,
+});
+
+const thrusterEmberMat = new THREE.SpriteMaterial({
+  map: emberSparkTex,
+  color: 0xffb854,
+  transparent: true,
+  opacity: 0.72,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  toneMapped: false,
 });
 
 const mistMat = new THREE.SpriteMaterial({
-  map: softGlowTex,
+  map: mistPuffTex,
   color: SUNSET.mistColor,
   transparent: true,
   opacity: SUNSET.mistOpacity,
@@ -1118,31 +1583,129 @@ const mistMat = new THREE.SpriteMaterial({
   fog: true,
 });
 
-const waterfallMat = new THREE.MeshBasicMaterial({
-  map: waterfallTex,
-  color: SUNSET.waterfallColor,
-  transparent: true,
-  vertexColors: true,
-  depthWrite: false,
-  side: THREE.DoubleSide,
-  fog: true,
-});
+// Curved parabolic cascading waterfall geometry arcing outward from rock spillway lip (-2.55, -0.35, 2.35)
+function makeCurvedWaterfallGeometry(topW, botW, arcOut, dropH, archCurve = 0.16, segsX = 16, segsY = 44) {
+  const positions = [];
+  const uvs = [];
+  const indices = [];
 
-const waterfallGeo = (() => {
-  const g = new THREE.PlaneGeometry(0.68, 20.5, 1, 14);
-  const p = g.attributes.position;
-  const c = new Float32Array(p.count * 4);
-  for (let i = 0; i < p.count; i++) {
-    const f = (10.25 - p.getY(i)) / 20.5; // 0 at top, 1 at bottom
-    c[i * 4] = c[i * 4 + 1] = c[i * 4 + 2] = 1;
-    c[i * 4 + 3] = 0.88 * (1 - Math.pow(f, 1.8));
+  for (let iy = 0; iy <= segsY; iy++) {
+    const v = iy / segsY; // 0 at rock spillway lip, 1 at harbor mist below
+    const outZ = arcOut * Math.pow(v, 0.56);
+    const y = -dropH * Math.pow(v, 1.36);
+    const w = topW + (botW - topW) * Math.pow(v, 0.82);
+
+    for (let ix = 0; ix <= segsX; ix++) {
+      const u = ix / segsX;
+      const x = (u - 0.5) * w;
+      // Gentle convex water-sheet cross-section so it reads as volumetric from any angle
+      const bulge = Math.sin(u * Math.PI) * archCurve * (1.0 - v * 0.35);
+      positions.push(x, y, outZ + bulge);
+      uvs.push(u, v);
+    }
   }
-  g.setAttribute("color", new THREE.BufferAttribute(c, 4));
-  g.translate(0, -10.25, 0);
-  return g;
-})();
+
+  const row = segsX + 1;
+  for (let iy = 0; iy < segsY; iy++) {
+    for (let ix = 0; ix < segsX; ix++) {
+      const a = iy * row + ix;
+      const b = a + 1;
+      const c = a + row;
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const waterfallOuterGeo = makeCurvedWaterfallGeometry(0.72, 1.48, 2.05, 21.3, 0.17, 16, 44);
+const waterfallInnerGeo = makeCurvedWaterfallGeometry(0.5, 1.06, 1.62, 20.6, 0.12, 12, 36);
+
+const waterfallUniforms = {
+  uTime: { value: 0 },
+  uWaterTint: { value: new THREE.Color(SUNSET.waterfallWater) },
+  uFoamColor: { value: new THREE.Color(SUNSET.waterfallFoam) },
+  uSunColor: { value: new THREE.Color(SUNSET.sunColor) },
+  uFogColor: { value: new THREE.Color(SUNSET.fogColor) },
+  uFogNear: { value: SUNSET.fogNear },
+  uFogFar: { value: SUNSET.fogFar },
+};
+
+function makeWaterfallShaderMaterial(opacityScale = 1.0, speedScale = 1.0) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      ...waterfallUniforms,
+      uOpacityScale: { value: opacityScale },
+      uSpeedScale: { value: speedScale },
+    },
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    fog: false,
+    vertexShader: `
+      varying vec2 vUv;
+      varying float vFogDist;
+      varying float vSeed;
+      void main() {
+        vUv = uv;
+        vec3 originW = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        vSeed = fract(sin(dot(originW.xz, vec2(41.13, 91.77))) * 43758.5453);
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vFogDist = length(wp.xyz - cameraPosition);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime, uFogNear, uFogFar, uOpacityScale, uSpeedScale;
+      uniform vec3 uWaterTint, uFoamColor, uSunColor, uFogColor;
+      varying vec2 vUv;
+      varying float vFogDist;
+      varying float vSeed;
+      ${THRUSTER_NOISE_GLSL}
+      void main() {
+        float spd = uTime * uSpeedScale;
+        // Fast downward-scrolling multi-scale foam streaks and rushing water filaments
+        float streak1 = fbm(vec2(vUv.x * 11.5 + vSeed * 9.0, vUv.y * 5.0 - spd * 2.55));
+        float streak2 = fbm(vec2(vUv.x * 21.0 - vSeed * 6.0, vUv.y * 8.5 - spd * 3.85));
+        float billows = fbm(vec2(vUv.x * 4.5 + vSeed * 3.0, vUv.y * 3.2 - spd * 1.45));
+
+        float filaments = smoothstep(0.32, 0.78, streak1 * 0.58 + streak2 * 0.42);
+        // Bright turbulent whitewater foam crest right at the rock spillway lip
+        float lipCrest = exp(-vUv.y * 15.0) * (0.72 + 0.38 * billows);
+
+        // Noise-feathered organic side edges (zero straight rectangular edges)
+        float edgeJitter = (billows - 0.5) * 0.24;
+        float sideFade = smoothstep(0.0, 0.28, vUv.x + edgeJitter) * smoothstep(1.0, 0.72, vUv.x + edgeJitter);
+        float topFade = smoothstep(0.0, 0.025, vUv.y);
+        float bottomMist = 1.0 - smoothstep(0.66, 1.0, vUv.y + (billows - 0.5) * 0.14);
+
+        // Translucent sunlit golden-aqua water body + bright aerated whitewater foam
+        vec3 waterCol = mix(uWaterTint, uSunColor, 0.24 + 0.16 * billows);
+        float foamMix = clamp(filaments * 0.78 + lipCrest * 0.85 + vUv.y * 0.22, 0.0, 1.0);
+        vec3 col = mix(waterCol, uFoamColor, foamMix);
+
+        float alpha = sideFade * topFade * bottomMist * (0.34 + 0.56 * foamMix) * uOpacityScale;
+        if (alpha < 0.005) discard;
+
+        float fogFactor = smoothstep(uFogNear, uFogFar, vFogDist);
+        col = mix(col, uFogColor, fogFactor * 0.88);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+}
+
+const waterfallMat = makeWaterfallShaderMaterial(0.92, 1.0);
+const waterfallInnerMat = makeWaterfallShaderMaterial(0.58, 1.28);
 
 const animatedThrusters = [];
+const animatedWaterfalls = [];
 
 // ---------- Procedural Fallbacks for Island Base & Armored Screen Frame ----------
 function makeFallbackIslandBase(playable) {
@@ -1443,6 +2006,8 @@ function applyThemeToScene() {
   waterUniforms.uDeep.value.set(P.waterDeep);
   waterUniforms.uShallow.value.set(P.waterShallow);
   waterUniforms.uReflect.value.set(P.waterReflect);
+  waterUniforms.uHorizon.value.set(P.waterHorizon);
+  waterUniforms.uSky.value.set(P.waterSky);
   waterUniforms.uFogColor.value.set(P.fogColor);
 
   for (const m of puffMats) {
@@ -1465,7 +2030,12 @@ function applyThemeToScene() {
 
   mistMat.color.set(P.mistColor);
   mistMat.opacity = P.mistOpacity;
-  waterfallMat.color.set(P.waterfallColor);
+  waterfallUniforms.uWaterTint.value.set(P.waterfallWater);
+  waterfallUniforms.uFoamColor.value.set(P.waterfallFoam);
+  waterfallUniforms.uSunColor.value.set(P.sunColor);
+  waterfallUniforms.uFogColor.value.set(P.fogColor);
+  waterfallUniforms.uFogNear.value = P.fogNear;
+  waterfallUniforms.uFogFar.value = P.fogFar;
   harborLampGlowMat.opacity = P.lampGlow;
 }
 
@@ -1623,57 +2193,86 @@ function createSkyIsland(world, index = 0) {
   islandShellSlot.add(hasGlbBase ? islandBaseTemplate.clone(true) : makeFallbackIslandBase(world.playable));
   g.add(islandShellSlot);
 
-  // 2. Animated warm golden-orange jet thruster exhaust cones + glowing plumes under all 3 nozzles
+  // 2. Volumetric GLSL jet-thruster fire plumes (Mach-diamond core + turbulent envelope + ember sparks)
   if (world.playable) {
     for (let tIdx = 0; tIdx < THRUSTER_NOZZLES.length; tIdx++) {
       const nPos = THRUSTER_NOZZLES[tIdx];
       const tGroup = new THREE.Group();
       tGroup.position.copy(nPos);
 
-      const outerCone = new THREE.Mesh(thrusterOuterGeo, thrusterOuterMat);
-      const innerCone = new THREE.Mesh(thrusterInnerGeo, thrusterInnerMat);
+      const outerPlume = new THREE.Mesh(thrusterOuterGeo, thrusterOuterMat);
+      const innerCore = new THREE.Mesh(thrusterInnerGeo, thrusterInnerMat);
       const mouthGlow = new THREE.Sprite(thrusterGlowMat);
-      mouthGlow.position.set(0, -0.35, 0);
-      mouthGlow.scale.set(2.1, 2.1, 1);
+      mouthGlow.position.set(0, -0.22, 0);
+      mouthGlow.scale.set(2.35, 1.85, 1);
 
-      // Subtle streaming exhaust plume sprites
-      const plume1 = new THREE.Sprite(thrusterGlowMat);
-      plume1.scale.set(1.15, 1.8, 1);
-      const plume2 = new THREE.Sprite(thrusterGlowMat);
-      plume2.scale.set(0.85, 1.4, 1);
+      // Soft additive glowing heat-haze / ember-spark sprites drifting rapidly downward
+      const embers = [];
+      for (let eIdx = 0; eIdx < 3; eIdx++) {
+        const em = new THREE.Sprite(thrusterEmberMat);
+        em.scale.set(0.7, 1.15, 1);
+        tGroup.add(em);
+        embers.push(em);
+      }
 
-      tGroup.add(outerCone, innerCone, mouthGlow, plume1, plume2);
+      tGroup.add(outerPlume, innerCore, mouthGlow);
       g.add(tGroup);
       animatedThrusters.push({
-        outerCone,
-        innerCone,
+        outerPlume,
+        innerCore,
         mouthGlow,
-        plume1,
-        plume2,
+        embers,
         phase: index * 1.37 + tIdx * 2.09,
       });
     }
   }
 
-  // 3. Cascading animated waterfall ribbon + harbor splash mist pouring off stone ledge
+  // 3. Curved parabolic cascading waterfall (outer + inner rushing water layers) + billowing spray mist
   if (world.playable) {
-    const side = index % 2 === 0 ? -1 : 1;
-    const wfX = side * 3.35;
-    const wfZ = 1.65;
-    const wf = new THREE.Mesh(waterfallGeo, waterfallMat);
-    wf.position.set(wfX, -0.05, wfZ);
-    wf.rotation.y = side * 0.42;
-    g.add(wf);
+    const wfGroup = new THREE.Group();
+    wfGroup.position.set(-2.55, -0.35, 2.35);
+    wfGroup.rotation.y = -0.36;
 
-    const lipMist = new THREE.Sprite(mistMat);
-    lipMist.position.set(wfX, -0.2, wfZ + 0.12);
-    lipMist.scale.set(1.8, 1.2, 1);
-    g.add(lipMist);
+    const wfOuter = new THREE.Mesh(waterfallOuterGeo, waterfallMat);
+    const wfInner = new THREE.Mesh(waterfallInnerGeo, waterfallInnerMat);
+    wfGroup.add(wfOuter, wfInner);
 
-    const harborSplash = new THREE.Sprite(mistMat);
-    harborSplash.position.set(wfX, -19.6, wfZ + 0.2);
-    harborSplash.scale.set(4.8, 2.4, 1);
-    g.add(harborSplash);
+    // Billowing spray-mist sprites at the rock spillway lip
+    const lipMist1 = new THREE.Sprite(mistMat);
+    lipMist1.position.set(0, -0.15, 0.32);
+    lipMist1.scale.set(2.2, 1.6, 1);
+    const lipMist2 = new THREE.Sprite(mistMat);
+    lipMist2.position.set(0.18, -0.55, 0.58);
+    lipMist2.scale.set(1.9, 1.4, 1);
+    wfGroup.add(lipMist1, lipMist2);
+
+    // Animated mid-plunge spray puffs drifting down along the waterfall arc
+    const plungeSprays = [];
+    for (let sIdx = 0; sIdx < 3; sIdx++) {
+      const sp = new THREE.Sprite(mistMat);
+      sp.scale.set(2.4, 2.2, 1);
+      wfGroup.add(sp);
+      plungeSprays.push(sp);
+    }
+
+    // Harbor splash mist cloud at the base of the plunge
+    const harborSplash1 = new THREE.Sprite(mistMat);
+    harborSplash1.position.set(0, -19.8, 2.1);
+    harborSplash1.scale.set(6.4, 3.2, 1);
+    const harborSplash2 = new THREE.Sprite(mistMat);
+    harborSplash2.position.set(0.6, -20.2, 2.3);
+    harborSplash2.scale.set(5.2, 2.8, 1);
+    wfGroup.add(harborSplash1, harborSplash2);
+
+    g.add(wfGroup);
+    animatedWaterfalls.push({
+      lipMist1,
+      lipMist2,
+      plungeSprays,
+      harborSplash1,
+      harborSplash2,
+      phase: index * 1.91,
+    });
   }
 
   // 4. Armored Screen Frame GLB mount at (0, 0.15, -0.35)
@@ -1775,25 +2374,52 @@ function createSkyIsland(world, index = 0) {
 function updateSceneFx(dt, t) {
   skyUniforms.uTime.value = t;
   waterUniforms.uTime.value = t;
+  thrusterUniforms.uTime.value = t;
+  waterfallUniforms.uTime.value = t;
   puffGroup.rotation.y = t * 0.0014;
-  waterfallTex.offset.y = (waterfallTex.offset.y + dt * 0.62) % 1;
 
   // Subtle emerald-gold pulse on Colossus Titan chest core
   const corePulse = 0.92 + Math.sin(t * 2.1) * 0.08;
   titanCoreGlow.scale.set(22 * corePulse, 22 * corePulse, 1);
   titanCoreLight.intensity = 3.0 * corePulse;
 
-  // Jet thruster flame flicker + streaming exhaust plumes
+  // Volumetric jet thruster pulse + rapidly descending ember-spark / heat-haze sprites
   for (const th of animatedThrusters) {
-    const f1 = Math.sin(t * 24.0 + th.phase) * 0.08 + Math.sin(t * 39.0 + th.phase * 1.7) * 0.05;
-    th.outerCone.scale.set(1.0 + f1 * 0.6, 1.0 + f1 * 1.4, 1.0 + f1 * 0.6);
-    th.innerCone.scale.set(1.0 - f1 * 0.4, 1.0 + f1 * 1.1, 1.0 - f1 * 0.4);
-    const p1 = (t * 2.1 + th.phase) % 1;
-    const p2 = (t * 2.1 + th.phase + 0.5) % 1;
-    th.plume1.position.set(0, -0.8 - p1 * 2.6, 0);
-    th.plume1.scale.set(1.1 * (1 - p1 * 0.45), 1.6 * (1 - p1 * 0.35), 1);
-    th.plume2.position.set(0, -0.8 - p2 * 2.6, 0);
-    th.plume2.scale.set(0.95 * (1 - p2 * 0.45), 1.4 * (1 - p2 * 0.35), 1);
+    const f1 = Math.sin(t * 21.0 + th.phase) * 0.055 + Math.sin(t * 37.0 + th.phase * 1.7) * 0.035;
+    th.outerPlume.scale.set(1.0 + f1 * 0.45, 1.0 + f1 * 0.85, 1.0 + f1 * 0.45);
+    th.innerCore.scale.set(1.0 - f1 * 0.3, 1.0 + f1 * 0.65, 1.0 - f1 * 0.3);
+    th.mouthGlow.scale.set(2.35 * (1.0 + f1 * 0.9), 1.85 * (1.0 + f1 * 0.9), 1);
+
+    for (let i = 0; i < th.embers.length; i++) {
+      const p = (t * 2.8 + th.phase * 0.37 + i / th.embers.length) % 1;
+      const spread = p * 0.32;
+      const ang = th.phase + i * 2.1 + t * 2.4;
+      const em = th.embers[i];
+      em.position.set(Math.cos(ang) * spread, -0.45 - p * 3.8, Math.sin(ang) * spread);
+      const fade = Math.sin(p * Math.PI);
+      em.scale.set(0.32 + fade * 0.52, 0.55 + fade * 1.15, 1);
+    }
+  }
+
+  // Animated billowing waterfall spray-mist sprites along the parabolic plunge
+  for (const wf of animatedWaterfalls) {
+    const lipPulse = 1.0 + Math.sin(t * 2.6 + wf.phase) * 0.12;
+    wf.lipMist1.scale.set(2.2 * lipPulse, 1.6 * lipPulse, 1);
+    wf.lipMist2.scale.set(1.9 / lipPulse, 1.4 * lipPulse, 1);
+    const spPulse = 1.0 + Math.sin(t * 1.8 + wf.phase) * 0.14;
+    wf.harborSplash1.scale.set(6.4 * spPulse, 3.2 * spPulse, 1);
+    wf.harborSplash2.scale.set(5.2 / spPulse, 2.8 * spPulse, 1);
+
+    for (let i = 0; i < wf.plungeSprays.length; i++) {
+      const p = (t * 0.42 + wf.phase * 0.23 + i / wf.plungeSprays.length) % 1;
+      const outZ = 2.05 * Math.pow(p, 0.56) + 0.15;
+      const py = -20.5 * Math.pow(p, 1.36);
+      const driftX = Math.sin(t * 1.3 + wf.phase + i * 2.0) * (0.25 + p * 0.4);
+      const sp = wf.plungeSprays[i];
+      sp.position.set(driftX, py, outZ);
+      const s = 1.4 + p * 2.6;
+      sp.scale.set(s, s * 0.85, 1);
+    }
   }
 
   // Living harbor helicopters patrolling the golden-hour sky & spinning rotors
@@ -1833,6 +2459,7 @@ function populatePlaza(data) {
   clickableMeshes.length = 0;
   islandEntries.length = 0;
   animatedThrusters.length = 0;
+  animatedWaterfalls.length = 0;
 
   buildRingGuides(data.rings || []);
   (data.worlds || []).forEach((w, idx) => {
