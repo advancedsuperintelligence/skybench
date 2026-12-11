@@ -23,7 +23,10 @@ function renderShell(opts: {
   body: string;
   extraHead?: string;
   extraScripts?: string;
+  bodyClass?: string;
 }): string {
+  const isGrid = opts.activeNav === "grid";
+  const bodyCls = opts.bodyClass || (isGrid ? "page-grid" : "");
   return `<!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
@@ -43,13 +46,30 @@ function renderShell(opts: {
   </script>
   ${opts.extraHead || ""}
 </head>
-<body>
+<body${bodyCls ? ` class="${esc(bodyCls)}"` : ""}>
   <header class="topbar">
-    <a class="brand" href="/">
-      <img src="/favicon.svg" alt="SkyBench emblem">
-      <div>
-        <div class="brand-title">SkyBench</div>
-        <div class="brand-sub">Floating Sky-World AI Benchmark</div>
+    <a class="brand brand-plaque" href="/">
+      <span class="brand-crest" aria-hidden="true">
+        <svg viewBox="0 0 64 56" width="40" height="36" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="sbGold" x1="0" y1="0" x2="64" y2="56" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#fff0bc"/>
+              <stop offset="48%" stop-color="#e4b656"/>
+              <stop offset="100%" stop-color="#9e6d22"/>
+            </linearGradient>
+          </defs>
+          <path d="M3 13L18 17L23 26L11 24L3 13Z" fill="url(#sbGold)" opacity="0.9"/>
+          <path d="M7 25L20 28L23 36L13 34L7 25Z" fill="url(#sbGold)" opacity="0.72"/>
+          <path d="M61 13L46 17L41 26L53 24L61 13Z" fill="url(#sbGold)" opacity="0.9"/>
+          <path d="M57 25L44 28L41 36L51 34L57 25Z" fill="url(#sbGold)" opacity="0.72"/>
+          <path d="M32 5L46 13V31L32 49L18 31V13L32 5Z" fill="#101824" stroke="url(#sbGold)" stroke-width="2.6"/>
+          <path d="M32 11L40 16V28L32 40L24 28V16L32 11Z" fill="url(#sbGold)" opacity="0.22" stroke="url(#sbGold)" stroke-width="1.3"/>
+          <path d="M32 15L37 24L32 33L27 24L32 15Z" fill="url(#sbGold)"/>
+        </svg>
+      </span>
+      <div class="brand-text">
+        <div class="brand-title">SKYBENCH</div>
+        <div class="brand-sub">FLOATING SKY-WORLD AI BENCHMARK // TITAN PROTOCOL 01</div>
       </div>
     </a>
     <nav class="nav-links" aria-label="Primary navigation">
@@ -57,10 +77,10 @@ function renderShell(opts: {
       <a class="nav-btn ${opts.activeNav === "battle" ? "active" : ""}" href="/battle">Blind Battle</a>
       <a class="nav-btn ${opts.activeNav === "plaza" ? "active" : ""}" href="/plaza">3D Sky Plaza</a>
       <a class="nav-btn ${opts.activeNav === "leaderboard" ? "active" : ""}" href="/leaderboard">AI Leaderboard</a>
-      <a class="nav-btn ${opts.activeNav === "plaza" || opts.activeNav === "grid" ? "primary" : ""} ${opts.activeNav === "create" ? "active" : ""}" href="/create">Build &amp; Submit World</a>
+      <a class="nav-btn ${opts.activeNav === "plaza" ? "primary" : ""} ${opts.activeNav === "create" ? "active" : ""}" href="/create">Build &amp; Submit World</a>
       <a class="nav-btn ${opts.activeNav === "about" ? "active" : ""}" href="/about">Rules &amp; Sponsor</a>
       <a class="nav-btn" href="/llms.txt">llms.txt</a>
-      <button type="button" class="btn" id="theme-toggle">Light Mode</button>
+      <button type="button" class="btn theme-pill" id="theme-toggle">Light Mode</button>
     </nav>
   </header>
   ${opts.body}
@@ -663,16 +683,33 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
   }).replace(/</g, "\\u003c");
 
   const body = `
+  <section class="titan-hero" aria-hidden="true">
+    <div class="titan-hero-bg"></div>
+    <div class="titan-hero-vignette"></div>
+  </section>
+
   <main class="grid-page">
     <section class="grid-toolbar" aria-label="Filter and sort 3D worlds">
       <div class="grid-bar-top">
-        <input
-          type="search"
-          id="grid-search"
-          class="g-search"
-          placeholder="Search worlds, models, labs, tags, builders..."
-          aria-label="Search worlds"
-        >
+        <div class="g-search-wrap">
+          <input
+            type="search"
+            id="grid-search"
+            class="g-search"
+            placeholder="Search worlds, models, labs, tags, builders..."
+            aria-label="Search worlds"
+          >
+          <span class="g-search-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7">
+              <circle cx="10" cy="10" r="6"/>
+              <circle cx="10" cy="10" r="1.5" fill="currentColor"/>
+              <line x1="10" y1="1.5" x2="10" y2="4.5"/>
+              <line x1="10" y1="15.5" x2="10" y2="18.5"/>
+              <line x1="1.5" y1="10" x2="4.5" y2="10"/>
+              <line x1="15.5" y1="10" x2="18.5" y2="10"/>
+            </svg>
+          </span>
+        </div>
         <select id="grid-sort" class="g-select" aria-label="Sort worlds">
           <option value="frontier">Sort: Frontier Bias (Newest Models + Popularity)</option>
           <option value="elo">Sort: Arena Elo (Highest Rated)</option>
@@ -686,7 +723,7 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
           <option value="all">All Models</option>
         </select>
         <button type="button" id="btn-new-bias" class="g-pill bias-pill" title="Boost newly released lab models to the top">Newest Model Bias: OFF</button>
-        <button type="button" id="btn-density" class="g-pill" title="Toggle card size">Density: Compact</button>
+        <button type="button" id="btn-density" class="g-pill" title="Toggle card size">Density: Cinema</button>
         <button type="button" id="btn-clear-filters" class="g-pill" title="Reset all filters">Reset</button>
       </div>
       <div class="grid-bar-row">
@@ -703,6 +740,8 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
           <span class="showdown-label">Same-Prompt Showdowns:</span>
           <button type="button" class="g-pill showdown-pill active" data-showdown="all">All Worlds</button>
           <button type="button" class="g-pill showdown-pill" data-showdown="dioramas">Hyper-Detailed Dioramas</button>
+          <button type="button" class="g-pill showdown-pill" data-showdown="observatory">3D Floating Observatory</button>
+          <button type="button" class="g-pill showdown-pill" data-showdown="world_slices">World Slices XL</button>
           <button type="button" class="g-pill showdown-pill" data-showdown="sunforge">Sunforge: Skybound</button>
           <button type="button" class="g-pill showdown-pill" data-showdown="arena">Infinite Arena Games</button>
         </div>
@@ -724,10 +763,10 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
         placeholder="Paste your GitHub Pages, itch.io, Vercel, or Cloudflare Pages URL..."
         required
       >
-      <button type="submit" class="btn primary" style="padding:6px 13px;font-size:12px;">Submit URL &rarr;</button>
+      <button type="submit" class="btn primary quick-drop-btn">Submit URL &rarr;</button>
     </form>
 
-    <section class="g-cards" id="grid-cards" aria-label="SkyBench 2D worlds grid"></section>
+    <section class="g-cards cinema" id="grid-cards" aria-label="SkyBench 2D worlds grid"></section>
 
     <footer class="footer-note">
       <span>SkyBench 2D Grid (@advancedsuperintelligence) · <a href="/plaza">Switch to 3D Sky Plaza</a></span>

@@ -95,7 +95,7 @@
     onlySpotlights: params.get("spotlights") === "1",
     onlyFeatherweight: params.get("fw") === "1",
     onlyVideo: params.get("video") === "1",
-    density: localStorage.getItem("skybench_grid_density") || "compact",
+    density: localStorage.getItem("skybench_grid_density") || "cinema",
   };
 
   let activePortalWorld = null;
@@ -130,12 +130,15 @@
 
   function labColor(company) {
     const c = String(company || "").toLowerCase();
-    if (c.includes("anthropic")) return "#ff9c6e";
+    if (c.includes("anthropic")) return "#f59e6b";
     if (c.includes("openai")) return "#4ef2a6";
-    if (c.includes("google")) return "#74b8ff";
+    if (c.includes("google")) return "#60a5fa";
     if (c.includes("stepfun")) return "#c084fc";
     if (c.includes("muse")) return "#f472b6";
-    return "#ffd47a";
+    if (c.includes("minimax")) return "#facc15";
+    if (c.includes("zhipu")) return "#38bdf8";
+    if (c.includes("stealth")) return "#a78bfa";
+    return "#e2b65a";
   }
 
   function parseIsoDateMs(iso) {
