@@ -1,0 +1,48 @@
+{
+  "manifest_version": 2,
+  "slug": "mogged-sonnet56",
+  "title": "Mogged",
+  "tagline": "40-second seamlessly looping 3D film and interactive Three.js zoom across 27 orders of magnitude, built solo by Claude Sonnet 5.6 (next) in 3h 33m inside one 401 KB HTML file.",
+  "description": "Created by @RezAIT00 with routed Claude Sonnet 5.5 / Sonnet 5.6 (next) working autonomously for 3 hours 33 minutes with zero follow-ups. Packs 7,262 lines of procedural Three.js code and an original synthesized D-major orchestral soundtrack into a single 401 KB HTML file with no external 3D models, textures, or audio. Zooms continuously from a 400 m warship and EVA astronaut to a 40 km dreadnought, a 4,000 km world-ship, a spiral galaxy, the cosmic web, and a colossal six-fingered alien holding the universe, with interactive Explore and Touch (F) controls.",
+  "world_url": "https://rezait00.github.io/agent-demos/prompts/mogged/generations/sonnet-5.6-next-new-checkpoint/mogged.html",
+  "engine": "Three.js",
+  "initial_assets": [
+    {
+      "url": "https://rezait00.github.io/agent-demos/prompts/mogged/generations/sonnet-5.6-next-new-checkpoint/mogged.html",
+      "bytes": 410578
+    }
+  ],
+  "streams_more_content": false,
+  "screenshots_are_real_gameplay": true,
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/mogged-sonnet56/hero.webp",
+      "role": "hero",
+      "caption": "400 m warship over a colorful ringed planet as the 40 km dreadnought looms overhead"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/mogged-sonnet56/play-1.webp",
+      "role": "gameplay",
+      "caption": "Pulling back from the 40 km dreadnought to the 4,000 km world-ship"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/mogged-sonnet56/play-2.webp",
+      "role": "gameplay",
+      "caption": "Continuous cosmic zoom through spiral galaxies and the luminous cosmic web"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/mogged-sonnet56/play-3.webp",
+      "role": "gameplay",
+      "caption": "The observable universe revealed inside the palm of a colossal six-fingered alien"
+    }
+  ],
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/mogged-sonnet56.mp4",
+  "builder_handle": "RezAIT00",
+  "ai_company": "Anthropic",
+  "model_name": "Claude Sonnet 5.6",
+  "thinking_level": "Autonomous (3h 33m)",
+  "release_version": "1.0.0",
+  "source_repo_url": "https://github.com/RezAIT00/agent-demos/tree/main/prompts/mogged",
+  "controls_hint": "Click Play · Explore to Orbit & Zoom Across All Scales · Click Ships to Fly Alongside · Press F or Touch to Move the Alien's Finger",
+  "tags": ["3d-film", "cosmic-zoom", "procedural-3d", "threejs", "sonnet-5.6", "synth-orchestra", "spotlight"]
+}
