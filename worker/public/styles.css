@@ -1641,3 +1641,192 @@ html[data-theme="light"] body.page-plaza .filter-chip.active {
   border-color: #b47818;
   color: #2b1a02;
 }
+
+/* ==========================================================================
+   Global Titan Protocol Exact Mockup Borders Across All Tabs
+   (/battle, /leaderboard, /create, /about, /w/:slug, /plaza)
+   ========================================================================== */
+.brand-crest img {
+  display: block;
+  width: 42px;
+  height: 32px;
+  object-fit: contain;
+}
+
+/* Hero / Header Console Decks (/leaderboard, /create, /about, /battle) */
+.hero-box,
+.battle-header {
+  position: relative;
+  background: transparent;
+  border: 14px solid transparent;
+  border-image-source: url('/ui-frames/console-deck.webp');
+  border-image-slice: 28 248 24 248 fill;
+  border-image-width: 16px 132px 14px 132px;
+  border-image-outset: 6px 5px 5px 5px;
+  border-radius: 0;
+  padding: 12px 14px;
+  margin-bottom: 24px;
+  box-shadow: none;
+  filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.56));
+}
+
+/* Standard Machined Panels & Cards (/leaderboard, /create, /about, /battle, /w/:slug) */
+.panel,
+.wcard,
+.w-rel-card,
+.battle-pane,
+.g-empty {
+  position: relative;
+  overflow: visible;
+  background: transparent;
+  border: 10px solid transparent;
+  border-image-source: url('/ui-frames/card-std.webp');
+  border-image-slice: 56 56 56 56 fill;
+  border-image-width: 28px;
+  border-image-outset: 4px;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.5));
+}
+.panel {
+  padding: 12px 14px;
+  margin-bottom: 22px;
+}
+.wcard,
+.w-rel-card {
+  padding: 0;
+}
+.wcard img,
+.w-rel-card img,
+.battle-viewport {
+  border-radius: 4px;
+}
+.battle-pane-head {
+  background: rgba(11, 17, 27, 0.78);
+  border-bottom: 1px solid rgba(154, 179, 212, 0.22);
+}
+
+/* Active / Featured Machined Gold Frames */
+.panel.quick-sub-panel,
+.w-stage-card,
+.wcard:hover,
+.w-rel-card:hover,
+.battle-pane:hover,
+.battle-pane.is-tie {
+  position: relative;
+  overflow: visible;
+  background: transparent;
+  border: 10px solid transparent;
+  border-image-source: url('/ui-frames/card-act.webp');
+  border-image-slice: 56 56 56 56 fill;
+  border-image-width: 28px;
+  border-image-outset: 4px;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0 0 12px rgba(229, 184, 92, 0.24)) drop-shadow(0 14px 26px rgba(0, 0, 0, 0.56));
+}
+.w-stage-card {
+  padding: 0;
+  margin-bottom: 24px;
+}
+.battle-pane.is-winner {
+  border-image-source: url('/ui-frames/card-act.webp');
+  filter: drop-shadow(0 0 16px rgba(62, 232, 152, 0.42)) drop-shadow(0 14px 26px rgba(0, 0, 0, 0.56));
+}
+
+/* Battle Vote Bar & /plaza Compass Dock (Exact Hazard-Striped Drop-Bar Frame) */
+.battle-vote-bar {
+  position: relative;
+  background: transparent;
+  border: 9px solid transparent;
+  border-image-source: url('/ui-frames/drop-bar.webp');
+  border-image-slice: 16 140 16 140 fill;
+  border-image-width: 10px 84px 10px 84px;
+  border-image-outset: 3px;
+  border-radius: 0;
+  padding: 8px 12px;
+  margin-bottom: 22px;
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.52));
+}
+
+/* /plaza HUD Panels Carrying the Exact Extracted Card & Drop-Bar Frames */
+body.page-plaza .hud-card,
+body.page-plaza .radar-wrap {
+  border: 10px solid transparent;
+  border-image-source: url('/ui-frames/card-std.webp');
+  border-image-slice: 56 56 56 56 fill;
+  border-image-width: 26px;
+  border-image-outset: 4px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.62));
+}
+body.page-plaza .hud-card::before { display: none; }
+body.page-plaza .inspect-card {
+  border: 10px solid transparent;
+  border-image-source: url('/ui-frames/card-act.webp');
+  border-image-slice: 56 56 56 56 fill;
+  border-image-width: 26px;
+  border-image-outset: 4px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 0 14px rgba(229, 184, 92, 0.25)) drop-shadow(0 16px 32px rgba(0, 0, 0, 0.65));
+}
+body.page-plaza .compass-dock {
+  border: 9px solid transparent;
+  border-image-source: url('/ui-frames/drop-bar.webp');
+  border-image-slice: 16 140 16 140 fill;
+  border-image-width: 9px 76px 9px 76px;
+  border-image-outset: 3px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.58));
+}
+
+/* Grid spacing tuned for 4px border-image-outset */
+.grid-2 { gap: 22px; }
+.world-cards { gap: 20px; }
+.battle-grid { gap: 22px; }
+
+/* Clean Light Mode Overrides for All Tabs */
+html[data-theme="light"] .hero-box,
+html[data-theme="light"] .battle-header,
+html[data-theme="light"] .panel,
+html[data-theme="light"] .panel.quick-sub-panel,
+html[data-theme="light"] .wcard,
+html[data-theme="light"] .wcard:hover,
+html[data-theme="light"] .w-rel-card,
+html[data-theme="light"] .w-rel-card:hover,
+html[data-theme="light"] .w-stage-card,
+html[data-theme="light"] .battle-pane,
+html[data-theme="light"] .battle-pane:hover,
+html[data-theme="light"] .battle-vote-bar,
+html[data-theme="light"] .g-empty,
+html[data-theme="light"] body.page-plaza .hud-card,
+html[data-theme="light"] body.page-plaza .radar-wrap,
+html[data-theme="light"] body.page-plaza .inspect-card,
+html[data-theme="light"] body.page-plaza .compass-dock {
+  border: 1px solid var(--border);
+  border-image: none;
+  border-radius: 10px;
+  background: var(--surface);
+  filter: none;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+html[data-theme="light"] .hero-box,
+html[data-theme="light"] .battle-header,
+html[data-theme="light"] .panel.quick-sub-panel,
+html[data-theme="light"] .w-stage-card {
+  border-color: var(--border-strong);
+}
+html[data-theme="light"] .panel { padding: 18px; }
+html[data-theme="light"] .hero-box { padding: 22px; }
+html[data-theme="light"] .battle-header { padding: 16px 20px; }
+html[data-theme="light"] .battle-vote-bar { padding: 14px 18px; }
+html[data-theme="light"] body.page-plaza .hud-card { padding: 13px 15px; }
+html[data-theme="light"] body.page-plaza .radar-wrap { padding: 9px 10px 8px; }
+html[data-theme="light"] body.page-plaza .compass-dock { padding: 6px 11px; }
