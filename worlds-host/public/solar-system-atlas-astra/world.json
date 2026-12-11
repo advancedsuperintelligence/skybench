@@ -1,0 +1,55 @@
+{
+  "manifest_version": 2,
+  "slug": "solar-system-atlas-astra",
+  "title": "Solar System Atlas",
+  "tagline": "Interactive 3D and ASCII shader Solar System atlas built by @golovko_art with OpenAI GPT-6.2 Astra.",
+  "description": "Created by @golovko_art with GPT-6.2 Astra. A sleek interactive Three.js and custom shader Solar System atlas with real-time orbital camera focus, planetary telemetry, and stylized ASCII/3D rendering.",
+  "world_url": "https://golovko-art.github.io/solar-system-atlas/",
+  "engine": "Three.js",
+  "initial_assets": [
+    {
+      "url": "https://golovko-art.github.io/solar-system-atlas/",
+      "bytes": 10533
+    }
+  ],
+  "streams_more_content": true,
+  "screenshots_are_real_gameplay": true,
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/solar-system-atlas-astra/hero.webp",
+      "role": "hero",
+      "caption": "Interactive 3D Solar System Atlas overview"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/solar-system-atlas-astra/play-1.webp",
+      "role": "gameplay",
+      "caption": "Planetary orbits and custom shader styling"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/solar-system-atlas-astra/play-2.webp",
+      "role": "gameplay",
+      "caption": "Close orbital camera inspection"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/solar-system-atlas-astra/play-3.webp",
+      "role": "gameplay",
+      "caption": "Wide heliocentric view of the atlas"
+    }
+  ],
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/solar-system-atlas-astra.mp4",
+  "builder_handle": "golovko_art",
+  "ai_company": "OpenAI",
+  "model_name": "GPT-6.2 Astra",
+  "thinking_level": "Agentic",
+  "release_version": "1.0.0",
+  "source_repo_url": "https://github.com/golovko-art/solar-system-atlas",
+  "controls_hint": "Click Planets to Focus · Drag to Orbit · Scroll to Zoom · Toggle Shader Modes",
+  "tags": [
+    "solar-system",
+    "astronomy",
+    "gpt-6.2-astra",
+    "shaders",
+    "threejs",
+    "spotlight"
+  ]
+}

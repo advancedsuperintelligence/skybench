@@ -1,0 +1,47 @@
+{
+  "manifest_version": 2,
+  "slug": "montreal-ski-astra",
+  "title": "Montreal Ski Racing",
+  "tagline": "Single-file Three.js downhill ski racing game with 3 skiers, 12 slalom gates, and a 750 m snowy course built by @titepommee with GPT-6.2 Astra.",
+  "description": "Created by @titepommee (Sourasith) using OpenAI GPT-6.2 Astra. A fast, playable Three.js downhill ski racer featuring 3 competing skiers, 12 slalom gates, and a 750-meter alpine course packed into a single self-contained HTML file.",
+  "world_url": "https://madebysourasith-sudo.github.io/montreal-ski/",
+  "engine": "Three.js",
+  "initial_assets": [
+    {
+      "url": "https://madebysourasith-sudo.github.io/montreal-ski/",
+      "bytes": 5402026
+    }
+  ],
+  "streams_more_content": false,
+  "screenshots_are_real_gameplay": true,
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/montreal-ski-astra/hero.webp",
+      "role": "hero",
+      "caption": "Montreal Ski Racing alpine slope and slalom course overview"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/montreal-ski-astra/play-1.webp",
+      "role": "gameplay",
+      "caption": "Carving down the 750 m snowy course through slalom gates"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/montreal-ski-astra/play-2.webp",
+      "role": "gameplay",
+      "caption": "Mid-course alpine descent with competing skiers"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/montreal-ski-astra/play-3.webp",
+      "role": "gameplay",
+      "caption": "High-speed finish run down the Montreal mountain track"
+    }
+  ],
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/montreal-ski-astra.mp4",
+  "builder_handle": "titepommee",
+  "ai_company": "OpenAI",
+  "model_name": "GPT-6.2 Astra",
+  "thinking_level": "Agentic",
+  "release_version": "1.0.0",
+  "controls_hint": "Arrow Keys / A D to Carve Through 12 Slalom Gates · Race 3 Skiers Down the 750 m Course",
+  "tags": ["ski-racing", "sports", "gpt-6.2-astra", "threejs", "single-file", "spotlight"]
+}

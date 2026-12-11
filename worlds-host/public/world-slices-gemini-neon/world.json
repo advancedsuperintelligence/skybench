@@ -1,0 +1,55 @@
+{
+  "manifest_version": 2,
+  "slug": "world-slices-gemini-neon",
+  "title": "World Slices XL (Gemini Neon)",
+  "tagline": "4,500 m 8-wedge procedural Earth disc and 100s drone flight built by Google Gemini Neon Medium, paired in a Showdown vs Sonnet 5.6.",
+  "description": "Created by @RezAIT00 with Google Gemini Neon Medium (Antigravity). A 4,500-meter 8-biome Earth disc cutaway featuring a continuous drone camera flight across diverse climates in a 661 KB single HTML file.",
+  "world_url": "https://rezait00.github.io/agent-demos/prompts/world-slices-xl/generations/gemini-neon-medium-antigravity/world-slices-xl.html",
+  "engine": "Three.js",
+  "initial_assets": [
+    {
+      "url": "https://rezait00.github.io/agent-demos/prompts/world-slices-xl/generations/gemini-neon-medium-antigravity/world-slices-xl.html",
+      "bytes": 677088
+    }
+  ],
+  "streams_more_content": false,
+  "screenshots_are_real_gameplay": true,
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/world-slices-gemini-neon/hero.webp",
+      "role": "hero",
+      "caption": "Gemini Neon Medium 8-wedge Earth disc overview"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/world-slices-gemini-neon/play-1.webp",
+      "role": "gameplay",
+      "caption": "Drone flight sweeping across coastal and desert wedges"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/world-slices-gemini-neon/play-2.webp",
+      "role": "gameplay",
+      "caption": "Mountain and glacier biome transition"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/world-slices-gemini-neon/play-3.webp",
+      "role": "gameplay",
+      "caption": "High-altitude view of all 8 procedural world slices"
+    }
+  ],
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/world-slices-gemini-neon.mp4",
+  "builder_handle": "RezAIT00",
+  "ai_company": "Google",
+  "model_name": "Gemini Neon Medium",
+  "thinking_level": "Medium",
+  "release_version": "1.0.0",
+  "source_repo_url": "https://github.com/RezAIT00/agent-demos",
+  "controls_hint": "Watch Continuous Drone Flight · Compare vs Sonnet 5.6 in World Slices Showdown",
+  "tags": [
+    "world-slices",
+    "gemini-neon",
+    "biomes",
+    "threejs",
+    "showdown",
+    "spotlight"
+  ]
+}

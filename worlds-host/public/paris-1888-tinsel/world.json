@@ -1,0 +1,55 @@
+{
+  "manifest_version": 2,
+  "slug": "paris-1888-tinsel",
+  "title": "Paris 1888 (Tinsel Alpha)",
+  "tagline": "Procedural 3D Belle Epoque Paris 1888 diorama with the rising Eiffel Tower and Seine bridges, built by stealth checkpoint Tinsel Alpha.",
+  "description": "Created by @RezAIT00 with stealth checkpoint Tinsel Alpha (OpenCode). A single-file 69 KB procedural Three.js scene depicting 1888 Paris during the construction of the Eiffel Tower along the Seine.",
+  "world_url": "https://rezait00.github.io/agent-demos/prompts/paris/generations/tinsel-alpha-opencode/paris.html",
+  "engine": "Three.js",
+  "initial_assets": [
+    {
+      "url": "https://rezait00.github.io/agent-demos/prompts/paris/generations/tinsel-alpha-opencode/paris.html",
+      "bytes": 70613
+    }
+  ],
+  "streams_more_content": false,
+  "screenshots_are_real_gameplay": true,
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/paris-1888-tinsel/hero.webp",
+      "role": "hero",
+      "caption": "Overview of procedural Paris 1888 and the Eiffel Tower"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/paris-1888-tinsel/play-1.webp",
+      "role": "gameplay",
+      "caption": "Orbit view along the Seine and Haussmann rooftops"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/paris-1888-tinsel/play-2.webp",
+      "role": "gameplay",
+      "caption": "Close angle on iron lattice tower structure"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/paris-1888-tinsel/play-3.webp",
+      "role": "gameplay",
+      "caption": "Wide architectural panorama of 1888 Paris"
+    }
+  ],
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/paris-1888-tinsel.mp4",
+  "builder_handle": "RezAIT00",
+  "ai_company": "Stealth / OpenCode",
+  "model_name": "Tinsel Alpha",
+  "thinking_level": "Stealth Checkpoint",
+  "release_version": "1.0.0",
+  "source_repo_url": "https://github.com/RezAIT00/agent-demos",
+  "controls_hint": "Drag to Orbit · Scroll to Zoom · Explore 1888 Paris",
+  "tags": [
+    "paris",
+    "stealth-model",
+    "tinsel-alpha",
+    "threejs",
+    "architecture",
+    "spotlight"
+  ]
+}

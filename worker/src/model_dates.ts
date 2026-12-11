@@ -18,16 +18,20 @@ interface ReleaseRule {
 }
 
 const RELEASE_RULES: ReleaseRule[] = [
-  // December 2026 frontier releases
+  // December 2026 frontier & stealth checkpoint releases
+  { match: /opus\s*5\.6/i, released_at: "2026-12-10", label: "Dec 10, 2026" },
   { match: /glm[\s-]*5\.4/i, released_at: "2026-12-10", label: "Dec 10, 2026" },
-  { match: /gemini\s*4\s*neon/i, released_at: "2026-12-09", label: "Dec 9, 2026" },
+  { match: /gemini\s*(?:4\s*)?neon/i, released_at: "2026-12-09", label: "Dec 9, 2026" },
   { match: /gemini\s*4/i, released_at: "2026-12-09", label: "Dec 9, 2026" },
   { match: /sonnet\s*5\.6/i, released_at: "2026-12-08", label: "Dec 8, 2026" },
   { match: /opus\s*5\.5/i, released_at: "2026-12-07", label: "Dec 7, 2026" },
   { match: /haiku\s*5\.5/i, released_at: "2026-12-07", label: "Dec 7, 2026" },
   { match: /sol\s*6\.1/i, released_at: "2026-12-06", label: "Dec 6, 2026" },
+  { match: /tinsel\s*alpha/i, released_at: "2026-12-05", label: "Dec 5, 2026" },
   { match: /spark\s*1\.3/i, released_at: "2026-12-05", label: "Dec 5, 2026" },
+  { match: /minimax\s*m4/i, released_at: "2026-12-04", label: "Dec 4, 2026" },
   { match: /ember\s*1\.1/i, released_at: "2026-12-04", label: "Dec 4, 2026" },
+  { match: /gpt[\s-]*6\.2\s*astra/i, released_at: "2026-12-03", label: "Dec 3, 2026" },
 
   // November 2026 releases
   { match: /step[\s-]*5/i, released_at: "2026-11-30", label: "Nov 30, 2026" },

@@ -1,0 +1,55 @@
+{
+  "manifest_version": 2,
+  "slug": "observatory-orchestrator56",
+  "title": "Floating Observatory (Opus + Sonnet 5.6)",
+  "tagline": "Multi-agent Opus 5.6 orchestrator + Sonnet 5.6 worker build of the zero-asset 3D floating observatory with upgraded shaders and foliage.",
+  "description": "Built by @mmacedok pairing stealth Claude Opus 5.6 Next as orchestrator with Sonnet 5.6 Next workers on the same floating observatory prompt. Delivers richer procedural architecture, denser foliage, and atmospheric GLSL lighting in a 212 KB single HTML file.",
+  "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/observatory-orchestrator56/index.html",
+  "engine": "Three.js",
+  "initial_assets": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/observatory-orchestrator56/index.html",
+      "bytes": 217399
+    }
+  ],
+  "streams_more_content": false,
+  "screenshots_are_real_gameplay": true,
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/observatory-orchestrator56/hero.webp",
+      "role": "hero",
+      "caption": "Multi-agent Opus + Sonnet 5.6 observatory overview"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/observatory-orchestrator56/play-1.webp",
+      "role": "gameplay",
+      "caption": "Elevated orbit across waterfall and dome"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/observatory-orchestrator56/play-2.webp",
+      "role": "gameplay",
+      "caption": "Detailed foliage and astrolabe geometry"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/observatory-orchestrator56/play-3.webp",
+      "role": "gameplay",
+      "caption": "Atmospheric aurora glow over the island"
+    }
+  ],
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/observatory-orchestrator56.mp4",
+  "builder_handle": "mmacedok",
+  "ai_company": "Anthropic",
+  "model_name": "Claude Opus 5.6 + Sonnet 5.6",
+  "thinking_level": "Multi-Agent (atis)",
+  "release_version": "1.0.0",
+  "source_repo_url": "https://github.com/mmacedok/claude-next-3d-observatory",
+  "controls_hint": "Drag to Orbit · Scroll to Zoom · Inspect Multi-Agent Observatory Build",
+  "tags": [
+    "observatory",
+    "multi-agent",
+    "opus-5.6",
+    "sonnet-5.6",
+    "glsl",
+    "showdown"
+  ]
+}

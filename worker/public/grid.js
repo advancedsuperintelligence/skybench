@@ -51,6 +51,21 @@
         "eldermere-opus",
       ],
     },
+    observatory: {
+      label: "3D Floating Observatory",
+      slugs: [
+        "observatory-opus56",
+        "observatory-sonnet56",
+        "observatory-orchestrator56",
+      ],
+    },
+    world_slices: {
+      label: "World Slices XL",
+      slugs: [
+        "world-slices-gemini-neon",
+        "world-slices-sonnet56",
+      ],
+    },
     sunforge: {
       label: "Sunforge: Skybound",
       slugs: ["sunforge-skybound", "sunforge-skybound-haiku"],

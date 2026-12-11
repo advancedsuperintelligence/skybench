@@ -1,0 +1,55 @@
+{
+  "manifest_version": 2,
+  "slug": "observatory-opus56",
+  "title": "Floating Observatory (Opus 5.6 Next)",
+  "tagline": "Zero-asset 3D floating island observatory with spinning brass astrolabe, waterfall mist, and aurora shaders by stealth Claude Opus 5.6 Next.",
+  "description": "Built by @mmacedok using stealth-routed Claude Opus 5.6 Next (atis routing). Features a floating sky island observatory with a spinning brass astrolabe, procedural waterfall mist, 15,000+ wind-swayed foliage instances, and custom GLSL aurora shaders in a single 93 KB HTML file.",
+  "world_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/observatory-opus56/index.html",
+  "engine": "Three.js",
+  "initial_assets": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/observatory-opus56/index.html",
+      "bytes": 94925
+    }
+  ],
+  "streams_more_content": false,
+  "screenshots_are_real_gameplay": true,
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/observatory-opus56/hero.webp",
+      "role": "hero",
+      "caption": "Floating island observatory with brass astrolabe and aurora sky"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/observatory-opus56/play-1.webp",
+      "role": "gameplay",
+      "caption": "Orbit view of waterfall cliff and swaying foliage"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/observatory-opus56/play-2.webp",
+      "role": "gameplay",
+      "caption": "Close view of procedural stone terrace and dome"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/observatory-opus56/play-3.webp",
+      "role": "gameplay",
+      "caption": "Distant sky island silhouette against twilight aurora"
+    }
+  ],
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/observatory-opus56.mp4",
+  "builder_handle": "mmacedok",
+  "ai_company": "Anthropic",
+  "model_name": "Claude Opus 5.6 Next",
+  "thinking_level": "Stealth (atis)",
+  "release_version": "1.0.0",
+  "source_repo_url": "https://github.com/mmacedok/claude-next-3d-observatory",
+  "controls_hint": "Drag to Orbit · Scroll to Zoom · Explore Astrolabe & Aurora Shaders",
+  "tags": [
+    "observatory",
+    "stealth-model",
+    "opus-5.6",
+    "glsl",
+    "threejs",
+    "showdown"
+  ]
+}
