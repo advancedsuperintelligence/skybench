@@ -1,0 +1,59 @@
+{
+  "manifest_version": 2,
+  "slug": "strada-passo-sera",
+  "title": "Strada: Passo Sera",
+  "tagline": "Drive a 3D sports coupe through wet alpine mountain passes above Lago di Sera, built with GPT-6.3 Astra.",
+  "description": "Created by @LexnLin using OpenAI GPT-6.3 Astra. Carve switchbacks along rain-slicked alpine lake highways in a real-time 3D driving game with dynamic reflections, minimap, and camera modes.",
+  "world_url": "https://strada-passo-sera.lexn8.chatgpt.site/",
+  "source_repo_url": "https://x.com/LexnLin/status/2132279413462974506",
+  "license_spdx": "All Rights Reserved (Linked)",
+  "engine": "three.js",
+  "initial_assets": [
+    {
+      "url": "https://strada-passo-sera.lexn8.chatgpt.site/",
+      "bytes": 250000
+    }
+  ],
+  "streams_more_content": true,
+  "streaming_note": "Hosted on lexn8.chatgpt.site",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/strada-passo-sera/shots/hero.webp",
+      "role": "hero",
+      "caption": "Driving the Verona 6S coupe above Lago di Sera on wet alpine asphalt"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/strada-passo-sera/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Cornering along lakeside guardrails with live speedometer and minimap"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/strada-passo-sera/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Accelerating toward Bosco Verde through sunlit mountain mist"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/strada-passo-sera/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "Dynamic camera view through Passo Sera switchbacks"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/strada-passo-sera.mp4",
+  "video_url": "",
+  "builder_handle": "LexnLin",
+  "ai_company": "OpenAI",
+  "model_name": "Astra 6.3",
+  "thinking_level": "High",
+  "release_version": "2026-12-13",
+  "controls_hint": "WASD to drive, steer, and brake; C to switch camera; Esc for menu",
+  "tags": [
+    "3d",
+    "driving",
+    "racing",
+    "alpine",
+    "astra-6.3",
+    "openai",
+    "spotlight"
+  ]
+}

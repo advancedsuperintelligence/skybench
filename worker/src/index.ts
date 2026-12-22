@@ -103,11 +103,18 @@ async function purgePlazaCache(origin: string): Promise<void> {
   }
 }
 
+import { insights } from './insights';
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
-    const method = request.method.toUpperCase();
+    // Serve metadata probes through the same read-only routes as GET.
+    const method = request.method === "HEAD" && ["/", "/llms.txt", "/plaza", "/battle", "/leaderboard", "/create", "/about"].includes(path)
+      ? "GET" : request.method.toUpperCase();
+    if (path === "/_metrics" || path === "/analytics" || path.startsWith("/analytics/")) {
+      return insights(request, env, url).catch(() => new Response(null,{status:503,headers:{'Cache-Control':'no-store'}}));
+    }
     const origin = getOrigin(request, env);
     const sponsorEmail = getSponsorEmail(env);
 
@@ -376,10 +383,10 @@ export default {
     if (method === "POST" && pingMatch) {
       const slug = pingMatch[1].toLowerCase();
       const row = await env.DB.prepare(
-        `SELECT id, slug, world_url, consecutive_misses, status FROM worlds WHERE slug = ? LIMIT 1`
+        `SELECT id, slug, world_url, consecutive_misses, status, streaming_note FROM worlds WHERE slug = ? LIMIT 1`
       )
         .bind(slug)
-        .first<{ id: string; slug: string; world_url: string; consecutive_misses: number; status: WorldStatus }>();
+        .first<{ id: string; slug: string; world_url: string; consecutive_misses: number; status: WorldStatus; streaming_note: string }>();
       if (!row) return jsonResp({ ok: false, error: "World not found." }, 404);
       const hb = await pingSingleWorld(env.DB, row, createWorldFetcher(env));
       await purgePlazaCache(origin);

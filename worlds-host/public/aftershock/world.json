@@ -1,0 +1,56 @@
+{
+  "manifest_version": 2,
+  "slug": "aftershock",
+  "title": "Aftershock",
+  "tagline": "Jaw-dropping 3D destruction game built with OpenAI Astra 6.3.",
+  "description": "Created by @mattshumer using OpenAI Astra 6.3. Interactive 3D physics destruction game hosted on Spawn.",
+  "world_url": "https://www.spawn.co/@mattshumer/aftershock",
+  "engine": "three.js",
+  "initial_assets": [
+    {
+      "url": "https://www.spawn.co/@mattshumer/aftershock",
+      "bytes": 250000
+    }
+  ],
+  "streams_more_content": true,
+  "streaming_note": "Hosted on spawn.co",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aftershock/shots/hero.webp",
+      "role": "hero",
+      "caption": "Aftershock 3D destruction arena built with OpenAI Astra 6.3"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aftershock/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Active physics destruction and structural collapse in Aftershock"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aftershock/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Dynamic camera angle across the Aftershock 3D environment"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/aftershock/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "Real-time debris and shockwave interaction in Aftershock"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/aftershock.mp4",
+  "video_url": "",
+  "builder_handle": "mattshumer",
+  "ai_company": "OpenAI",
+  "model_name": "Astra 6.3",
+  "thinking_level": "High",
+  "release_version": "2026-12-11",
+  "source_repo_url": "https://x.com/mattshumer_/status/2131474253505573013",
+  "controls_hint": "Mouse / Touch to trigger destruction and interact in 3D",
+  "tags": [
+    "3d",
+    "destruction",
+    "physics",
+    "astra-6.3",
+    "openai"
+  ]
+}

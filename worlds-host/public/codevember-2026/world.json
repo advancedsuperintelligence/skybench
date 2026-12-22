@@ -1,0 +1,59 @@
+{
+  "manifest_version": 2,
+  "slug": "codevember-2026",
+  "title": "Codevember 2026: 30 WebGPU Worlds",
+  "tagline": "Fly across a 3D calendar wall into 30 interactive real-time Three.js and WebGPU shader worlds.",
+  "description": "Created by Adam Chernick (acher249, MIT license). Thirty interactive real-time 3D WebGPU experiences (Fold, Shatter, Melt, Orrery, Tesseract, Labyrinth, Bolt, Magma, and more) linked by a playable 3D calendar hub.",
+  "world_url": "https://adamwebsite.com/codevember/",
+  "source_repo_url": "https://github.com/acher249/codevember-2026",
+  "license_spdx": "MIT",
+  "engine": "three.js / WebGPU",
+  "initial_assets": [
+    {
+      "url": "https://adamwebsite.com/codevember/",
+      "bytes": 250000
+    }
+  ],
+  "streams_more_content": true,
+  "streaming_note": "Hosted on adamwebsite.com",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/codevember-2026/shots/hero.webp",
+      "role": "hero",
+      "caption": "Day 06 Orrery: working brass clockwork solar system running at 120 FPS on WebGPU"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/codevember-2026/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Interactive 3D Codevember calendar hub linking all 30 real-time WebGPU worlds"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/codevember-2026/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Pulling the gravitational crank inside the 3D WebGPU Orrery scene"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/codevember-2026/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "Real-time WebGPU shaders and interactive physics in Codevember 2026"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/codevember-2026.mp4",
+  "video_url": "",
+  "builder_handle": "acher249",
+  "ai_company": "Community",
+  "model_name": "Three.js WebGPU",
+  "thinking_level": "MIT Open Source",
+  "release_version": "2026-12",
+  "controls_hint": "WASD to fly, drag to orbit, click any of the 30 days to enter its 3D WebGPU scene",
+  "tags": [
+    "3d",
+    "webgpu",
+    "shaders",
+    "threejs",
+    "anthology",
+    "mit",
+    "spotlight"
+  ]
+}

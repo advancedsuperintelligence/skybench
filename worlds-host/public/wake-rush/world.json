@@ -1,0 +1,60 @@
+{
+  "manifest_version": 2,
+  "slug": "wake-rush",
+  "title": "Wake Rush",
+  "tagline": "Race and battle armed speedboats across interactive 3D water wakes in a Three.js homage to NES Cobra Triangle.",
+  "description": "Created by Jarrad Grigg (@jarradgrigg, OVRFLO Studio). Arcade 3D speedboat racing and naval combat inspired by Rare's 1989 NES classic Cobra Triangle, featuring interactive Three.js water physics, custom wakes, boost telemetry, radar, and multi-tier weapon upgrades.",
+  "world_url": "https://www.ovrflo.studio/games/wake-rush/",
+  "source_repo_url": "https://x.com/jarradgrigg/status/2132483865214357672",
+  "license_spdx": "All Rights Reserved (Linked)",
+  "engine": "three.js",
+  "initial_assets": [
+    {
+      "url": "https://www.ovrflo.studio/games/wake-rush/",
+      "bytes": 995000
+    }
+  ],
+  "streams_more_content": true,
+  "streaming_note": "Hosted on ovrflo.studio (opens in new tab)",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/wake-rush/shots/hero.webp",
+      "role": "hero",
+      "caption": "Launching off the starting line on Sunbreak Inlet with interactive Three.js water wakes"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/wake-rush/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Carving high-speed boat turns with live KM/H dial, radar, and Cobra Triangle upgrade rack"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/wake-rush/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Firing cannon salvos across Sunbreak Inlet buoys and river hazards"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/wake-rush/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "Full-throttle boost run across dynamic water ripples in Wake Rush"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/wake-rush.mp4",
+  "video_url": "",
+  "builder_handle": "jarradgrigg",
+  "ai_company": "Community",
+  "model_name": "Three.js WebGL",
+  "thinking_level": "AI-Guided Build",
+  "release_version": "2026-12-14",
+  "controls_hint": "W/S to drive and reverse, A/D to steer, Space to fire, Shift to boost, Q to switch weapon, E to activate upgrade",
+  "tags": [
+    "3d",
+    "boat",
+    "racing",
+    "arcade",
+    "water",
+    "threejs",
+    "webgl",
+    "spotlight"
+  ]
+}

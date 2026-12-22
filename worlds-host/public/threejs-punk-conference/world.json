@@ -1,0 +1,60 @@
+{
+  "manifest_version": 2,
+  "slug": "threejs-punk-conference",
+  "title": "Threejs-Punk: TSL Cyberpunk Alley",
+  "tagline": "Walk through a rain-soaked neon cyberpunk alley powered by Three.js r185, WebGPU, and TSL shaders.",
+  "description": "Created by Anderson Mancini (@ektogamat) and Sunag for TSL Workshop 2026 (MIT license). First-person WebGPU cyberpunk street featuring GPU collision rain, wet pavement reflections, neon billboards, and BVH physics.",
+  "world_url": "https://threejspunk.vercel.app/",
+  "source_repo_url": "https://github.com/ektogamat/threejs-conference",
+  "license_spdx": "MIT",
+  "engine": "three.js r185 WebGPU / TSL",
+  "initial_assets": [
+    {
+      "url": "https://threejspunk.vercel.app/",
+      "bytes": 250000
+    }
+  ],
+  "streams_more_content": true,
+  "streaming_note": "Hosted on threejspunk.vercel.app",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/threejs-punk-conference/shots/hero.webp",
+      "role": "hero",
+      "caption": "First-person exploration through a rain-soaked WebGPU cyberpunk alley"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/threejs-punk-conference/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Neon billboards reflecting across wet asphalt with TSL GPU collision rain"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/threejs-punk-conference/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Walking past parked futuristic vehicles with dynamic raindrop shaders"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/threejs-punk-conference/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "Cinematic WebGPU post-processing and volumetric street lighting"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/threejs-punk-conference.mp4",
+  "video_url": "",
+  "builder_handle": "ektogamat",
+  "ai_company": "Community",
+  "model_name": "Three.js WebGPU TSL",
+  "thinking_level": "MIT Open Source",
+  "release_version": "2026-12",
+  "controls_hint": "Click Enter, WASD to walk the rainy neon alley, mouse or drag to look around",
+  "tags": [
+    "3d",
+    "cyberpunk",
+    "webgpu",
+    "tsl",
+    "threejs",
+    "rain",
+    "mit",
+    "spotlight"
+  ]
+}

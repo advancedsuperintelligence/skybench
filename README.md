@@ -56,6 +56,11 @@ cd ../worker
 npx tsx ../tools/register_genesis_worlds.ts
 ```
 
+## Open Community Discovery Corpora
+
+- [flowith-ai/awesome-gpt-6.3-astra](https://github.com/flowith-ai/awesome-gpt-6.3-astra) (`CC0-1.0`): Open index of playable 3D games, web apps, and build recipes created with GPT-6.3 Astra.
+- [fengyiqicoder/awesome-fable-5.2](https://github.com/fengyiqicoder/awesome-fable-5.2) (`CC0-1.0`): Link-checked index of live playable 3D worlds, games, and interactive pages built with Claude Fable 5.2.
+
 ## Sponsorship & Contact
 
 No dedicated sponsor slots are active during launch. For sponsorship inquiries, contact `advancedsuperintelligence@gmail.com`.

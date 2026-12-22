@@ -1,0 +1,59 @@
+{
+  "manifest_version": 2,
+  "slug": "skyline-run",
+  "title": "Skyline Run",
+  "tagline": "Walk an expressway parking lot, hop into a Mustang, and race midnight traffic in single-file Three.js.",
+  "description": "Created by @Morax_Hub using OpenAI GPT-6.3 Astra. Single-file Three.js street-racing game on the Akari Expressway with on-foot car entry, engine ignition, traffic weaving, and time-of-day lighting.",
+  "world_url": "https://skyline-run.basicdough1.chatgpt.site/",
+  "source_repo_url": "https://x.com/Morax_Hub/status/2132068579420049507",
+  "license_spdx": "All Rights Reserved (Linked)",
+  "engine": "three.js",
+  "initial_assets": [
+    {
+      "url": "https://skyline-run.basicdough1.chatgpt.site/",
+      "bytes": 250000
+    }
+  ],
+  "streams_more_content": true,
+  "streaming_note": "Hosted on basicdough1.chatgpt.site",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/skyline-run/shots/hero.webp",
+      "role": "hero",
+      "caption": "Driving the Ford Mustang onto the midnight Akari Expressway at 60 FPS"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/skyline-run/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Accelerating past expressway traffic under city streetlamps"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/skyline-run/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "High-speed night street run toward Akari Central"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/skyline-run/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "Real-time Three.js midnight highway reflections and traffic"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/skyline-run.mp4",
+  "video_url": "",
+  "builder_handle": "Morax_Hub",
+  "ai_company": "OpenAI",
+  "model_name": "Astra 6.3",
+  "thinking_level": "High",
+  "release_version": "2026-12-13",
+  "controls_hint": "WASD to walk or drive, F to enter Mustang, E to start engine, drag to look",
+  "tags": [
+    "3d",
+    "racing",
+    "street-racing",
+    "expressway",
+    "astra-6.3",
+    "openai",
+    "spotlight"
+  ]
+}

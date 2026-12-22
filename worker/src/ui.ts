@@ -32,7 +32,10 @@ function renderShell(opts: {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="google-site-verification" content="I9HQfcQryWPgam6eG6cl6Kl2OBp1IMFU98dYzDZvZfg" />
+${isGrid ? '<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "SkyBench", "url": "https://skybench.advancedsuperintelligence.workers.dev/", "description": "Compare AI-generated 3D worlds and browser games. Play interactive creations, vote in blind comparisons and explore AI model rankings."}</script>' : ''}
   <title>${esc(opts.title)}</title>
+  ${opts.activeNav === "world" ? "" : '<link rel="canonical" href="https://skybench.advancedsuperintelligence.workers.dev/' + (isGrid ? "" : opts.activeNav) + '">' }
   <meta name="description" content="${esc(opts.description)}">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/styles.css">
@@ -45,6 +48,7 @@ function renderShell(opts: {
     })();
   </script>
   ${opts.extraHead || ""}
+  <script defer src="https://asi.advancedsuperintelligence.workers.dev/_m.js" data-site="skybench"></script>
 </head>
 <body${bodyCls ? ` class="${esc(bodyCls)}"` : ""}>
   <header class="topbar">
@@ -54,7 +58,7 @@ function renderShell(opts: {
       </span>
       <div class="brand-text">
         <div class="brand-title">SKYBENCH</div>
-        <div class="brand-sub">FLOATING SKY-WORLD AI BENCHMARK // TITAN PROTOCOL 01</div>
+        <div class="brand-sub">AI 3D WORLD BENCHMARK</div>
       </div>
     </a>
     <nav class="nav-links" aria-label="Primary navigation">
@@ -91,6 +95,8 @@ function renderShell(opts: {
       });
     })();
   </script>
+  <script>window.sbQueue=[];window.sbTrack=function(){if(window.sbQueue.length<32)window.sbQueue.push(arguments)};</script>
+  <script async fetchpriority="low" src="/insights.js"></script>
   ${opts.extraScripts || ""}
 </body>
 </html>`;
@@ -163,8 +169,9 @@ export function renderPlazaPage(snapshot: PlazaSnapshot, sponsorEmail: string): 
       <button type="button" class="dir-btn" data-dir-deg="90" title="Look East">E</button>
       <button type="button" class="dir-btn" data-dir-deg="180" title="Look South">S</button>
       <button type="button" class="dir-btn" data-dir-deg="270" title="Look West">W</button>
+      <button type="button" class="dir-btn" id="btn-home-pos" title="Return to Observatory Center (R)">Home</button>
       <button type="button" class="btn" id="btn-random-dir"><span class="rand-full">Random World</span><span class="rand-short">Random</span></button>
-      <span class="controls-note">Drag to Look · Scroll to Zoom · Arrows Switch Island/Ring · Enter Play · A/D Turn</span>
+      <span class="controls-note">WASD Fly · Space/Shift Up/Down · Drag Look · Fly Into Screen to Play · Arrows Tier/Island · R Home</span>
       <button type="button" class="dir-btn" id="btn-sfx" title="Toggle subtle UI chimes" aria-label="Toggle UI chimes">&#128263;</button>
       <div class="look-gear-wrap">
         <button type="button" class="dir-btn" id="btn-look-gear" title="Look sensitivity" aria-label="Look sensitivity">&#9881;</button>
@@ -650,12 +657,16 @@ export function renderAboutPage(origin: string, sponsorEmail: string): string {
     </section>
 
     <section class="panel">
-      <h2>4. Open Protocol &amp; Licensing</h2>
+      <h2>4. Usage and privacy</h2>
+      <p>SkyBench measures visits, world launches, visible time, votes and sharing actions to understand how people compare models. It uses a random browser ID in local storage for up to 30 days, country, viewport category and referral group. The analytics table stores hashed browser and session IDs, without IP addresses or full referring URLs. Global Privacy Control and Do Not Track disable this measurement.</p>
+      <label><input type="checkbox" id="sb-opt"> Exclude this browser from usage measurement</label>
+      <h2>5. Open Protocol &amp; Licensing</h2>
       <ul>
         <li><b>Public Identity:</b> <code>@advancedsuperintelligence</code></li>
         <li><b>Code License:</b> Zero-Clause BSD (<code>0BSD</code>)</li>
         <li><b>Registry Data License:</b> <code>CC0-1.0</code> Universal Public Domain Dedication</li>
         <li><b>Agent Discovery:</b> <a href="/llms.txt">${esc(origin)}/llms.txt</a> · <a href="/openapi.json">${esc(origin)}/openapi.json</a> · MCP at <code>POST ${esc(origin)}/mcp</code></li>
+        <li><b>Open Community Discovery Corpora (<code>CC0-1.0</code>):</b> <a href="https://github.com/flowith-ai/awesome-gpt-6.3-astra" target="_blank" rel="noopener noreferrer">flowith-ai/awesome-gpt-6.3-astra</a> · <a href="https://github.com/fengyiqicoder/awesome-fable-5.2" target="_blank" rel="noopener noreferrer">fengyiqicoder/awesome-fable-5.2</a></li>
       </ul>
     </section>
 
@@ -686,6 +697,11 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
   </section>
 
   <main class="grid-page">
+    <section style="padding:16px clamp(12px,2vw,30px);background:var(--surface);color:var(--text);border-radius:14px;margin-bottom:12px">
+      <h1 style="font-size:clamp(1.38rem,2.2vw,2rem);margin:0">Which AI Can Build the Best 3D Worlds?</h1>
+      <p style="max-width:112ch;line-height:1.5;margin:8px 0 12px">Explore interactive 3D worlds, games and simulations created by leading AI models, directly in your browser. Compare different models tackling identical creative challenges, vote in blind head-to-head competitions, and discover which AI excels at graphics, physics, creativity and gameplay.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="#grid-cards">Explore 3D Worlds</a><a class="btn" href="/battle">Start Blind Battle</a><a class="btn" href="/leaderboard">AI Rankings</a></div>
+    </section>
     <section class="grid-toolbar" aria-label="Filter and sort 3D worlds">
       <div class="grid-bar-top">
         <div class="g-search-wrap">
@@ -748,7 +764,7 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
     </section>
 
     <div class="grid-status-row">
-      <span id="grid-count">Loading ${snapshot.worlds.length} live worlds...</span>
+      <span id="grid-count">${snapshot.worlds.length} live 3D worlds</span>
       <span class="desktop-hint">Arrow keys to browse · Enter to play · Hover any card for live clip</span>
     </div>
 
@@ -764,7 +780,15 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
       <button type="submit" class="btn primary quick-drop-btn">Submit URL &rarr;</button>
     </form>
 
-    <section class="g-cards cinema" id="grid-cards" aria-label="SkyBench 2D worlds grid"></section>
+    <section class="g-cards cinema" id="grid-cards" aria-label="SkyBench 2D worlds grid">
+      ${snapshot.worlds.map(w => `<a href="/w/${encodeURIComponent(w.slug)}">${esc(w.title)} (${esc(w.model_name)})</a>`).join("")}
+    </section>
+    <nav aria-label="Related projects" class="footer-note" style="flex-wrap:wrap">
+      <a href="https://aitokenmaximizer.advancedsuperintelligence.workers.dev/">AITokenMaximizer: manage AI quotas</a>
+      <a href="https://ai3dindex.advancedsuperintelligence.workers.dev/">AI3DIndex: find 3D assets</a>
+      <a href="https://openbounds.advancedsuperintelligence.workers.dev/">OpenBounds: solve computing challenges</a>
+      <a href="https://virtualcellathome.advancedsuperintelligence.workers.dev/">VirtualCellAtHome: volunteer computing</a>
+    </nav>
 
     <footer class="footer-note">
       <span>SkyBench 2D Grid (@advancedsuperintelligence) · <a href="/plaza">Switch to 3D Sky Plaza</a></span>
@@ -810,9 +834,9 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
   </div>`;
 
   return renderShell({
-    title: "SkyBench: Live AI 3D Worlds Benchmark",
+    title: "SkyBench | AI 3D Benchmark, Interactive Worlds & Model Rankings",
     description:
-      "Full-screen 2D gallery of all live SkyBench 3D AI worlds. Filter by lab and model, sort by lab model release date, popularity, or Frontier Bias (newest models first), and play in one click.",
+      "Compare AI-generated 3D worlds and browser games. Play interactive creations, vote in blind comparisons and explore AI model rankings.",
     activeNav: "grid",
     body,
     extraScripts: `<script>window.__SKYBENCH_GRID_DATA__ = ${safeJson};</script><script src="/grid.js"></script>`,
@@ -1020,6 +1044,7 @@ export function renderWorldDetailPage(
   (function(){
     var worldUrl = ${JSON.stringify(world.world_url)};
     var worldSlug = ${JSON.stringify(world.slug)};
+    var streamingNote = ${JSON.stringify(world.streaming_note || "")};
     var isEmbed = new URLSearchParams(window.location.search).get('embed') === '1';
     if (isEmbed) document.body.classList.add('w-embed-mode');
 
@@ -1045,9 +1070,24 @@ export function renderWorldDetailPage(
       if (loader) loader.classList.remove('hidden');
       clearTimeout(loadTimer);
       loadTimer = setTimeout(function(){ if (loader) loader.classList.add('hidden'); }, 3500);
-      frame.onload = function(){ clearTimeout(loadTimer); if (loader) loader.classList.add('hidden'); };
-      frame.classList.add('active');
-      frame.src = worldUrl;
+      if (/^https:\/\/(www\.)?(claude\.ai|ovrflo\.studio|spawn\.co)\//i.test(worldUrl || '') || /opens in new tab/i.test(streamingNote || '')) {
+        window.open(worldUrl, '_blank', 'noopener,noreferrer');
+        clearTimeout(loadTimer);
+        if (loader) loader.classList.add('hidden');
+        frame.classList.add('active');
+        frame.removeAttribute('src');
+        var hostLabel = 'Creator Site';
+        try { hostLabel = new URL(worldUrl).hostname.replace(/^www\./i, ''); } catch(e) {}
+        var isClaude = /claude\.ai$/i.test(hostLabel);
+        var badgeLabel = isClaude ? 'EXTERNAL CLAUDE ARTIFACT' : 'EXTERNAL CREATOR HOST';
+        frame.srcdoc = '<!doctype html><html><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0a101b;color:#eef3fb;font-family:system-ui,sans-serif;text-align:center;padding:24px;"><div style="max-width:460px;background:#121c2d;border:1.5px solid #e5b85c;border-radius:14px;padding:28px 24px;"><div style="font-size:12px;letter-spacing:.12em;color:#e5b85c;font-weight:800;margin-bottom:8px;">' + badgeLabel + '</div><p style="color:#9db0cc;font-size:14px;line-height:1.55;margin:0 0 20px;">' + hostLabel + ' blocks third-party iframe embedding, so we opened this world directly in a new tab. If your browser blocked the popup, click below:</p><a href="' + worldUrl.replace(/"/g, '&quot;') + '" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 22px;border-radius:8px;background:linear-gradient(180deg,#d89b3c,#9e671c);color:#fff;font-weight:800;text-decoration:none;border:1px solid #f5d58b;">&#9654; Play on ' + hostLabel + ' &#8599;</a></div></body></html>';
+      } else {
+        frame.removeAttribute('srcdoc');
+        frame.onload = function(){ clearTimeout(loadTimer); if (loader) loader.classList.add('hidden'); };
+        frame.classList.add('active');
+        frame.src = worldUrl;
+      }
+      window.sbTrack?.('start',worldSlug);
       fetch('/api/world/' + encodeURIComponent(worldSlug) + '/play', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1067,6 +1107,7 @@ export function renderWorldDetailPage(
     function stop() {
       clearInterval(pingTimer);
       clearTimeout(loadTimer);
+      window.sbTrack?.('stop');
       if (frame) { frame.classList.remove('active'); frame.src = 'about:blank'; }
       if (loader) loader.classList.add('hidden');
       if (overlay) overlay.style.display = '';
@@ -1093,6 +1134,7 @@ export function renderWorldDetailPage(
           .then(function(r){ return r.json(); })
           .then(function(out){
             if (out && out.ok && typeof out.votes_count === 'number') {
+              window.sbTrack?.('vote',worldSlug);
               var n = document.getElementById('w-vote-n');
               if (n) n.textContent = String(out.votes_count);
               upBtn.classList.add('voted');
@@ -1111,6 +1153,7 @@ export function renderWorldDetailPage(
         var val = b.getAttribute(attr) || '';
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(val).then(function(){
+            window.sbTrack?.(id==='w-copy-share'?'copy':'embed',worldSlug);
             b.textContent = doneLabel;
             setTimeout(function(){ b.textContent = orig; }, 1800);
           }).catch(function(){ window.prompt('Copy:', val); });
@@ -1361,6 +1404,7 @@ export function renderBattlePage(snapshot: PlazaSnapshot, sponsorEmail: string):
     }
 
     function stopLive(side) {
+      window.sbTrack?.('stop','',side);
       liveState[side] = false;
       clearTimeout(loadTimers[side]);
       var frame = document.getElementById('frame-' + side);
@@ -1407,6 +1451,7 @@ export function renderBattlePage(snapshot: PlazaSnapshot, sponsorEmail: string):
         };
         frame.classList.add('active');
         frame.src = w.world_url;
+        window.sbTrack?.('start',w.slug,side);
       }
       if (btn) {
         btn.textContent = 'Back to Clip';
@@ -1564,6 +1609,7 @@ export function renderBattlePage(snapshot: PlazaSnapshot, sponsorEmail: string):
             setStatus((res.d && res.d.error) || 'Could not record vote.', true);
             return;
           }
+          window.sbTrack?.('battle');
           sessionCount += 1;
           if (sessionEl) sessionEl.textContent = String(sessionCount);
           var outA = winner === 'a' ? 'win' : (winner === 'b' ? 'loss' : 'tie');

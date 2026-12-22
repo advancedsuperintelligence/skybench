@@ -907,7 +907,7 @@ export async function recordWorldReport(
 
 export async function pingSingleWorld(
   db: D1Database,
-  row: { id: string; slug: string; world_url: string; consecutive_misses: number; status: WorldStatus },
+  row: { id: string; slug: string; world_url: string; consecutive_misses: number; status: WorldStatus; streaming_note?: string },
   fetcher: WorldFetchFn = fetch
 ): Promise<{ slug: string; status: WorldStatus; misses: number; http_status: number; latency_ms: number }> {
   const t0 = Date.now();
@@ -933,7 +933,10 @@ export async function pingSingleWorld(
     }
     httpStatus = res.status;
     if (res.ok) {
-      const frameErrs = checkFrameHeaders(res.headers);
+      const opensInNewTab =
+        /^https:\/\/(www\.)?(claude\.ai|ovrflo\.studio|spawn\.co)\//i.test(row.world_url || "") ||
+        /opens in new tab/i.test(row.streaming_note || "");
+      const frameErrs = opensInNewTab ? [] : checkFrameHeaders(res.headers);
       ok = frameErrs.length === 0;
     }
   } catch {
@@ -973,14 +976,14 @@ export async function runStaggeredHeartbeatBatch(
 ): Promise<{ checked: number; online: number; fading: number; offline: number }> {
   const candidates = await db
     .prepare(
-      `SELECT id, slug, world_url, consecutive_misses, status
+      `SELECT id, slug, world_url, consecutive_misses, status, streaming_note
        FROM worlds
        WHERE status != 'quarantined'
        ORDER BY last_checked_at ASC
        LIMIT ?`
     )
     .bind(Math.max(1, Math.min(25, limit)))
-    .all<{ id: string; slug: string; world_url: string; consecutive_misses: number; status: WorldStatus }>();
+    .all<{ id: string; slug: string; world_url: string; consecutive_misses: number; status: WorldStatus; streaming_note: string }>();
 
   const rows = candidates.results || [];
   let online = 0;

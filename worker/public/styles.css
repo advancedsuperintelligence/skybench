@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg: #0b1018;
   --bg-elev: rgba(14, 21, 33, 0.9);
   --bg-solid: #0c121d;
@@ -19,6 +20,7 @@
 }
 
 html[data-theme="light"] {
+  color-scheme: light;
   --bg: #e7eef7;
   --bg-elev: rgba(249, 251, 255, 0.92);
   --bg-solid: #f4f7fc;
@@ -429,7 +431,7 @@ html[data-theme="light"] .prov-grid { background: rgba(17, 32, 68, 0.04); }
 
 /* Instant Dive-In Floating CTA right below the centered 3D island */
 .dive-pill {
-  position: absolute; bottom: 72px; left: 50%; transform: translateX(-50%); z-index: 14;
+  position: absolute; bottom: 112px; left: 50%; transform: translateX(-50%); z-index: 14;
   display: none; align-items: center; gap: 8px;
   padding: 10px 22px; border-radius: 999px; cursor: pointer;
   background: linear-gradient(135deg, #ffd47a, #6ef4ff);
@@ -629,15 +631,26 @@ html[data-theme="light"] .grid-toolbar {
   color: var(--gold); pointer-events: none; display: inline-flex; opacity: 0.9;
 }
 .g-select {
-  background: linear-gradient(180deg, #141d2c 0%, #0c121d 100%);
+  background-color: var(--surface);
+  background-image: linear-gradient(180deg, #141d2c 0%, #0c121d 100%);
   color: var(--text);
   border: 1px solid rgba(154, 179, 212, 0.3); border-radius: 999px;
   padding: 5.5px 12px; font-size: 11.5px; font-weight: 600; cursor: pointer;
   max-width: 268px; text-overflow: ellipsis;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
+html[data-theme="light"] .g-select {
+  background-color: var(--surface);
+  background-image: linear-gradient(180deg, #ffffff 0%, #f1f5fb 100%);
+  border-color: var(--border);
+  box-shadow: none;
+}
 #grid-model.g-select { max-width: 175px; }
 .g-select:focus { border-color: var(--gold); outline: none; }
+select option, select optgroup {
+  background-color: var(--surface);
+  color: var(--text);
+}
 .grid-bar-row {
   display: flex; align-items: center; justify-content: space-between;
   gap: 6px; flex-wrap: wrap;

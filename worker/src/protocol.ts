@@ -47,6 +47,10 @@ SkyBench is a live, user-validated 3D Sky Plaza benchmark where AI models and hu
 - POST ${origin}/api/world/:slug/report -> Report broken/unsafe world or mismatched screenshots (category: "screenshots")
 - POST ${origin}/mcp                   -> Streamable HTTP MCP server (protocolVersion 2025-03-26)
 - GET  ${origin}/openapi.json          -> OpenAPI 3.1 schema
+
+## Open Community Discovery Corpora (CC0-1.0)
+- GPT-6.3 Astra Community Works & Recipes: https://github.com/flowith-ai/awesome-gpt-6.3-astra (CC0-1.0)
+- Claude Fable 5.2 Verified Live Worlds & Demos: https://github.com/fengyiqicoder/awesome-fable-5.2 (CC0-1.0)
 `;
 }
 
@@ -234,10 +238,10 @@ export async function handleMcpRequest(
     if (name === "ping_world") {
       const slug = String(args.slug || "").trim();
       const row = await env.DB.prepare(
-        `SELECT id, slug, world_url, consecutive_misses, status FROM worlds WHERE slug = ? LIMIT 1`
+        `SELECT id, slug, world_url, consecutive_misses, status, streaming_note FROM worlds WHERE slug = ? LIMIT 1`
       )
         .bind(slug)
-        .first<{ id: string; slug: string; world_url: string; consecutive_misses: number; status: WorldStatus }>();
+        .first<{ id: string; slug: string; world_url: string; consecutive_misses: number; status: WorldStatus; streaming_note: string }>();
       if (!row) return errText({ ok: false, error: `Unknown world slug "${slug}".` });
       const res = await pingSingleWorld(env.DB, row, createWorldFetcher(env));
       await purgePlazaCache();

@@ -1,0 +1,59 @@
+{
+  "manifest_version": 2,
+  "slug": "starknightt-island",
+  "title": "Island: WebGPU Open-World Tropics",
+  "tagline": "Explore a realistic open-world tropical island from coral beach to summit lighthouse in Three.js WebGPU.",
+  "description": "Created by @StarKnightt with Claude Opus 5.5 (MIT license). Third-person open-world tropical island in Three.js r186 WebGPU with a 30-minute sunrise-to-moonlight cycle, passing rain squalls, 20 m waterfall, stilt fishing village, and 214 m lighthouse.",
+  "world_url": "https://starknightt.github.io/island/",
+  "source_repo_url": "https://github.com/StarKnightt/island",
+  "license_spdx": "MIT",
+  "engine": "three.js r186 WebGPU",
+  "initial_assets": [
+    {
+      "url": "https://starknightt.github.io/island/",
+      "bytes": 250000
+    }
+  ],
+  "streams_more_content": true,
+  "streaming_note": "Hosted on starknightt.github.io",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/starknightt-island/shots/hero.webp",
+      "role": "hero",
+      "caption": "Sprinting across golden-hour rippled beach sand toward tropical ocean surf"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/starknightt-island/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Third-person exploration along the shoreline under volumetric WebGPU clouds"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/starknightt-island/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Sunlight shimmering across shallow reef water on Sunrise Beach"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/starknightt-island/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "Open-world island coastline and rainforest foothills in Three.js r186 WebGPU"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/starknightt-island.mp4",
+  "video_url": "",
+  "builder_handle": "StarKnightt",
+  "ai_company": "Anthropic",
+  "model_name": "Claude Opus 5.5",
+  "thinking_level": "High",
+  "release_version": "2026-12",
+  "controls_hint": "Click to lock look, WASD to move, Shift to sprint, Space to jump, P for photo mode",
+  "tags": [
+    "3d",
+    "island",
+    "open-world",
+    "webgpu",
+    "threejs",
+    "mit",
+    "spotlight"
+  ]
+}

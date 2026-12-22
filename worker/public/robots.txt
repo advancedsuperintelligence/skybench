@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://skybench.advancedsuperintelligence.workers.dev/sitemap.xml

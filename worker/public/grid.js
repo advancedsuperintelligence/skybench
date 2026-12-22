@@ -619,6 +619,7 @@
       const res = await fetch(`/api/world/${encodeURIComponent(slug)}/vote`, { method: "POST" });
       const out = await res.json();
       if (out && out.ok) {
+        window.sbTrack?.('vote',slug);
         const w = allWorlds.find((x) => x.slug === slug);
         if (w && typeof out.votes_count === "number") w.votes_count = out.votes_count;
         if (btnEl) {
@@ -682,11 +683,31 @@
       if (portalLoader) portalLoader.classList.add("hidden");
     }, 3500);
 
-    portalFrame.onload = () => {
+    const isExternalOnly =
+      /^https:\/\/(www\.)?(claude\.ai|ovrflo\.studio|spawn\.co)\//i.test(w.world_url || "") ||
+      /opens in new tab/i.test(w.streaming_note || "");
+    if (isExternalOnly) {
+      window.open(w.world_url, "_blank", "noopener,noreferrer");
       clearTimeout(loaderTimeout);
       if (portalLoader) portalLoader.classList.add("hidden");
-    };
-    portalFrame.src = w.world_url;
+      const safeTitle = String(w.title || "World").replace(/[<>&"]/g, "");
+      const safeUrl = String(w.world_url || "").replace(/"/g, "&quot;");
+      let hostLabel = "Creator Site";
+      try {
+        hostLabel = new URL(w.world_url).hostname.replace(/^www\./i, "");
+      } catch {}
+      const badgeLabel = /claude\.ai$/i.test(hostLabel) ? "EXTERNAL CLAUDE ARTIFACT" : "EXTERNAL CREATOR HOST";
+      portalFrame.removeAttribute("src");
+      portalFrame.srcdoc = `<!doctype html><html><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0a101b;color:#eef3fb;font-family:system-ui,sans-serif;text-align:center;padding:24px;"><div style="max-width:460px;background:#121c2d;border:1.5px solid #e5b85c;border-radius:14px;padding:28px 24px;box-shadow:0 20px 50px rgba(0,0,0,.6);"><div style="font-size:12px;letter-spacing:.12em;color:#e5b85c;font-weight:800;margin-bottom:8px;">${badgeLabel}</div><h2 style="margin:0 0 10px;font-size:24px;">${safeTitle}</h2><p style="color:#9db0cc;font-size:14px;line-height:1.55;margin:0 0 20px;">${hostLabel} blocks third-party iframe embedding, so we opened this world directly in a new tab. If your browser blocked the popup, click below:</p><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 22px;border-radius:8px;background:linear-gradient(180deg,#d89b3c,#9e671c);color:#fff;font-weight:800;text-decoration:none;border:1px solid #f5d58b;">&#9654; Play ${safeTitle} on ${hostLabel} &#8599;</a></div></body></html>`;
+    } else {
+      portalFrame.removeAttribute("srcdoc");
+      portalFrame.onload = () => {
+        clearTimeout(loaderTimeout);
+        if (portalLoader) portalLoader.classList.add("hidden");
+      };
+      portalFrame.src = w.world_url;
+    }
+    window.sbTrack?.('start',w.slug);
     portalOverlay.classList.add("open");
     document.body.style.overflow = "hidden";
 
@@ -707,6 +728,7 @@
   }
 
   function closeWorldPortal() {
+    window.sbTrack?.('stop');
     activePortalWorld = null;
     clearInterval(playPingTimer);
     clearTimeout(loaderTimeout);

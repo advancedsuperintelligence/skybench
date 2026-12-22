@@ -1,0 +1,58 @@
+{
+  "manifest_version": 2,
+  "slug": "skyrift-sky-city-racing",
+  "title": "SkyRift: Sky City Racing",
+  "tagline": "High-speed 3D aerial highway supercar racer with nitro boosts across futuristic Sky City circuits.",
+  "description": "Shared by @PlayAstrocade (created by canadiangamer123). Mobile-ready 3D browser arcade racer featuring 7-car grid races, nitro boost chains, and elevated sci-fi city tracks playable directly with zero sign-in.",
+  "world_url": "https://www.astrocade.com/games/skyrift-sky-city-racing/01M9MGKR15QHM0BNX8JVHV96E6",
+  "source_repo_url": "https://x.com/PlayAstrocade/status/2131795096723206491",
+  "license_spdx": "All Rights Reserved (Linked)",
+  "engine": "WebGL / Three.js",
+  "initial_assets": [
+    {
+      "url": "https://www.astrocade.com/games/skyrift-sky-city-racing/01M9MGKR15QHM0BNX8JVHV96E6",
+      "bytes": 250000
+    }
+  ],
+  "streams_more_content": true,
+  "streaming_note": "Hosted on astrocade.com (direct guest play, no sign-in required)",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/skyrift-sky-city-racing/shots/hero.webp",
+      "role": "hero",
+      "caption": "Blasting at 175+ KM/H with Nitro boost on an elevated Sky City circuit"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/skyrift-sky-city-racing/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Chasing rival 3D supercars up futuristic banked skyway turns"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/skyrift-sky-city-racing/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Live race HUD showing lap timer, track minimap, and nitro charge"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/skyrift-sky-city-racing/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "High-speed cornering across the aerial SkyRift highway"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/skyrift-sky-city-racing.mp4",
+  "video_url": "",
+  "builder_handle": "PlayAstrocade",
+  "ai_company": "Astrocade",
+  "model_name": "Astrocade AI",
+  "thinking_level": "Community Build",
+  "release_version": "2026-12-13",
+  "controls_hint": "Click Play and Start Race; WASD, Arrows, or touch to steer and trigger nitro",
+  "tags": [
+    "3d",
+    "racing",
+    "arcade",
+    "mobile",
+    "sci-fi",
+    "spotlight"
+  ]
+}

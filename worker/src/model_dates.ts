@@ -19,6 +19,7 @@ interface ReleaseRule {
 
 const RELEASE_RULES: ReleaseRule[] = [
   // December 2026 frontier & stealth checkpoint releases
+  { match: /gpt[\s-]*6\.3\s*astra|astra\s*6\.3/i, released_at: "2026-12-11", label: "Dec 11, 2026" },
   { match: /opus\s*5\.6/i, released_at: "2026-12-10", label: "Dec 10, 2026" },
   { match: /glm[\s-]*5\.4/i, released_at: "2026-12-10", label: "Dec 10, 2026" },
   { match: /gemini\s*(?:4\s*)?neon/i, released_at: "2026-12-09", label: "Dec 9, 2026" },

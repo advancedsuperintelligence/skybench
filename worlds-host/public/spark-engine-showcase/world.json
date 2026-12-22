@@ -1,0 +1,60 @@
+{
+  "manifest_version": 2,
+  "slug": "spark-engine-showcase",
+  "title": "Spark Engine: Rainy Street Showcase",
+  "tagline": "Tactical third-person rainy neon street combat showcase built on the MIT WebGPU Spark Engine.",
+  "description": "Created by Greg DeSciscio with Claude Opus 5.5 (MIT license, CC0 Poly Haven & Quaternius assets). Playable WebGPU tactical shooter demo built on Spark Engine featuring Three.js WebGPU rendering, Rapier physics, navmesh AI cover combat, puddle reflections, and GPU rain.",
+  "world_url": "https://sparkdemo.gregdesciscio.com/",
+  "source_repo_url": "https://github.com/GregDeSciscio/spark-engine",
+  "license_spdx": "MIT",
+  "engine": "Spark Engine (Three.js WebGPU)",
+  "initial_assets": [
+    {
+      "url": "https://sparkdemo.gregdesciscio.com/",
+      "bytes": 250000
+    }
+  ],
+  "streams_more_content": true,
+  "streaming_note": "Hosted on sparkdemo.gregdesciscio.com",
+  "screenshots": [
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/spark-engine-showcase/shots/hero.webp",
+      "role": "hero",
+      "caption": "Tactical firefight on a rain-slicked neon street in the Spark Engine WebGPU showcase"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/spark-engine-showcase/shots/play-1.webp",
+      "role": "gameplay",
+      "caption": "Screen-space puddle reflections, muzzle flashes, and navmesh hostile AI under GPU rain"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/spark-engine-showcase/shots/play-2.webp",
+      "role": "gameplay",
+      "caption": "Advancing toward the objective square with live visibility and ammo HUD"
+    },
+    {
+      "url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/spark-engine-showcase/shots/play-3.webp",
+      "role": "gameplay",
+      "caption": "Real-time WebGPU clustered lighting and Rapier physics combat"
+    }
+  ],
+  "screenshots_are_real_gameplay": true,
+  "preview_clip_url": "https://skybench-worlds.advancedsuperintelligence.workers.dev/clips/spark-engine-showcase.mp4",
+  "video_url": "",
+  "builder_handle": "GregDeSciscio",
+  "ai_company": "Anthropic",
+  "model_name": "Claude Opus 5.5",
+  "thinking_level": "High",
+  "release_version": "2026-12",
+  "controls_hint": "Click to lock mouse, WASD move, Shift sprint, RMB aim, LMB fire, R reload, C crouch",
+  "tags": [
+    "3d",
+    "webgpu",
+    "shooter",
+    "engine",
+    "rapier",
+    "threejs",
+    "mit",
+    "spotlight"
+  ]
+}

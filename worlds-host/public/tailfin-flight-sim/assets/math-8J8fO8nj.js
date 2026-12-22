@@ -1,0 +1,1 @@
+function e(e,t,n){return e<t?t:e>n?n:e}function t(e,t,n,r){return e+(t-e)*(1-Math.exp(-n*r))}function n(e){if(!Number.isFinite(e))return 0;let t=e%(Math.PI*2);return t>Math.PI&&(t-=Math.PI*2),t<-Math.PI&&(t+=Math.PI*2),t}export{t as n,n as r,e as t};

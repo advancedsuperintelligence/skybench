@@ -90,6 +90,8 @@ const state = {
   targetPitch: -0.02,
   fov: 54,
   targetFov: 54,
+  pos: new THREE.Vector3(0, 2.55, 0),
+  targetPos: new THREE.Vector3(0, 2.55, 0),
   dragging: false,
   moved: false,
   lastX: 0,
@@ -97,7 +99,7 @@ const state = {
   lastMoveTime: 0,
   velYaw: 0,
   turnAnim: null,
-  keys: { left: false, right: false },
+  keys: { forward: false, back: false, left: false, right: false, up: false, down: false },
 };
 
 function isLightMode() {
@@ -141,8 +143,8 @@ const SUNSET = {
   sunColor: 0xfff0c2,
   sunDir: new THREE.Vector3(0.62, 0.2, -0.76).normalize(),
   fogColor: 0xd6a678,
-  fogNear: 105,
-  fogFar: 440,
+  fogNear: 135,
+  fogFar: 560,
   hemiSky: 0x6d86a8,
   hemiGround: 0x28221e,
   hemiI: 0.95,
@@ -176,8 +178,8 @@ const DAYLIGHT = {
   sunColor: 0xfff6dc,
   sunDir: new THREE.Vector3(0.52, 0.48, -0.71).normalize(),
   fogColor: 0xcfe2f2,
-  fogNear: 115,
-  fogFar: 460,
+  fogNear: 145,
+  fogFar: 580,
   hemiSky: 0xd8ecff,
   hemiGround: 0x6a7f96,
   hemiI: 1.18,
@@ -2116,8 +2118,110 @@ function makeLabelTexture(world) {
   return canvasTex(c);
 }
 
-function buildRingGuides() {
+function tierElevationY(tier) {
+  if (tier === 0) return 0.0;
+  if (tier < 0) return tier * 11.0;
+  return tier * 12.0;
+}
+
+function computeCylindricalLayout(worlds) {
+  const ring1 = worlds.filter((w) => w.ring === 1);
+  const rest = worlds.filter((w) => w.ring !== 1);
+  const usedRings = [];
+
+  // Balanced 3-ring x 3-level (-1, 0, +1) 3D amphitheater:
+  // Inner (r=30): L0 (7 flagships), L+1 (12), L-1 (12) = 31
+  // Middle (r=52): L0 (20), L+1 (20), L-1 (20) = 60 (cumulative 91)
+  // Outer (r=74): L0 (26), L+1 (26), L-1 (26) = 78 (cumulative 169)
+  // Beyond 169: expands cleanly to Ring 4 (r=96) across L0, L+1, L-1
+  const placeBand = (chunk, bandIdx, ringNum, radius, tier, customAngles = null) => {
+    if (chunk.length === 0) return;
+    const y = tierElevationY(tier);
+    const step = 360 / Math.max(1, chunk.length);
+    const stagger = ((ringNum + Math.abs(tier)) % 2) * (step * 0.5);
+    chunk.forEach((w, i) => {
+      const deg =
+        customAngles && typeof customAngles[i] === "number"
+          ? customAngles[i]
+          : (i * step + stagger) % 360;
+      const rad = (deg * Math.PI) / 180;
+      w.plazaBand = bandIdx;
+      w.plazaRing = ringNum;
+      w.plazaTier = tier;
+      w.plazaRadius = radius;
+      w.plazaAngleDeg = deg;
+      w.plazaX = Math.sin(rad) * radius;
+      w.plazaY = y;
+      w.plazaZ = -Math.cos(rad) * radius;
+    });
+    usedRings.push({ band: bandIdx, ring: ringNum, tier, radius, y });
+  };
+
+  // Band 0: Ring 1 flagship spotlights at r=30, y=0
+  placeBand(
+    ring1,
+    0,
+    1,
+    30,
+    0,
+    ring1.map((w, i) => (typeof w.angle_deg === "number" ? w.angle_deg : (i * 360) / Math.max(1, ring1.length)))
+  );
+
+  const bands = [
+    { ring: 1, radius: 30, tier: 1, cap: 12 },
+    { ring: 1, radius: 30, tier: -1, cap: 12 },
+    { ring: 2, radius: 52, tier: 0, cap: 20 },
+    { ring: 2, radius: 52, tier: 1, cap: 20 },
+    { ring: 2, radius: 52, tier: -1, cap: 20 },
+    { ring: 3, radius: 74, tier: 0, cap: 26 },
+    { ring: 3, radius: 74, tier: 1, cap: 26 },
+    { ring: 3, radius: 74, tier: -1, cap: 26 },
+  ];
+
+  let cursor = 0;
+  let bIdx = 0;
+  while (cursor < rest.length) {
+    let spec;
+    if (bIdx < bands.length) {
+      spec = bands[bIdx];
+    } else {
+      const extra = bIdx - bands.length;
+      const extraRing = 4 + Math.floor(extra / 3);
+      const extraTiers = [0, 1, -1];
+      spec = {
+        ring: extraRing,
+        radius: 74 + (extraRing - 3) * 22,
+        tier: extraTiers[extra % 3],
+        cap: 30 + (extraRing - 4) * 6,
+      };
+    }
+    const chunk = rest.slice(cursor, cursor + spec.cap);
+    placeBand(chunk, bIdx + 1, spec.ring, spec.radius, spec.tier);
+    cursor += chunk.length;
+    bIdx++;
+  }
+
+  return usedRings;
+}
+
+function buildRingGuides(tiers = []) {
   while (ringGroup.children.length) ringGroup.remove(ringGroup.children[0]);
+  const light = isLightMode();
+  for (const t of tiers) {
+    if (!t || !t.radius) continue;
+    const isHero = t.ring === 1 && t.tier === 0;
+    const geo = new THREE.TorusGeometry(t.radius, isHero ? 0.11 : 0.08, 8, 128);
+    const mat = new THREE.MeshBasicMaterial({
+      color: isHero ? 0xf2c96b : light ? 0x3b82f6 : 0x72e2cb,
+      transparent: true,
+      opacity: isHero ? 0.36 : 0.18,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.rotation.x = Math.PI / 2;
+    mesh.position.y = t.y - 1.1;
+    ringGroup.add(mesh);
+  }
 }
 
 let playBtnTexCache = null;
@@ -2185,10 +2289,12 @@ function upgradeExistingIslandModels() {
 
 function createSkyIsland(world, index = 0) {
   const g = new THREE.Group();
-  const baseY = world.ring === 1 ? 0.0 : world.ring === 2 ? 1.6 : 3.2;
-  g.position.set(world.x, baseY, world.z);
+  const px = typeof world.plazaX === "number" ? world.plazaX : world.x;
+  const baseY = typeof world.plazaY === "number" ? world.plazaY : 0.0;
+  const pz = typeof world.plazaZ === "number" ? world.plazaZ : world.z;
+  g.position.set(px, baseY, pz);
   g.lookAt(0, baseY, 0); // local +Z faces the observatory
-  const scale = world.ring === 1 ? 1.08 : world.ring === 2 ? 1.0 : 0.94;
+  const scale = world.plazaTier === 0 ? 1.05 : 0.96;
   g.scale.setScalar(scale);
 
   // 1. Floating Sky Island Base GLB (or procedural fallback) at origin (0, 0, 0)
@@ -2231,8 +2337,8 @@ function createSkyIsland(world, index = 0) {
     }
   }
 
-  // 3. Curved parabolic cascading waterfall (outer + inner rushing water layers) + billowing spray mist
-  if (world.playable) {
+  // 3. Curved parabolic cascading waterfall on the main horizon tier only (keeps upper/lower stacked decks clean)
+  if (world.playable && world.plazaTier === 0) {
     const wfGroup = new THREE.Group();
     wfGroup.position.set(-2.55, -0.35, 2.35);
     wfGroup.rotation.y = -0.36;
@@ -2303,6 +2409,12 @@ function createSkyIsland(world, index = 0) {
   });
 
   const coreClickables = [];
+  const rHoriz = Math.max(0.01, Math.hypot(px, pz));
+  const screenCenter = new THREE.Vector3(
+    px - (px / rHoriz) * 0.25 * scale,
+    baseY + 2.45 * scale,
+    pz - (pz / rHoriz) * 0.25 * scale
+  );
   const entry = {
     world,
     group: g,
@@ -2315,6 +2427,7 @@ function createSkyIsland(world, index = 0) {
     staticTex: null,
     playBtnMesh: null,
     baseY,
+    screenCenter,
   };
 
   const heroShot = (world.screenshots && world.screenshots.find((s) => s.role === "hero")) || null;
@@ -2465,7 +2578,9 @@ function populatePlaza(data) {
   animatedThrusters.length = 0;
   animatedWaterfalls.length = 0;
 
-  buildRingGuides(data.rings || []);
+  const tiers = computeCylindricalLayout(data.worlds || []);
+  plaza.plazaTiers = tiers;
+  buildRingGuides(tiers);
   (data.worlds || []).forEach((w, idx) => {
     createSkyIsland(w, idx);
   });
@@ -2521,20 +2636,42 @@ function shortestYawTarget(current, desired) {
   return current + diff;
 }
 
-function lookAtAngleDeg(deg) {
-  const desired = shortestYawTarget(state.yaw, angleDegToYaw(deg));
-  const diff = desired - state.yaw;
+function flyCameraTo(destPos, destYaw, destPitch, durationOverride = null) {
+  const desiredYaw = shortestYawTarget(state.yaw, destYaw);
+  const diffYaw = desiredYaw - state.yaw;
+  const moveDist = state.pos.distanceTo(destPos);
+  const dur = durationOverride ?? clamp(Math.max(computeTurnDuration(diffYaw) * 0.75, moveDist / 58, 0.55), 0.55, 1.35);
   state.velYaw = 0;
+  arrivalElapsed = 2.0; // cancel initial load glide if user navigates
   state.turnAnim = {
+    startPos: state.pos.clone(),
+    endPos: destPos.clone(),
     startYaw: state.yaw,
-    endYaw: desired,
+    endYaw: desiredYaw,
     startPitch: state.pitch,
-    endPitch: -0.02,
+    endPitch: clamp(destPitch, -1.25, 1.25),
     elapsed: 0,
-    duration: computeTurnDuration(diff),
+    duration: dur,
   };
-  state.targetYaw = desired;
-  state.targetPitch = -0.02;
+  state.targetPos.copy(destPos);
+  state.targetYaw = desiredYaw;
+  state.targetPitch = clamp(destPitch, -1.25, 1.25);
+}
+
+function lookAtAngleDeg(deg) {
+  flyCameraTo(state.pos.clone(), angleDegToYaw(deg), -0.02);
+}
+
+function returnToObservatory() {
+  const homePos = new THREE.Vector3(0, 2.55, 0);
+  flyCameraTo(homePos, state.yaw, -0.02, 0.85);
+  state.targetFov = 54;
+  playSkyChime(440, 0.16, 0.03);
+}
+
+const homePosBtn = document.getElementById("btn-home-pos");
+if (homePosBtn) {
+  homePosBtn.addEventListener("click", returnToObservatory);
 }
 
 function syncDivePill(w) {
@@ -2556,8 +2693,23 @@ if (divePill) {
 
 function focusWorld(world, openCard = true) {
   selectedWorld = world;
-  lookAtAngleDeg(world.angle_deg);
-  state.targetFov = world.ring === 1 ? 50 : 44;
+  const px = typeof world.plazaX === "number" ? world.plazaX : world.x;
+  const baseY = typeof world.plazaY === "number" ? world.plazaY : 0.0;
+  const pz = typeof world.plazaZ === "number" ? world.plazaZ : world.z;
+  const rHoriz = Math.hypot(px, pz);
+  const standOff = 13.5;
+  const vx = rHoriz > 0.01 ? px - (px / rHoriz) * standOff : 0;
+  const vz = rHoriz > 0.01 ? pz - (pz / rHoriz) * standOff : standOff;
+  const destPos = new THREE.Vector3(vx, clamp(baseY + 2.45, -17.0, 140.0), vz);
+  const targetY = baseY + 2.35;
+  const dx = px - destPos.x;
+  const dy = targetY - destPos.y;
+  const dz = pz - destPos.z;
+  const hDist = Math.max(0.01, Math.hypot(dx, dz));
+  const desiredYaw = Math.atan2(-dx, -dz);
+  const desiredPitch = Math.atan2(dy, hDist);
+  flyCameraTo(destPos, desiredYaw, desiredPitch);
+  state.targetFov = 50;
   syncDivePill(world);
   playSkyChime(587.33, 0.18, 0.035);
   if (openCard) renderInspectCard(world);
@@ -2729,6 +2881,7 @@ function renderInspectCard(w) {
 async function voteWorld(w) {
   const res = await fetch(`/api/world/${encodeURIComponent(w.slug)}/vote`, { method: "POST" }).then((r) => r.json()).catch(() => ({ ok: false }));
   if (res.ok) {
+    window.sbTrack?.('vote',w.slug);
     const prev = w.votes_count;
     w.votes_count = res.votes_count;
     const bv = document.getElementById("btn-vote");
@@ -2820,10 +2973,29 @@ function openPortalOverlay(w) {
     loaderTimeout = setTimeout(() => portalLoader.classList.add("hidden"), 3200);
   }
   playSkyChime(783.99, 0.28, 0.045);
-  portalFrame.onload = () => {
+  const isExternalOnly =
+    /^https:\/\/(www\.)?(claude\.ai|ovrflo\.studio|spawn\.co)\//i.test(w.world_url || "") ||
+    /opens in new tab/i.test(w.streaming_note || "");
+  if (isExternalOnly) {
+    window.open(w.world_url, "_blank", "noopener,noreferrer");
     if (portalLoader) portalLoader.classList.add("hidden");
-  };
-  portalFrame.src = w.world_url;
+    const safeTitle = String(w.title || "World").replace(/[<>&"]/g, "");
+    const safeUrl = String(w.world_url || "").replace(/"/g, "&quot;");
+    let hostLabel = "Creator Site";
+    try {
+      hostLabel = new URL(w.world_url).hostname.replace(/^www\./i, "");
+    } catch {}
+    const badgeLabel = /claude\.ai$/i.test(hostLabel) ? "EXTERNAL CLAUDE ARTIFACT" : "EXTERNAL CREATOR HOST";
+    portalFrame.removeAttribute("src");
+    portalFrame.srcdoc = `<!doctype html><html><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0a101b;color:#eef3fb;font-family:system-ui,sans-serif;text-align:center;padding:24px;"><div style="max-width:460px;background:#121c2d;border:1.5px solid #e5b85c;border-radius:14px;padding:28px 24px;box-shadow:0 20px 50px rgba(0,0,0,.6);"><div style="font-size:12px;letter-spacing:.12em;color:#e5b85c;font-weight:800;margin-bottom:8px;">${badgeLabel}</div><h2 style="margin:0 0 10px;font-size:24px;">${safeTitle}</h2><p style="color:#9db0cc;font-size:14px;line-height:1.55;margin:0 0 20px;">${hostLabel} blocks third-party iframe embedding, so we opened this world directly in a new tab. If your browser blocked the popup, click below:</p><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 22px;border-radius:8px;background:linear-gradient(180deg,#d89b3c,#9e671c);color:#fff;font-weight:800;text-decoration:none;border:1px solid #f5d58b;">&#9654; Play ${safeTitle} on ${hostLabel} &#8599;</a></div></body></html>`;
+  } else {
+    portalFrame.removeAttribute("srcdoc");
+    portalFrame.onload = () => {
+      if (portalLoader) portalLoader.classList.add("hidden");
+    };
+    portalFrame.src = w.world_url;
+  }
+  window.sbTrack?.('start',w.slug);
   portalOverlay.classList.add("open");
 
   // Record initial play + polite 15s active play heartbeat while visible
@@ -2844,11 +3016,30 @@ function openPortalOverlay(w) {
   }, 15000);
 }
 
+let portalCooldownUntil = 0;
+let lastPortalEntry = null;
+
 function closePortalOverlay() {
+  window.sbTrack?.('stop');
   clearInterval(playPingTimer);
   activePortalWorld = null;
   portalOverlay.classList.remove("open");
   portalFrame.src = "about:blank";
+  portalCooldownUntil = performance.now() + 1800;
+  if (lastPortalEntry) {
+    const w = lastPortalEntry.world;
+    const px = typeof w.plazaX === "number" ? w.plazaX : w.x;
+    const pz = typeof w.plazaZ === "number" ? w.plazaZ : w.z;
+    const rH = Math.max(0.01, Math.hypot(px, pz));
+    const backPos = new THREE.Vector3(
+      px - (px / rH) * 12.5,
+      clamp(lastPortalEntry.baseY + 2.45, -17.0, 140.0),
+      pz - (pz / rH) * 12.5
+    );
+    state.pos.copy(backPos);
+    state.targetPos.copy(backPos);
+    lastPortalEntry = null;
+  }
 }
 
 document.getElementById("portal-back").onclick = closePortalOverlay;
@@ -3039,9 +3230,9 @@ window.addEventListener("pointermove", (e) => {
     const dy = e.clientY - state.lastY;
     if (Math.hypot(dx, dy) > 4) state.moved = true;
     const k = radiansPerPixel(camera.fov, camera.aspect, canvas.clientWidth || window.innerWidth) * lookSensitivity;
-    state.targetYaw += dx * k;
-    state.targetPitch = clamp(state.targetPitch + dy * k, -0.35, 0.35);
-    state.velYaw = clamp((dx * k) / dt, -3.5, 3.5);
+    state.targetYaw -= dx * k;
+    state.targetPitch = clamp(state.targetPitch - dy * k, -1.28, 1.28);
+    state.velYaw = clamp((-dx * k) / dt, -3.5, 3.5);
     state.lastX = e.clientX;
     state.lastY = e.clientY;
     state.lastMoveTime = now;
@@ -3126,13 +3317,16 @@ canvas.addEventListener(
 
 function snapNeighborIsland(step) {
   if (!plaza || !plaza.worlds || plaza.worlds.length === 0) return;
-  const sorted = [...plaza.worlds].sort((a, b) => a.angle_deg - b.angle_deg);
+  const targetBand = selectedWorld && typeof selectedWorld.plazaBand === "number" ? selectedWorld.plazaBand : 0;
+  const bandList = plaza.worlds.filter((w) => (w.plazaBand ?? 0) === targetBand);
+  const pool = bandList.length > 0 ? bandList : plaza.worlds;
+  const sorted = [...pool].sort((a, b) => (a.plazaAngleDeg ?? a.angle_deg) - (b.plazaAngleDeg ?? b.angle_deg));
   let idx = selectedWorld ? sorted.findIndex((w) => w.slug === selectedWorld.slug) : -1;
   if (idx === -1) {
     const curDeg = (((-state.yaw * 180) / Math.PI) % 360 + 360) % 360;
     let bestD = 999;
     sorted.forEach((w, i) => {
-      const d = Math.abs((((w.angle_deg - curDeg + 540) % 360) - 180));
+      const d = Math.abs(((((w.plazaAngleDeg ?? w.angle_deg) - curDeg + 540) % 360) - 180));
       if (d < bestD) {
         bestD = d;
         idx = i;
@@ -3143,22 +3337,22 @@ function snapNeighborIsland(step) {
   if (next) focusWorld(next, true);
 }
 
-function snapRingIsland(ringStep) {
+function snapRingIsland(bandStep) {
   if (!plaza || !plaza.worlds || plaza.worlds.length === 0) return;
-  const rings = Array.from(new Set(plaza.worlds.map((w) => w.ring))).sort((a, b) => a - b);
-  if (rings.length === 0) return;
-  const curRing = selectedWorld ? selectedWorld.ring : rings[0];
+  const bands = Array.from(new Set(plaza.worlds.map((w) => w.plazaBand ?? 0))).sort((a, b) => a - b);
+  if (bands.length === 0) return;
+  const curBand = selectedWorld && typeof selectedWorld.plazaBand === "number" ? selectedWorld.plazaBand : 0;
   const curDeg = selectedWorld
-    ? selectedWorld.angle_deg
+    ? (selectedWorld.plazaAngleDeg ?? selectedWorld.angle_deg)
     : (((-state.yaw * 180) / Math.PI) % 360 + 360) % 360;
-  const rIdx = Math.max(0, rings.indexOf(curRing));
-  const targetRing = rings[(rIdx + ringStep + rings.length) % rings.length];
-  const candidates = plaza.worlds.filter((w) => w.ring === targetRing);
+  const rIdx = Math.max(0, bands.indexOf(curBand));
+  const targetBand = bands[(rIdx + bandStep + bands.length) % bands.length];
+  const candidates = plaza.worlds.filter((w) => (w.plazaBand ?? 0) === targetBand);
   if (candidates.length === 0) return;
   let best = candidates[0];
   let bestD = 999;
   for (const w of candidates) {
-    const d = Math.abs(((w.angle_deg - curDeg + 540) % 360) - 180);
+    const d = Math.abs((((w.plazaAngleDeg ?? w.angle_deg) - curDeg + 540) % 360) - 180);
     if (d < bestD) {
       bestD = d;
       best = w;
@@ -3167,7 +3361,7 @@ function snapRingIsland(ringStep) {
   if (best) focusWorld(best, true);
 }
 
-// Keyboard: Arrow keys step selected island (Left/Right around ring, Up/Down between rings), A/D smooth turn, Q/E prev/next, Enter plays, Esc closes
+// Keyboard: WASD full 3D fly, Space/E ascend, Shift/C/Q descend, Arrows step island/vertical ring, R home, Enter plays, Esc closes
 window.addEventListener("keydown", (e) => {
   if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   if (e.code === "Escape") {
@@ -3176,15 +3370,27 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (portalOverlay.classList.contains("open")) return;
-  if (e.code === "KeyA") {
+  const cancelAutoFly = () => {
     state.turnAnim = null;
     state.velYaw = 0;
-    state.keys.left = true;
+    arrivalElapsed = 2.0;
+  };
+  if (e.code === "KeyW") { cancelAutoFly(); state.keys.forward = true; }
+  if (e.code === "KeyS") { cancelAutoFly(); state.keys.back = true; }
+  if (e.code === "KeyA") { cancelAutoFly(); state.keys.left = true; }
+  if (e.code === "KeyD") { cancelAutoFly(); state.keys.right = true; }
+  if (e.code === "Space" || e.code === "KeyE") {
+    if (e.code === "Space") e.preventDefault();
+    cancelAutoFly();
+    state.keys.up = true;
   }
-  if (e.code === "KeyD") {
-    state.turnAnim = null;
-    state.velYaw = 0;
-    state.keys.right = true;
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "KeyC" || e.code === "KeyQ") {
+    cancelAutoFly();
+    state.keys.down = true;
+  }
+  if (e.code === "KeyR" && !e.repeat) {
+    e.preventDefault();
+    returnToObservatory();
   }
   if (e.code === "ArrowLeft") {
     e.preventDefault();
@@ -3206,13 +3412,21 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     openPortalOverlay(selectedWorld);
   }
-  if (e.code === "KeyQ" && !e.repeat) snapNeighborIsland(-1);
-  if (e.code === "KeyE" && !e.repeat) snapNeighborIsland(1);
 });
 
 window.addEventListener("keyup", (e) => {
+  if (e.code === "KeyW") state.keys.forward = false;
+  if (e.code === "KeyS") state.keys.back = false;
   if (e.code === "KeyA") state.keys.left = false;
   if (e.code === "KeyD") state.keys.right = false;
+  if (e.code === "Space" || e.code === "KeyE") state.keys.up = false;
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "KeyC" || e.code === "KeyQ") {
+    state.keys.down = false;
+  }
+});
+
+window.addEventListener("blur", () => {
+  state.keys.forward = state.keys.back = state.keys.left = state.keys.right = state.keys.up = state.keys.down = false;
 });
 
 // 2D Mini-Radar renderer + click-to-turn (Titan Protocol Obsidian & Warm-Gold)
@@ -3222,7 +3436,8 @@ function drawRadar() {
   const H = radarCanvas.height;
   const cx = W * 0.5;
   const cy = H * 0.5;
-  const maxR = Math.max(55, ...plaza.rings.map((r) => r.radius));
+  const ringRadii = Array.from(new Set((plaza.plazaTiers || []).map((t) => t.radius))).sort((a, b) => a - b);
+  const maxR = Math.max(82, ...(ringRadii.length ? ringRadii : [74])) + 8;
   const sc = (W * 0.43) / maxR;
   const light = isLightMode();
 
@@ -3230,29 +3445,29 @@ function drawRadar() {
   radarCtx.fillStyle = light ? "rgba(232,242,255,0.92)" : "rgba(16,13,11,0.94)";
   radarCtx.fillRect(0, 0, W, H);
 
-  for (const r of plaza.rings) {
+  for (const rRad of (ringRadii.length ? ringRadii : [30, 52, 74])) {
     radarCtx.strokeStyle =
-      r.ring === 1
+      rRad === 30
         ? light
           ? "rgba(182,126,34,0.65)"
           : "rgba(232,188,96,0.68)"
-        : r.ring === 99
-        ? "rgba(122,136,168,0.35)"
         : light
-        ? "rgba(130,152,182,0.38)"
-        : "rgba(216,176,94,0.28)";
-    radarCtx.lineWidth = r.ring === 1 ? 1.5 : 1;
+        ? "rgba(130,152,182,0.42)"
+        : "rgba(114,226,203,0.34)";
+    radarCtx.lineWidth = rRad === 30 ? 1.5 : 1;
     radarCtx.beginPath();
-    radarCtx.arc(cx, cy, r.radius * sc, 0, Math.PI * 2);
+    radarCtx.arc(cx, cy, rRad * sc, 0, Math.PI * 2);
     radarCtx.stroke();
   }
 
+  const camRx = clamp(cx + camera.position.x * sc, 6, W - 6);
+  const camRy = clamp(cy + camera.position.z * sc, 6, H - 6);
   const headingRad = -state.yaw - Math.PI / 2;
   const halfFov = ((camera.fov * Math.PI) / 180) * 0.55;
   radarCtx.fillStyle = light ? "rgba(176,126,36,0.18)" : "rgba(238,192,98,0.18)";
   radarCtx.beginPath();
-  radarCtx.moveTo(cx, cy);
-  radarCtx.arc(cx, cy, W * 0.44, headingRad - halfFov, headingRad + halfFov);
+  radarCtx.moveTo(camRx, camRy);
+  radarCtx.arc(camRx, camRy, W * 0.34, headingRad - halfFov, headingRad + halfFov);
   radarCtx.closePath();
   radarCtx.fill();
 
@@ -3265,9 +3480,11 @@ function drawRadar() {
   radarCtx.fillText("W", 9, cy + 3);
 
   const degNow = Math.round((((-state.yaw * 180) / Math.PI) % 360 + 360) % 360);
+  const altNow = Math.round(camera.position.y);
+  const altSign = altNow >= 0 ? "+" : "";
   const dirs16 = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
   if (radarHeadingEl) {
-    radarHeadingEl.textContent = `${String(degNow).padStart(3, "0")}\u00B0 ${dirs16[Math.round(degNow / 22.5) % 16]}`;
+    radarHeadingEl.textContent = `${String(degNow).padStart(3, "0")}\u00B0 ${dirs16[Math.round(degNow / 22.5) % 16]} · ALT ${altSign}${altNow}m`;
   }
   document.querySelectorAll("[data-dir-deg]").forEach((btn) => {
     const d = Number(btn.getAttribute("data-dir-deg"));
@@ -3276,11 +3493,15 @@ function drawRadar() {
   });
 
   for (const w of plaza.worlds) {
-    const px = cx + w.x * sc;
-    const py = cy + w.z * sc;
+    const wx = typeof w.plazaX === "number" ? w.plazaX : w.x;
+    const wz = typeof w.plazaZ === "number" ? w.plazaZ : w.z;
+    const wy = typeof w.plazaY === "number" ? w.plazaY : 0;
+    const px = cx + wx * sc;
+    const py = cy + wz * sc;
     const isSel = selectedWorld && selectedWorld.slug === w.slug;
     const match = activeCompanyFilter === "all" || w.ai_company === activeCompanyFilter;
-    radarCtx.globalAlpha = match ? 1.0 : 0.25;
+    const nearLevel = Math.abs(camera.position.y - (wy + 2.4)) < 7.5;
+    radarCtx.globalAlpha = !match ? 0.16 : isSel || nearLevel ? 1.0 : 0.32;
     radarCtx.fillStyle =
       w.status !== "online"
         ? w.status === "fading"
@@ -3290,7 +3511,7 @@ function drawRadar() {
         ? "#ff6b8b"
         : companyAccentHex(w.ai_company);
     radarCtx.beginPath();
-    radarCtx.arc(px, py, isSel ? 5.8 : 4.1, 0, Math.PI * 2);
+    radarCtx.arc(px, py, isSel ? 5.6 : nearLevel ? 4.0 : 2.6, 0, Math.PI * 2);
     radarCtx.fill();
     if (isSel) {
       radarCtx.strokeStyle = light ? "#0f1c38" : "#fff4d6";
@@ -3301,7 +3522,7 @@ function drawRadar() {
   radarCtx.globalAlpha = 1.0;
   radarCtx.fillStyle = light ? "#0f1c38" : "#f4cf7a";
   radarCtx.beginPath();
-  radarCtx.arc(cx, cy, 2.8, 0, Math.PI * 2);
+  radarCtx.arc(camRx, camRy, 3.2, 0, Math.PI * 2);
   radarCtx.fill();
 }
 
@@ -3313,12 +3534,17 @@ if (radarCanvas) {
     const y = ((e.clientY - rect.top) / rect.height) * radarCanvas.height;
     const cx = radarCanvas.width * 0.5;
     const cy = radarCanvas.height * 0.5;
-    const maxR = Math.max(55, ...plaza.rings.map((r) => r.radius));
+    const ringRadii = Array.from(new Set((plaza.plazaTiers || []).map((t) => t.radius)));
+    const maxR = Math.max(82, ...(ringRadii.length ? ringRadii : [74])) + 8;
     const sc = (radarCanvas.width * 0.43) / maxR;
     let best = null;
     let bestD = 18;
     for (const w of plaza.worlds) {
-      const d = Math.hypot(x - (cx + w.x * sc), y - (cy + w.z * sc));
+      const wx = typeof w.plazaX === "number" ? w.plazaX : w.x;
+      const wz = typeof w.plazaZ === "number" ? w.plazaZ : w.z;
+      const wy = typeof w.plazaY === "number" ? w.plazaY : 0;
+      const levelPenalty = Math.abs(camera.position.y - (wy + 2.4)) < 7.5 ? 0 : 6;
+      const d = Math.hypot(x - (cx + wx * sc), y - (cy + wz * sc)) + levelPenalty;
       if (d < bestD) {
         bestD = d;
         best = w;
@@ -3361,8 +3587,12 @@ async function refreshPlaza(resetCamera = true) {
 
 refreshPlaza(true);
 
-// Animation loop (rock-steady islands; living ocean, waterfalls, thrusters, helicopters, cargo ships)
+// Animation loop (rock-steady islands; full 3D free-flight camera; living ocean, waterfalls, thrusters, helicopters, cargo ships)
 const clock = new THREE.Clock();
+const flyForward = new THREE.Vector3();
+const flyRight = new THREE.Vector3();
+const flyDelta = new THREE.Vector3();
+const worldUp = new THREE.Vector3(0, 1, 0);
 let totalElapsed = 0;
 function animate() {
   requestAnimationFrame(animate);
@@ -3370,15 +3600,42 @@ function animate() {
   totalElapsed += dt;
   const t = totalElapsed;
 
-  // Continuous keyboard turn at 60 deg/s
-  const keySpeed = (60 * Math.PI) / 180;
-  if (state.keys.left) state.targetYaw += keySpeed * dt;
-  if (state.keys.right) state.targetYaw -= keySpeed * dt;
+  // Full 3D free-flight movement (WASD + Space/E up + Shift/C/Q down)
+  const flySpeed = 36.0;
+  const fwdInput = (state.keys.forward ? 1 : 0) - (state.keys.back ? 1 : 0);
+  const strafeInput = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
+  const vertInput = (state.keys.up ? 1 : 0) - (state.keys.down ? 1 : 0);
+  if (fwdInput !== 0 || strafeInput !== 0 || vertInput !== 0) {
+    flyForward.set(
+      -Math.sin(state.yaw) * Math.cos(state.pitch),
+      Math.sin(state.pitch),
+      -Math.cos(state.yaw) * Math.cos(state.pitch)
+    ).normalize();
+    flyRight.crossVectors(flyForward, worldUp).normalize();
+    flyDelta.set(0, 0, 0);
+    if (fwdInput !== 0) flyDelta.addScaledVector(flyForward, fwdInput);
+    if (strafeInput !== 0) flyDelta.addScaledVector(flyRight, strafeInput);
+    if (vertInput !== 0) flyDelta.y += vertInput;
+    if (flyDelta.lengthSq() > 0) {
+      flyDelta.normalize().multiplyScalar(flySpeed * dt);
+      state.targetPos.add(flyDelta);
+      state.targetPos.y = clamp(state.targetPos.y, -17.5, 145.0);
+      const hr = Math.hypot(state.targetPos.x, state.targetPos.z);
+      if (hr > 260) {
+        state.targetPos.x = (state.targetPos.x / hr) * 260;
+        state.targetPos.z = (state.targetPos.z / hr) * 260;
+      }
+    }
+  }
 
   if (state.turnAnim) {
     state.turnAnim.elapsed += dt;
     const p = clamp(state.turnAnim.elapsed / state.turnAnim.duration, 0, 1);
     const e = easeInOutCubic(p);
+    if (state.turnAnim.startPos && state.turnAnim.endPos) {
+      state.pos.lerpVectors(state.turnAnim.startPos, state.turnAnim.endPos, e);
+      state.targetPos.copy(state.pos);
+    }
     state.yaw = state.turnAnim.startYaw + (state.turnAnim.endYaw - state.turnAnim.startYaw) * e;
     state.pitch = state.turnAnim.startPitch + (state.turnAnim.endPitch - state.turnAnim.startPitch) * e;
     state.targetYaw = state.yaw;
@@ -3392,6 +3649,9 @@ function animate() {
     }
     state.yaw = expDamp(state.yaw, state.targetYaw, 10, dt);
     state.pitch = expDamp(state.pitch, state.targetPitch, 10, dt);
+    state.pos.x = expDamp(state.pos.x, state.targetPos.x, 10, dt);
+    state.pos.y = expDamp(state.pos.y, state.targetPos.y, 10, dt);
+    state.pos.z = expDamp(state.pos.z, state.targetPos.z, 10, dt);
   }
 
   state.fov = expDamp(state.fov, state.targetFov, 10, dt);
@@ -3408,7 +3668,31 @@ function animate() {
   if (arrivalElapsed < 1.2) {
     arrivalElapsed += dt;
     const ap = easeInOutCubic(clamp(arrivalElapsed / 1.2, 0, 1));
-    camera.position.y = 5.2 + (2.55 - 5.2) * ap;
+    camera.position.set(0, 5.2 + (2.55 - 5.2) * ap, 0);
+    state.pos.copy(camera.position);
+    state.targetPos.copy(camera.position);
+  } else {
+    camera.position.copy(state.pos);
+  }
+
+  // Fly-through portal trigger: flying directly into any playable island screen launches that game
+  if (
+    !portalOverlay.classList.contains("open") &&
+    !state.turnAnim &&
+    arrivalElapsed >= 1.2 &&
+    performance.now() > portalCooldownUntil
+  ) {
+    for (const entry of islandEntries) {
+      if (!entry.world.playable || !entry.screenCenter) continue;
+      if (camera.position.distanceTo(entry.screenCenter) < 4.0) {
+        state.keys.forward = state.keys.back = state.keys.left = state.keys.right = state.keys.up = state.keys.down = false;
+        lastPortalEntry = entry;
+        selectedWorld = entry.world;
+        syncDivePill(entry.world);
+        openPortalOverlay(entry.world);
+        break;
+      }
+    }
   }
 
   updateSceneFx(dt, t);
