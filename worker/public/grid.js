@@ -9,7 +9,8 @@
 
 (function () {
   const data = window.__SKYBENCH_GRID_DATA__ || { worlds: [], stats: {} };
-  let allWorlds = Array.isArray(data.worlds) ? data.worlds.slice() : [];
+  const rawWorlds = Array.isArray(data.worlds) ? data.worlds.slice() : [];
+  let allWorlds = rawWorlds.filter((w) => !w.external_launch);
 
   const gridEl = document.getElementById("grid-cards");
   const countEl = document.getElementById("grid-count");

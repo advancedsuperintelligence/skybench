@@ -187,6 +187,8 @@ export interface PlacedSkyWorld {
   is_featherweight: boolean;
   streams_more_content: boolean;
   streaming_note: string;
+  external_launch: boolean;
+  external_reason: string;
   disputed: boolean;
   disputed_reports: number;
   controls_hint: string;
@@ -286,6 +288,7 @@ export interface PlazaStats {
   proving_worlds: number;
   offline_worlds: number;
   featherweight_worlds: number;
+  external_worlds: number;
   total_votes: number;
   total_plays: number;
   distinct_models: number;

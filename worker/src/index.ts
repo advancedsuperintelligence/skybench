@@ -18,6 +18,7 @@ import {
   renderAboutPage,
   renderBattlePage,
   renderCreatePage,
+  renderExternalPage,
   renderGridPage,
   renderLeaderboardPage,
   renderPlazaPage,
@@ -110,7 +111,7 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
     // Serve metadata probes through the same read-only routes as GET.
-    const method = request.method === "HEAD" && ["/", "/llms.txt", "/plaza", "/battle", "/leaderboard", "/create", "/about"].includes(path)
+    const method = request.method === "HEAD" && ["/", "/llms.txt", "/plaza", "/external", "/battle", "/leaderboard", "/create", "/about"].includes(path)
       ? "GET" : request.method.toUpperCase();
     if (path === "/_metrics" || path === "/analytics" || path.startsWith("/analytics/")) {
       return insights(request, env, url).catch(() => new Response(null,{status:503,headers:{'Cache-Control':'no-store'}}));
@@ -657,6 +658,10 @@ export default {
     if (method === "GET" && path === "/plaza") {
       const snap = await getCachedPlazaSnapshot(env, origin);
       return htmlResp(renderPlazaPage(snap, sponsorEmail), 200, { "Cache-Control": "public, max-age=30" });
+    }
+    if (method === "GET" && path === "/external") {
+      const snap = await getCachedPlazaSnapshot(env, origin);
+      return htmlResp(renderExternalPage(snap, sponsorEmail), 200, { "Cache-Control": "public, max-age=30" });
     }
     const worldPageMatch = path.match(/^\/w\/([a-z0-9-]+)\/?$/i);
     if (method === "GET" && worldPageMatch) {

@@ -2578,10 +2578,11 @@ function populatePlaza(data) {
   animatedThrusters.length = 0;
   animatedWaterfalls.length = 0;
 
-  const tiers = computeCylindricalLayout(data.worlds || []);
+  const inlineWorlds = (data.worlds || []).filter((w) => !w.external_launch);
+  const tiers = computeCylindricalLayout(inlineWorlds);
   plaza.plazaTiers = tiers;
   buildRingGuides(tiers);
-  (data.worlds || []).forEach((w, idx) => {
+  inlineWorlds.forEach((w, idx) => {
     createSkyIsland(w, idx);
   });
 
@@ -2601,12 +2602,12 @@ function populatePlaza(data) {
 
   // Deep link ?world=<slug> OR face Ring 1 hero island with the Colossus Titan towering behind it
   const qWorld = new URLSearchParams(window.location.search).get("world");
-  const deep = qWorld && data.worlds.find((w) => w.slug === qWorld);
+  const deep = qWorld && inlineWorlds.find((w) => w.slug === qWorld);
   if (deep) {
     focusWorld(deep, true);
   } else {
-    const ring1 = data.worlds.filter((w) => w.playable && w.ring === 1);
-    const online = ring1.length > 0 ? ring1 : data.worlds.filter((w) => w.playable);
+    const ring1 = inlineWorlds.filter((w) => w.playable && w.ring === 1);
+    const online = ring1.length > 0 ? ring1 : inlineWorlds.filter((w) => w.playable);
     if (online.length > 0) {
       // Pick the Ring 1 world closest to North (0 deg) so the Colossus Titan frames the hero shot
       let pick = online[0];

@@ -336,6 +336,28 @@ function safeJsonArray(raw: string): string[] {
   }
 }
 
+export function classifyExternalLaunch(
+  row: Pick<WorldRow, "world_url" | "streaming_note" | "initial_download_bytes" | "world_bytes">,
+  tags: string[]
+): { external_launch: boolean; external_reason: string } {
+  const url = String(row.world_url || "");
+  const note = String(row.streaming_note || "");
+  const lowerTags = tags.map((t) => t.toLowerCase());
+  const isClaude = /^https:\/\/(www\.)?claude\.ai\//i.test(url) || lowerTags.includes("claude-artifact");
+  const isItch = /\.itch\.io\b/i.test(url) || lowerTags.includes("itch-io");
+  const isKnownExternalHost = /^https:\/\/(www\.)?(ovrflo\.studio|spawn\.co)\//i.test(url);
+  const isTaggedExternal = lowerTags.includes("external-launch") || /opens in new tab/i.test(note);
+  const isHeavy = lowerTags.includes("heavy-download") || effectiveInitialBytes(row) > 100 * 1024 * 1024;
+
+  if (!isClaude && !isItch && !isKnownExternalHost && !isTaggedExternal) {
+    return { external_launch: false, external_reason: "" };
+  }
+  if (isClaude) return { external_launch: true, external_reason: "Claude Artifact" };
+  if (isItch) return { external_launch: true, external_reason: "itch.io Host" };
+  if (isHeavy) return { external_launch: true, external_reason: "Heavy World (>100 MB)" };
+  return { external_launch: true, external_reason: "Host Blocks Iframe" };
+}
+
 function toPlaced(
   row: WorldRow,
   score: number,
@@ -352,6 +374,8 @@ function toPlaced(
   const playable = row.status === "online" || row.status === "fading";
   const initialBytes = effectiveInitialBytes(row);
   const rel = resolveModelRelease(row.ai_company, row.model_name, row.created_at);
+  const tags = safeJsonArray(row.tags_json);
+  const ext = classifyExternalLaunch(row, tags);
   return {
     id: row.id,
     slug: row.slug,
@@ -377,10 +401,12 @@ function toPlaced(
     is_featherweight: initialBytes > 0 && initialBytes <= FEATHERWEIGHT_LIMIT_BYTES,
     streams_more_content: Boolean(row.streams_more_content),
     streaming_note: row.streaming_note || "",
+    external_launch: ext.external_launch,
+    external_reason: ext.external_reason,
     disputed: isDisputedWorld(row),
     disputed_reports: row.disputed_reports || 0,
     controls_hint: row.controls_hint,
-    tags: safeJsonArray(row.tags_json),
+    tags,
     status: row.status,
     playable,
     consecutive_misses: row.consecutive_misses,
@@ -539,6 +565,7 @@ export async function loadPlazaSnapshot(db: D1Database): Promise<PlazaSnapshot> 
     proving_worlds: placed.filter((w) => w.ring === PROVING_RING_NUM).length,
     offline_worlds: placed.filter((w) => w.status === "offline").length,
     featherweight_worlds: placed.filter((w) => w.is_featherweight).length,
+    external_worlds: placed.filter((w) => w.external_launch).length,
     total_votes: placed.reduce((s, w) => s + w.votes_count, 0),
     total_plays: placed.reduce((s, w) => s + w.plays_count, 0),
     distinct_models: model_leaderboard.length,
@@ -1059,7 +1086,7 @@ export function pickBattlePair(
   excludeSlugs: string[] = [],
   rng = Math.random
 ): { world_a: BlindBattleWorld; world_b: BlindBattleWorld } | null {
-  const playable = worlds.filter((w) => w.playable);
+  const playable = worlds.filter((w) => w.playable && !w.external_launch);
   if (playable.length < 2) return null;
 
   const excl = new Set(excludeSlugs.map((s) => s.toLowerCase()));

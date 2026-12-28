@@ -19,14 +19,14 @@ function fmtSize(bytes: number): string {
 function renderShell(opts: {
   title: string;
   description: string;
-  activeNav: "plaza" | "grid" | "battle" | "leaderboard" | "create" | "about" | "world";
+  activeNav: "plaza" | "grid" | "external" | "battle" | "leaderboard" | "create" | "about" | "world";
   body: string;
   extraHead?: string;
   extraScripts?: string;
   bodyClass?: string;
 }): string {
   const isGrid = opts.activeNav === "grid";
-  const bodyCls = opts.bodyClass || (isGrid ? "page-grid" : "");
+  const bodyCls = opts.bodyClass || (isGrid || opts.activeNav === "external" ? "page-grid" : "");
   return `<!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
@@ -63,6 +63,7 @@ ${isGrid ? '<script type="application/ld+json">{"@context": "https://schema.org"
     </a>
     <nav class="nav-links" aria-label="Primary navigation">
       <a class="nav-btn ${opts.activeNav === "grid" ? "active" : ""}" href="/">2D Grid</a>
+      <a class="nav-btn ${opts.activeNav === "external" ? "active" : ""}" href="/external">Off-Site Worlds</a>
       <a class="nav-btn ${opts.activeNav === "battle" ? "active" : ""}" href="/battle">Blind Battle</a>
       <a class="nav-btn ${opts.activeNav === "plaza" ? "active" : ""}" href="/plaza">3D Sky Plaza</a>
       <a class="nav-btn ${opts.activeNav === "leaderboard" ? "active" : ""}" href="/leaderboard">AI Leaderboard</a>
@@ -747,6 +748,7 @@ export function renderGridPage(snapshot: PlazaSnapshot, sponsorEmail: string): s
           <button type="button" class="g-pill" data-quick="spotlights">Spotlights</button>
           <button type="button" class="g-pill" data-quick="fw">Featherweight</button>
           <button type="button" class="g-pill" data-quick="video">Has Video Clip</button>
+          ${snapshot.stats.external_worlds > 0 ? `<a class="g-pill" href="/external" title="Worlds that open on creator sites in a new tab (host blocks iframe or >100 MB)">Off-Site (${snapshot.stats.external_worlds}) &nearr;</a>` : ""}
         </div>
       </div>
       <div class="grid-bar-row showdown-bar" id="grid-showdowns" role="group" aria-label="Same-Prompt Showdowns">
@@ -938,12 +940,13 @@ export function renderWorldDetailPage(
       <div class="w-stage-header">
         <div class="w-stage-title-wrap">
           ${world.is_curated ? `<span class="badge curated">CURATED SPOTLIGHT</span>` : `<span class="badge">RING ${world.ring}</span>`}
+          ${world.external_launch ? `<span class="badge">OPENS IN NEW TAB · ${esc(world.external_reason || "External Host")}</span>` : ""}
           <h1>${esc(world.title)}</h1>
           <span class="w-model-pill">${esc(world.ai_company)} · ${esc(world.model_name)} (${esc(world.model_release_label || world.model_released_at)})</span>
         </div>
         <div class="w-stage-btns">
           <button type="button" class="btn" id="w-upvote" data-slug="${esc(world.slug)}">&#9650; Upvote (<span id="w-vote-n">${world.votes_count || 0}</span>)</button>
-          <button type="button" class="btn primary" id="w-play-btn">&#9654; Play Live 3D World</button>
+          <button type="button" class="btn primary" id="w-play-btn">${world.external_launch ? "&#9654; Play on Creator Site &nearr;" : "&#9654; Play Live 3D World"}</button>
           <button type="button" class="btn" id="w-fs-btn" style="display:none;">Fullscreen</button>
           <button type="button" class="btn" id="w-stop-btn" style="display:none;">Back to Video Preview</button>
         </div>
@@ -956,8 +959,8 @@ export function renderWorldDetailPage(
             : `<img id="w-preview-img" class="w-preview-video" src="${esc(heroPath)}" alt="${esc(world.title)}">`
         }
         <div class="w-stage-overlay" id="w-stage-overlay">
-          <button type="button" class="w-big-play" id="w-big-play">&#9654; Launch Live 3D World</button>
-          <div class="w-overlay-hint">${esc(world.controls_hint || "Interactive WebGL / Three.js world · Plays directly inside SkyBench")}</div>
+          <button type="button" class="w-big-play" id="w-big-play">${world.external_launch ? "&#9654; Play on Creator Site &nearr;" : "&#9654; Launch Live 3D World"}</button>
+          <div class="w-overlay-hint">${esc(world.external_launch ? `${world.external_reason || "External host"} · Opens directly in a new tab` : (world.controls_hint || "Interactive WebGL / Three.js world · Plays directly inside SkyBench"))}</div>
         </div>
         <div class="portal-loader hidden" id="w-iframe-loader">
           <div class="portal-spinner"></div>
@@ -1045,6 +1048,7 @@ export function renderWorldDetailPage(
     var worldUrl = ${JSON.stringify(world.world_url)};
     var worldSlug = ${JSON.stringify(world.slug)};
     var streamingNote = ${JSON.stringify(world.streaming_note || "")};
+    var isExternalLaunch = ${JSON.stringify(Boolean(world.external_launch))};
     var isEmbed = new URLSearchParams(window.location.search).get('embed') === '1';
     if (isEmbed) document.body.classList.add('w-embed-mode');
 
@@ -1070,7 +1074,7 @@ export function renderWorldDetailPage(
       if (loader) loader.classList.remove('hidden');
       clearTimeout(loadTimer);
       loadTimer = setTimeout(function(){ if (loader) loader.classList.add('hidden'); }, 3500);
-      if (/^https:\/\/(www\.)?(claude\.ai|ovrflo\.studio|spawn\.co)\//i.test(worldUrl || '') || /opens in new tab/i.test(streamingNote || '')) {
+      if (isExternalLaunch || /^https:\/\/(www\.)?(claude\.ai|ovrflo\.studio|spawn\.co)\//i.test(worldUrl || '') || /\.itch\.io\b/i.test(worldUrl || '') || /opens in new tab/i.test(streamingNote || '')) {
         window.open(worldUrl, '_blank', 'noopener,noreferrer');
         clearTimeout(loadTimer);
         if (loader) loader.classList.add('hidden');
@@ -1663,5 +1667,240 @@ export function renderBattlePage(snapshot: PlazaSnapshot, sponsorEmail: string):
     activeNav: "battle",
     body,
     extraScripts: battleScript,
+  });
+}
+
+export function renderExternalPage(snapshot: PlazaSnapshot, sponsorEmail: string): string {
+  const externalWorlds = snapshot.worlds.filter((w) => w.external_launch);
+  const inlineCount = snapshot.worlds.length - externalWorlds.length;
+  const safeJson = JSON.stringify(externalWorlds).replace(/</g, "\\u003c");
+
+  const body = `
+  <main class="grid-page">
+    <section class="grid-toolbar" aria-label="Off-Site Worlds filters">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+        <div>
+          <div class="hud-kicker" style="margin-bottom:4px;">Direct-Launch Gallery · Opens on Creator Site</div>
+          <h1 style="margin:0;font-size:22px;line-height:1.2;">Off-Site 3D AI Worlds (${externalWorlds.length})</h1>
+          <p style="margin:6px 0 0;font-size:13px;color:var(--muted);max-width:780px;">
+            Real 3D AI worlds whose hosts block inline iframe embedding (X-Frame-Options, CSP frame-ancestors, Claude Artifacts, itch.io) or exceed the 100 MB instant-embed limit. Every world here opens directly on the creator's site in a new tab while keeping the <a href="/">2D Grid (${inlineCount})</a> and <a href="/plaza">3D Sky Plaza</a> 100% instant-playable.
+          </p>
+        </div>
+        <a class="btn primary" href="/">&larr; Back to Instant-Play Grid (${inlineCount})</a>
+      </div>
+      <div class="grid-bar-row">
+        <input type="search" id="ext-search" class="g-search" placeholder="Search off-site worlds, models, creators, tags..." autocomplete="off">
+        <div class="grid-pills" id="ext-reasons" role="group" aria-label="Filter by launch reason">
+          <button type="button" class="g-pill active" data-reason="all">All Reasons</button>
+          <button type="button" class="g-pill" data-reason="Host Blocks Iframe">Host Blocks Iframe</button>
+          <button type="button" class="g-pill" data-reason="Claude Artifact">Claude Artifacts</button>
+          <button type="button" class="g-pill" data-reason="itch.io Host">itch.io</button>
+          <button type="button" class="g-pill" data-reason="Heavy World (>100 MB)">Heavy (&gt;100 MB)</button>
+        </div>
+      </div>
+      <div class="grid-bar-row">
+        <div class="grid-pills" id="ext-labs" role="group" aria-label="Filter by AI lab"></div>
+      </div>
+    </section>
+
+    <div class="grid-status-row">
+      <span id="ext-count">Showing ${externalWorlds.length} off-site worlds</span>
+      <span class="desktop-hint">Click any card to play directly on the creator's site in a new tab</span>
+    </div>
+
+    <section class="g-cards cinema" id="ext-cards" aria-label="Off-Site 3D AI Worlds grid">
+      ${externalWorlds.map((w) => `<a href="${esc(w.world_url)}" target="_blank" rel="noopener noreferrer">${esc(w.title)} (${esc(w.external_reason)})</a>`).join("")}
+    </section>
+
+    <footer class="footer-note">
+      <span>SkyBench Off-Site Worlds (@advancedsuperintelligence) · <a href="/">2D Grid (${inlineCount} Instant-Play)</a> · <a href="/plaza">3D Sky Plaza</a></span>
+      <span>Sponsor inquiries: <a href="mailto:${esc(sponsorEmail)}">${esc(sponsorEmail)}</a></span>
+    </footer>
+  </main>`;
+
+  const extScript = `<script>
+  (function(){
+    var worlds = ${safeJson};
+    var gridEl = document.getElementById('ext-cards');
+    var countEl = document.getElementById('ext-count');
+    var searchEl = document.getElementById('ext-search');
+    var labBarEl = document.getElementById('ext-labs');
+    var reasonBarEl = document.getElementById('ext-reasons');
+    var state = { q: '', lab: 'all', reason: 'all' };
+    var activeVid = null;
+    var activeWrap = null;
+
+    function escH(s) {
+      return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function fmtSz(b) {
+      if (!b || b <= 0) return 'External';
+      var mb = b / (1024 * 1024);
+      return mb >= 0.95 ? mb.toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+    }
+    function labColor(company) {
+      var c = String(company || '').toLowerCase();
+      if (c.indexOf('anthropic') >= 0) return '#f59e6b';
+      if (c.indexOf('openai') >= 0) return '#4ef2a6';
+      if (c.indexOf('google') >= 0) return '#60a5fa';
+      if (c.indexOf('xai') >= 0) return '#c084fc';
+      return '#e2b65a';
+    }
+    function stopVid() {
+      if (activeVid) { try { activeVid.pause(); activeVid.remove(); } catch(e){} activeVid = null; }
+      if (activeWrap) { activeWrap.classList.remove('playing-clip'); activeWrap = null; }
+    }
+    function startVid(wrap, url) {
+      if (!wrap || !url || activeWrap === wrap) return;
+      stopVid();
+      var v = document.createElement('video');
+      v.className = 'g-card-video';
+      v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.autoplay = true;
+      v.setAttribute('muted',''); v.setAttribute('playsinline',''); v.setAttribute('webkit-playsinline','');
+      v.src = url;
+      v.addEventListener('playing', function(){ if (activeWrap === wrap) wrap.classList.add('playing-clip'); }, { once: true });
+      wrap.appendChild(v);
+      activeVid = v; activeWrap = wrap;
+      v.play().catch(function(){});
+    }
+    function buildLabs() {
+      if (!labBarEl) return;
+      var counts = {};
+      worlds.forEach(function(w){ var k = w.ai_company || 'Other'; counts[k] = (counts[k] || 0) + 1; });
+      var labs = Object.keys(counts).sort(function(a,b){ return counts[b] - counts[a] || a.localeCompare(b); });
+      var html = '<button type="button" class="g-pill ' + (state.lab === 'all' ? 'active' : '') + '" data-lab="all">All Labs <span class="g-pill-n">' + worlds.length + '</span></button>';
+      labs.forEach(function(lab){
+        var act = state.lab === lab ? 'active' : '';
+        html += '<button type="button" class="g-pill ' + act + '" data-lab="' + escH(lab) + '"><i class="g-dot" style="background:' + labColor(lab) + '"></i>' + escH(lab) + ' <span class="g-pill-n">' + counts[lab] + '</span></button>';
+      });
+      labBarEl.innerHTML = html;
+      labBarEl.querySelectorAll('button[data-lab]').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          state.lab = btn.getAttribute('data-lab') || 'all';
+          buildLabs();
+          render();
+        });
+      });
+    }
+    function render() {
+      stopVid();
+      var q = state.q.trim().toLowerCase();
+      var list = worlds.filter(function(w){
+        if (state.lab !== 'all' && (w.ai_company || 'Other') !== state.lab) return false;
+        if (state.reason !== 'all' && (w.external_reason || '') !== state.reason) return false;
+        if (q) {
+          var hay = [w.title, w.tagline, w.description, w.ai_company, w.model_name, w.builder_handle, w.external_reason].concat(w.tags || []).join(' ').toLowerCase();
+          if (hay.indexOf(q) < 0) return false;
+        }
+        return true;
+      });
+      if (countEl) countEl.textContent = 'Showing ' + list.length + ' of ' + worlds.length + ' off-site worlds';
+      if (!gridEl) return;
+      if (list.length === 0) {
+        gridEl.innerHTML = '<div class="g-empty"><h3>No off-site worlds match your filters</h3><p>Try clearing your search or switching back to All Reasons.</p></div>';
+        return;
+      }
+      gridEl.innerHTML = list.map(function(w){
+        var hero = (w.screenshots && w.screenshots.find(function(s){ return s.role === 'hero'; })) || null;
+        var imgUrl = hero ? hero.url : w.preview_endpoint;
+        var col = labColor(w.ai_company);
+        var host = '';
+        try { host = new URL(w.world_url).hostname.replace(/^www\\./i, ''); } catch(e) {}
+        return '<article class="g-card" data-slug="' + escH(w.slug) + '">' +
+          '<a class="g-media" href="' + escH(w.world_url) + '" target="_blank" rel="noopener noreferrer" data-ext-play="' + escH(w.slug) + '" data-clip="' + escH(w.preview_clip_url || '') + '" title="Play ' + escH(w.title) + ' on ' + escH(host || 'creator site') + '">' +
+            '<img src="' + escH(imgUrl) + '" alt="' + escH(w.title) + ' preview" loading="lazy">' +
+            '<div class="g-media-top">' +
+              '<div class="g-media-left">' +
+                '<span class="g-chip spotlight">' + escH(w.external_reason || 'Opens in New Tab') + '</span>' +
+              '</div>' +
+              '<div class="g-media-right">' +
+                (w.preview_clip_url ? '<span class="g-chip clip">HOVER CLIP</span>' : '') +
+                '<span class="g-chip size">' + escH(fmtSz(w.initial_download_bytes)) + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="g-play-hover"><span class="g-play-pill">&#9654; Play on ' + escH(host || 'Creator Site') + ' &nearr;</span></div>' +
+          '</a>' +
+          '<div class="g-body">' +
+            '<div class="g-model-row">' +
+              '<span class="g-model-badge" style="border-color:' + col + '55"><i class="g-dot" style="background:' + col + '"></i><b>' + escH(w.ai_company) + '</b> &middot; ' + escH(w.model_name) + '</span>' +
+              '<span class="g-rel-date">' + escH(host) + '</span>' +
+            '</div>' +
+            '<h2 class="g-title">' + escH(w.title) + '</h2>' +
+            '<p class="g-tagline">' + escH(w.tagline) + '</p>' +
+            '<div class="g-meta-foot">' +
+              '<span class="g-builder">by ' + escH(w.builder_handle) + ' &middot; ' + (w.plays_count || 0) + ' plays</span>' +
+              '<div class="g-actions">' +
+                '<button type="button" class="g-act-btn vote-btn" data-vote-slug="' + escH(w.slug) + '" title="Upvote">&#9650; <span>' + (w.votes_count || 0) + '</span></button>' +
+                '<a class="g-act-btn primary" href="' + escH(w.world_url) + '" target="_blank" rel="noopener noreferrer" data-ext-play="' + escH(w.slug) + '">&#9654; Play &nearr;</a>' +
+                '<a class="g-act-btn" href="/w/' + encodeURIComponent(w.slug) + '" title="Details and share link">Share</a>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</article>';
+      }).join('');
+
+      gridEl.querySelectorAll('.g-card').forEach(function(card){
+        var media = card.querySelector('.g-media');
+        var clip = media ? media.getAttribute('data-clip') : '';
+        if (media && clip) {
+          card.addEventListener('mouseenter', function(){ startVid(media, clip); });
+          card.addEventListener('mouseleave', function(){ if (activeWrap === media) stopVid(); });
+        }
+      });
+      gridEl.querySelectorAll('[data-ext-play]').forEach(function(el){
+        el.addEventListener('click', function(){
+          var slug = el.getAttribute('data-ext-play');
+          if (!slug) return;
+          window.sbTrack?.('start', slug);
+          fetch('/api/world/' + encodeURIComponent(slug) + '/play', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ seconds: 5 })
+          }).catch(function(){});
+        });
+      });
+      gridEl.querySelectorAll('[data-vote-slug]').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          var slug = btn.getAttribute('data-vote-slug');
+          if (!slug) return;
+          btn.disabled = true;
+          fetch('/api/world/' + encodeURIComponent(slug) + '/vote', { method: 'POST' })
+            .then(function(r){ return r.json(); })
+            .then(function(out){
+              if (out && out.ok && typeof out.votes_count === 'number') {
+                var sp = btn.querySelector('span');
+                if (sp) sp.textContent = String(out.votes_count);
+                btn.classList.add('voted');
+              }
+            })
+            .catch(function(){})
+            .finally(function(){ btn.disabled = false; });
+        });
+      });
+    }
+
+    if (searchEl) searchEl.addEventListener('input', function(){ state.q = searchEl.value; render(); });
+    if (reasonBarEl) {
+      reasonBarEl.querySelectorAll('button[data-reason]').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          reasonBarEl.querySelectorAll('button[data-reason]').forEach(function(b){ b.classList.remove('active'); });
+          btn.classList.add('active');
+          state.reason = btn.getAttribute('data-reason') || 'all';
+          render();
+        });
+      });
+    }
+    buildLabs();
+    render();
+  })();
+  </script>`;
+
+  return renderShell({
+    title: "Off-Site 3D AI Worlds | SkyBench",
+    description:
+      "Playable 3D AI worlds that open directly on their creator sites (hosts that block inline iframe embedding, Claude Artifacts, itch.io, and heavy >100 MB worlds).",
+    activeNav: "external",
+    body,
+    extraScripts: extScript,
   });
 }
